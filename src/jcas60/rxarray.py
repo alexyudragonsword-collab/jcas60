@@ -18,7 +18,14 @@ all on one LO, the beams formed in arithmetic afterwards -- and asks:
 4. what a combiner that puts a null on the leakage gets back: the leakage is
    one waveform, so across the chains it is one complex vector whatever its
    phases are, and the data give it -- by projection (the vector read off
-   the zero-Doppler ridge) and adaptively (the covariance of the map's floor).
+   the zero-Doppler ridge) and adaptively (the covariance of the map's floor);
+5. the same with two leakage paths -- the direct one and a near reflector --
+   which a single vector no longer holds: the leakage's subspace read off
+   the ridge over a few lags, against the adaptive weights;
+6. what a null does to the direction: the error of each combiner's angle
+   estimate from one frame, against the Cramer-Rao bound;
+7. the target in the adaptive weights' own training cells, with the beam
+   pointed off it by a degree or two.
 
 The array is arraytx's geometry (vendored through mmw60_trx), the element and
 the spacing are example 02's (``jcas60.array``), and the receive chains are
@@ -40,7 +47,7 @@ from . import regulatory as R
 from . import sources as S
 from . import table as T
 from . import wavesim as W
-from .physconst import db, undb
+from .physconst import C0, db, undb
 from .studies import _with_leakage_closed
 from .vendor.fmcw_radar.processing import rd as _rd
 from .vendor.mmw60.arraytx import beam as BM
@@ -224,14 +231,18 @@ def leak_signature(sim: W.Simulator, cirs: np.ndarray, leak_delay_s: float) -> n
     return cirs[:, :, int(round(leak_delay_s * sim.fs)) - sim.lag_lo].mean(axis=1)
 
 
-def floor_cells(s, sim: W.Simulator, shape: tuple, cell: tuple) -> np.ndarray:
+def floor_cells(s, sim: W.Simulator, shape: tuple, cell: tuple, keep_target: bool = False) -> np.ndarray:
     """The cells of a map that hold neither the zero-Doppler ridge, nor the leakage's own lags, nor the target and
-    its neighbours, nor the lags past the clean zone: what the adaptive combiner learns the floor's covariance on."""
+    its neighbours, nor the lags past the clean zone: what the adaptive combiner learns the floor's covariance on.
+    ``keep_target``: the target's cells are not taken out (section 7: what happens when it is not known where it is)."""
     m, n_lags = shape
     ex_d, ex_r = int(s.sim["exclude_doppler_bins"]), int(s.sim["exclude_range_lags"]) * sim.osr
     i, j = cell
-    rows = (np.abs(np.arange(m) - m // 2) > ex_d) & (np.abs(np.arange(m) - i) > ex_d)
-    cols = (sim.lags > ex_r) & (sim.lags <= (sim.field.zero_sidelobe_chips - int(s.sim["exclude_range_lags"])) * sim.osr) & (np.abs(np.arange(n_lags) - j) > ex_r)
+    rows = np.abs(np.arange(m) - m // 2) > ex_d
+    cols = (sim.lags > ex_r) & (sim.lags <= (sim.field.zero_sidelobe_chips - int(s.sim["exclude_range_lags"])) * sim.osr)
+    if not keep_target:                                          # the target's rows and its lags, each whole
+        rows &= np.abs(np.arange(m) - i) > ex_d
+        cols &= np.abs(np.arange(n_lags) - j) > ex_r
     return rows[:, None] & cols[None, :]
 
 
@@ -246,11 +257,36 @@ def null_weights(s, sim: W.Simulator, geom, cirs: np.ndarray, theta_deg: float, 
     if how == "projected":
         v = leak_signature(sim, cirs, s.leak_delay_s.value)
         return a - v * (np.vdot(v, a) / np.vdot(v, v))
+    if how == "subspace":
+        u = subspace(cirs[:, :, ridge_lags(s, sim)].mean(axis=1), S.num(KEY + "#rank_floor_db").value)[0]
+        return a - u @ (u.conj().T @ a)
     if how == "adaptive":
-        rds = np.array([_rd.doppler_fft(c, s.doppler_window, 1) for c in cirs])
-        x = rds[:, floor_cells(s, sim, rds.shape[1:], cell)]
-        return np.linalg.solve(x @ x.conj().T / x.shape[1], a)
+        return np.linalg.solve(floor_covariance(s, sim, cirs, cell), a)
     raise ValueError(how)
+
+
+def floor_covariance(s, sim: W.Simulator, cirs: np.ndarray, cell: tuple, keep_target: bool = False) -> np.ndarray:
+    """The chains' covariance over the maps' floor cells: what the adaptive weights invert."""
+    rds = np.array([_rd.doppler_fft(c, s.doppler_window, 1) for c in cirs])
+    x = rds[:, floor_cells(s, sim, rds.shape[1:], cell, keep_target)]
+    return x @ x.conj().T / x.shape[1]
+
+
+def ridge_lags(s, sim: W.Simulator) -> np.ndarray:
+    """The lags (indices of the correlator's output) the leakage's subspace is read on: a few around the direct
+    leakage's own, where every static path near it puts its pulse."""
+    j0 = int(round(s.leak_delay_s.value * sim.fs)) - sim.lag_lo
+    lo, hi = (int(x) for x in S.raw(KEY + "#ridge_lags"))
+    return np.arange(j0 + lo, j0 + hi + 1)
+
+
+def subspace(ridge: np.ndarray, floor_db: float) -> tuple:
+    """The leakage's subspace from the ridge (chains x lags, each packet-averaged): the left singular vectors whose
+    singular value is within ``floor_db`` of the largest -- one per static path that comes from its own direction --
+    and every singular value in dB under the largest."""
+    u, sv, _ = np.linalg.svd(ridge, full_matrices=False)
+    rel = 20.0 * np.log10(np.maximum(sv / sv[0], 1e-300))
+    return u[:, rel >= -floor_db], rel
 
 
 def beam_shares(s, geom, v: np.ndarray) -> np.ndarray:
@@ -330,6 +366,236 @@ def nulling(s, bench) -> dict:
             "mean_gain_closed_db": db(1.0 - 1.0 / n)}
 
 
+# ----------------------------------------------------------------------------- 5-7. the closed forms they share
+COMBINERS = ("conventional", "projected", "subspace", "adaptive")
+
+
+def _other_side(look_deg: float, direction_deg: float) -> float:
+    """The direction as far from the look in sin(theta) as ``direction_deg``, on the other side of it."""
+    return math.degrees(math.asin(2.0 * math.sin(math.radians(look_deg)) - math.sin(math.radians(direction_deg))))
+
+
+def _pulse(s, tau_chips) -> np.ndarray:
+    """The correlator's output for a static path ``tau_chips`` away from the lag read, in amplitude (1 at zero):
+    Int RC(f) cos(2 pi f tau) df / Int RC(f) df."""
+    f = np.linspace(-1.0, 1.0, 4001)
+    g = B.rc_spectrum(f, s.rolloff.value)
+    tau = np.atleast_1d(np.asarray(tau_chips, dtype=float))
+    return np.trapezoid(g[None, :] * np.cos(2.0 * np.pi * f[None, :] * tau[:, None]), f, axis=1) / np.trapezoid(g, f)
+
+
+def leak_model(s, sim: W.Simulator, geom, link, leaks) -> dict:
+    """The closed form of static leakage paths across the chains, ``leaks`` = ((level dBm, delay s, direction deg),
+    ...), each chain receiving a path advanced by its element's position towards that direction, as ``chains`` does:
+    the covariance of their phase-noise residues over the chains, relative to a chain's thermal noise (C[n, m] =
+    sum_kl beta_kn beta_lm^* K(tau_kn, tau_lm), K the residue kernel of two delays off one LO), and the ridge the
+    leakage leaves on the lags around it (chains x lags: what ``subspace`` reads)."""
+    n0, fc = link.noise_chip_dbm.value, s.carrier_hz.value
+    tau = np.array([d - geom.delays_s(th) for _, d, th in leaks])                       # (paths, chains)
+    beta = np.array([math.sqrt(undb(lv - n0)) for lv, _, _ in leaks])[:, None] * np.exp(-2j * np.pi * fc * tau)
+    paths, n = tau.shape
+    z = np.zeros((n, paths * n), dtype=complex)
+    for k in range(paths):
+        z[np.arange(n), k * n + np.arange(n)] = beta[k]
+    cov = z @ B.pn_residual_kernel(s, tau.ravel()) @ z.conj().T
+    lags = sim.lags[ridge_lags(s, sim)] / sim.fs
+    ridge = sum(beta[k][:, None] * _pulse(s, (lags[None, :] - tau[k][:, None]).ravel() * s.chip_rate_hz.value).reshape(n, lags.size)
+                for k in range(paths))
+    return {"cov": cov, "ridge": ridge, "leak_column": int(np.flatnonzero(ridge_lags(s, sim) == int(round(s.leak_delay_s.value * sim.fs)) - sim.lag_lo)[0])}
+
+
+def closed_weights(model: dict, a: np.ndarray, how: str, floor_db: float) -> np.ndarray:
+    """Each combiner's weights from the closed form of the leakage: the same rules ``null_weights`` applies to data."""
+    if how == "conventional":
+        return a
+    if how == "projected":
+        v = model["ridge"][:, model["leak_column"]]
+        return a - v * (np.vdot(v, a) / np.vdot(v, v))
+    if how == "subspace":
+        u = subspace(model["ridge"], floor_db)[0]
+        return a - u @ (u.conj().T @ a)
+    if how == "adaptive":
+        return np.linalg.solve(np.eye(a.size) + model["cov"], a)
+    raise ValueError(how)
+
+
+def closed_snr_db(snr: float, a: np.ndarray, cov: np.ndarray, u: np.ndarray) -> float:
+    """The combined SNR of weights ``u``: the echo through them against each chain's thermal noise and the residue."""
+    return db(snr * abs(np.vdot(u, a)) ** 2 / (np.vdot(u, u) + np.vdot(u, cov @ u)).real)
+
+
+def _signature(s, geom, theta_deg: float) -> tuple:
+    """The look's signature a and its derivative in theta (per radian)."""
+    h = 1e-6
+    d = (np.conj(weights(s, geom, theta_deg + math.degrees(h))) - np.conj(weights(s, geom, theta_deg - math.degrees(h)))) / (2.0 * h)
+    return np.conj(weights(s, geom, theta_deg)), d
+
+
+def angle_rms_closed_deg(snr: float, a: np.ndarray, adot: np.ndarray, r: np.ndarray, w: np.ndarray | None = None) -> float:
+    """The rms error [deg], to first order, of the direction that maximises |a(theta)^H W^H W x|^2 / |W a(theta)|^2
+    from one snapshot x = b a + n, n of covariance ``r`` and |b|^2 = ``snr`` (both relative to one chain's thermal
+    noise): the derivative's part away from the look, through W, against the noise through W.  ``w`` None: the
+    Cramer-Rao bound, which the adaptive estimator (W^H W = R^-1) reaches."""
+    if w is None:
+        ri = np.linalg.inv(r)
+        info = (np.vdot(adot, ri @ adot) - abs(np.vdot(a, ri @ adot)) ** 2 / np.vdot(a, ri @ a)).real
+        return math.degrees(math.sqrt(1.0 / (2.0 * snr * info)))
+    wa, wd = w @ a, w @ adot
+    perp = wd - wa * (np.vdot(wa, wd) / np.vdot(wa, wa))
+    q = np.vdot(perp, w @ r @ w.conj().T @ perp).real
+    return math.degrees(math.sqrt(q / (2.0 * snr * np.vdot(perp, perp).real ** 2)))
+
+
+def angle_estimate_metric_deg(s, geom, x: np.ndarray, metric: np.ndarray, near_deg: float, half_width_deg: float) -> float:
+    """The direction at which |a^H M x|^2 / (a^H M a) is largest inside the main lobe: M = I conventional, the
+    projector after a null, the inverse floor covariance adaptive (maximum likelihood with that covariance)."""
+    def miss(th):
+        a = np.conj(weights(s, geom, th))
+        g = metric @ a
+        return -abs(np.vdot(g, x)) ** 2 / np.vdot(a, g).real
+    return float(minimize_scalar(miss, bounds=(near_deg - half_width_deg, near_deg + half_width_deg), method="bounded", options={"xatol": 1e-10}).x)
+
+
+def _setup_pn(s, bench):
+    """What sections 5-7 share: the target at its look, the direct leakage, the receiver linear and the ADC ideal,
+    the LO shared -- the phase-noise residue is what a null is for (section 4: the limiter and the ADC are each
+    chain's own and no combiner touches them)."""
+    n, theta = int(S.num(KEY + "#simulated_elements").value), S.num(KEY + "#target_angle_deg").value
+    geom, iso = AR.geometry(s, n), AR.geometry(s, n, "isotropic")
+    eirp = R.readings(s)[0].eirp_dbm
+    link = B.link(s, "monostatic", eirp)
+    geo, tgt, _ = bench.paths("monostatic", link, 0.0)
+    pattern_db = 4.0 * db(geom.element_gain(theta))
+    target = W.Path(tgt.power_dbm + pattern_db, tgt.delay_s, tgt.path_rate_mps, "target")
+    level = B.monostatic_cost(s, eirp, bench.sim.unit_envelope(s.leak_delay_s.value)).conducted_dbm.value - s.fe.isolation_db[-1][1].value
+    return {"n": n, "theta": theta, "geom": geom, "iso": iso, "link": link, "target": target, "level": level,
+            "near": int(round(geo.delay_s * bench.sim.fs)), "snr": undb(link.snr_grid_db.value + pattern_db), "snr_db": link.snr_grid_db.value + pattern_db}
+
+
+def _read_with(s, sim, cirs, u, near) -> dict:
+    cir = np.tensordot(np.conj(u), cirs, axes=1)
+    return sim.read(W.Frame(cir=cir, lags_per_chip=sim.osr, lag0=-sim.lag_lo, rd=_rd.doppler_fft(cir, s.doppler_window, 1)), near, (0,))
+
+
+# ----------------------------------------------------------------------------- 5. two leakage paths
+def two_paths(s, bench) -> dict:
+    """The direct leakage on the skirt (1 / N of it through the look, as section 4's) and a reflector near the antennas
+    (example 01's: a few cm out, 10 dB weaker), from the same direction or from the other side of the look; four
+    combiners on the same frames, against their closed forms."""
+    sim, c = bench.sim, _setup_pn(s, bench)
+    geom, theta, n = c["geom"], c["theta"], c["n"]
+    frames, floor = int(S.num(KEY + "#leak_frames").value), S.num(KEY + "#rank_floor_db").value
+    extra, rel = S.num("jcas60.studies#reflector_range_m").value, S.num("jcas60.studies#reflector_level_db").value
+    tau1 = s.leak_delay_s.value
+    tau2 = tau1 + 2.0 * extra / C0
+    direct = _direction_at(c["iso"], theta, S.num(KEY + "#direct_share").value, "phase")
+    a = np.conj(weights(s, geom, theta))
+    k = B.pn_residual_kernel(s, [tau1, tau2])                   # the two residues on one antenna: their correlation and their ratio
+    corr, ratio_db = float(k[0, 1] / math.sqrt(k[0, 0] * k[1, 1])), rel + db(float(k[1, 1] / k[0, 0]))
+    cases = [("direct only", None), ("+ reflector, the same direction", direct)]
+    cases += [(f"+ reflector, other side, {x:g} left", _other_side(theta, _direction_at(c["iso"], theta, x, "phase"))) for x in (float(v) for v in S.raw(KEY + "#reflector_shares"))]
+    rows = []
+    for name, refl in cases:
+        leaks = [(c["level"], tau1, direct)] + ([] if refl is None else [(c["level"] + rel, tau2, refl)])
+        model = leak_model(s, sim, geom, c["link"], leaks)
+        closed = {how: closed_snr_db(c["snr"], a, model["cov"], closed_weights(model, a, how, floor)) for how in COMBINERS}
+        span = subspace(model["ridge"], floor)
+        got = {how: [] for how in COMBINERS}
+        ranks, seconds = [], []
+        for k in range(frames):
+            cirs = chains(s, sim, geom, [(c["target"], theta)] + [(W.Path(lv, d, 0.0, "leakage"), th) for lv, d, th in leaks], k, lo="shared")
+            first = sim.read(combined(s, sim, geom, cirs, theta), c["near"], (0,))
+            cell = (first["doppler_index"], first["lag"] - sim.lag_lo)
+            u, sv = subspace(cirs[:, :, ridge_lags(s, sim)].mean(axis=1), floor)
+            ranks.append(u.shape[1])
+            seconds.append(float(sv[1]))
+            for how in COMBINERS:
+                r = _read_with(s, sim, cirs, null_weights(s, sim, geom, cirs, theta, how, cell), c["near"])
+                got[how].append((r["peak_mw"], r["floor_mw"]))
+        rows.append({"name": name, "reflector_deg": refl, "rank_closed": int(span[0].shape[1]), "second_closed_db": float(span[1][1]),
+                     "rank_sim": sorted(set(ranks)), "second_sim_db": float(np.mean(seconds)),
+                     "methods": {how: {"snr_closed_db": closed[how], "snr_sim_db": db(float(np.mean([p for p, _ in got[how]]) / np.mean([f for _, f in got[how]])))}
+                                 for how in COMBINERS}})
+    return {"n": n, "theta_deg": theta, "frames": frames, "direct_deg": direct, "tau_direct_s": tau1, "tau_reflector_s": tau2,
+            "reflector_db": rel, "reflector_range_m": extra, "rank_floor_db": floor, "ridge_lag_count": int(ridge_lags(s, sim).size),
+            "residue_correlation": corr, "residue_ratio_db": ratio_db, "no_leak_db": c["snr_db"] + db(n), "rows": rows}
+
+
+# ----------------------------------------------------------------------------- 6-7. the direction after a null; the target in its own training cells
+def _target_share(s, sim, c, cell_shape) -> tuple:
+    """How much of the target's power the training cells hold when its own cells are kept: its response over the
+    map (the Doppler window's at its Doppler, the pulse's at its delay), as a sum of cells relative to its peak cell,
+    and the number of cells it is spread over."""
+    m, n_lags = cell_shape
+    tgt = c["target"]
+    nu = m / 2 + (-tgt.path_rate_mps / s.wavelength_m) * m * s.interval_s.value
+    dop = B.doppler_response(np.arange(m) - nu, s.doppler_window, m)
+    rng = _pulse(s, (sim.lags / sim.fs - tgt.delay_s) * s.chip_rate_hz.value) ** 2
+    e = dop[:, None] * rng[None, :]
+    cells = floor_cells(s, sim, cell_shape, (0, 0), keep_target=True)
+    return float(e[cells].sum() / e.max()), int(cells.sum())
+
+
+def after_null(s, bench) -> dict:
+    """One leakage path where a null costs the most it can short of the look -- half of it through the conventional
+    combiner, on the main lobe's edge -- and, from each frame, the direction by three estimators (section 6) and
+    the SNR of adaptive weights trained with and without the target's cells, the beam on it or a degree or two off
+    (section 7).  The frames are section 2's number of them."""
+    sim, c = bench.sim, _setup_pn(s, bench)
+    geom, theta, n = c["geom"], c["theta"], c["n"]
+    trials = int(S.num(KEY + "#angle_trials").value)
+    share = S.num(KEY + "#angle_share").value
+    leak_deg = _direction_at(c["iso"], theta, share, "phase")
+    model = leak_model(s, sim, geom, c["link"], [(c["level"], s.leak_delay_s.value, leak_deg)])
+    cov = np.eye(n) + model["cov"]
+    a, adot = _signature(s, geom, theta)
+    v = model["ridge"][:, model["leak_column"]]
+    proj = np.eye(n) - np.outer(v, v.conj()) / np.vdot(v, v)
+    half = 0.5 * BM.beamwidth_3db_deg(c["iso"], theta, "phase")
+    closed = {"no leakage": angle_rms_closed_deg(c["snr"], a, adot, np.eye(n), np.eye(n)),
+              "conventional": angle_rms_closed_deg(c["snr"], a, adot, cov, np.eye(n)),
+              "projected": angle_rms_closed_deg(c["snr"], a, adot, cov, proj),
+              "adaptive": angle_rms_closed_deg(c["snr"], a, adot, cov)}
+    offs = [float(x) for x in S.raw(KEY + "#mispoint_deg")]
+    est = {k: [] for k in ("conventional", "projected", "adaptive")}
+    reads = {(d, keep): [] for d in offs for keep in (False, True)}
+    leak = W.Path(c["level"], s.leak_delay_s.value, 0.0, "leakage")
+    for k in range(trials):
+        cirs = chains(s, sim, geom, [(c["target"], theta), (leak, leak_deg)], k, lo="shared")
+        first = sim.read(combined(s, sim, geom, cirs, theta), c["near"], (0,))
+        i, j = first["doppler_index"], first["lag"] - sim.lag_lo
+        x = np.array([_rd.doppler_fft(ch, s.doppler_window, 1)[i, j] for ch in cirs])
+        r_ex, r_in = floor_covariance(s, sim, cirs, (i, j)), floor_covariance(s, sim, cirs, (i, j), keep_target=True)
+        vh = leak_signature(sim, cirs, s.leak_delay_s.value)
+        metrics = {"conventional": np.eye(n), "projected": np.eye(n) - np.outer(vh, vh.conj()) / np.vdot(vh, vh), "adaptive": np.linalg.inv(r_ex)}
+        for how, mtx in metrics.items():
+            est[how].append(angle_estimate_metric_deg(s, geom, x, mtx, theta, half))
+        for d in offs:
+            look = np.conj(weights(s, geom, theta + d))
+            for keep, rr in ((False, r_ex), (True, r_in)):
+                r = _read_with(s, sim, cirs, np.linalg.solve(rr, look), c["near"])
+                reads[(d, keep)].append((r["peak_mw"], r["floor_mw"]))
+    energy, cells = _target_share(s, sim, c, (int(s.n_packets.value), sim.lags.size))
+    p_t = c["snr"] * energy / cells
+    mis = []
+    for d in offs:
+        look = np.conj(weights(s, geom, theta + d))
+        row = {"offset_deg": d}
+        for keep, rr in ((False, cov), (True, cov + p_t * np.outer(a, a.conj()))):
+            u = np.linalg.solve(rr, look)
+            got = reads[(d, keep)]
+            row["with_target" if keep else "without_target"] = {
+                "snr_closed_db": closed_snr_db(c["snr"], a, model["cov"], u),
+                "snr_sim_db": db(float(np.mean([p for p, _ in got]) / np.mean([f for _, f in got])))}
+        mis.append(row)
+    angles = {how: {"rms_closed_deg": closed[how], "rms_sim_deg": float(np.sqrt(np.mean((np.asarray(e) - theta) ** 2))),
+                    "mean_sim_deg": float(np.mean(np.asarray(e) - theta))} for how, e in est.items()}
+    return {"n": n, "theta_deg": theta, "trials": trials, "share": share, "leak_deg": leak_deg, "beamwidth_deg": 2.0 * half,
+            "residue_per_chain_db": db(float(np.real(np.trace(model["cov"]))) / n), "no_leak_rms_closed_deg": closed["no leakage"],
+            "no_leak_bound_deg": angle_bound_deg(s, geom, theta, c["snr_db"]), "angles": angles,
+            "target_energy_cells": energy, "training_cells": cells, "target_per_chain": p_t, "mispointing": mis}
+
+
 # ----------------------------------------------------------------------------- all of it
 @lru_cache(maxsize=1)
 def build() -> dict:
@@ -338,6 +604,7 @@ def build() -> dict:
     if S.num(AR.KEY + "#crossover_db").value != 3:
         raise ValueError("arraytx's beam width is the half-power one (3 dB)")
     return {"setup": s, "ways": ways(s), "combination": combination(s, bench), "leakage": leakage(s, bench), "nulling": nulling(s, bench),
+            "two_paths": two_paths(s, bench), "after_null": after_null(s, bench),
             "adc_fs_hz": s.adc_fs_hz.value, "adc_enob": s.adc_enob.value, "fov_deg": S.num(AR.KEY + "#field_of_view_deg").value,
             "spacing_lambda": S.num(AR.KEY + "#spacing_lambda").value, "element": str(S.raw(AR.KEY + "#element_pattern"))}
 
@@ -405,4 +672,38 @@ def render(t: dict | None = None) -> str:
     b = z["beam_sums"]
     w("  whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: " + "; ".join(f"{k}: sum {v['sum']:.6f}, largest {v['largest']:.3f}" for k, v in b.items()))
     w(f"  so a projected null costs one beam's worth of gain in all: {z['mean_gain_closed_db']:.2f} dB on the average beam (" + ", ".join(f"{v['mean_gain_db']:.2f}" for v in b.values()) + " dB counted)")
+    w("")
+    tp = t["two_paths"]
+    w(f"== 5. two leakage paths: the direct one ({tp['tau_direct_s'] * 1e9:g} ns, from {tp['direct_deg']:.2f} deg) and a reflector {tp['reflector_range_m'] * 100:g} cm out ({tp['reflector_db']:g} dB, "
+      f"{tp['tau_reflector_s'] * 1e9:.3f} ns); the LO shared, the receiver linear, the ADC ideal; {tp['frames']} frames ==")
+    w(f"  subspace: the leakage read off each chain's zero-Doppler row on {tp['ridge_lag_count']} lags around it, "
+      f"the singular vectors within {tp['rank_floor_db']:g} dB of the largest taken out; the other three combiners as in section 4")
+    w(f"{'':>38s} {'rank':>10s} {'2nd singular value':>22s} " + " ".join(f"{h:>22s}" for h in COMBINERS))
+    w(f"{'':>38s} {'closed/sim':>10s} {'closed / simulated':>22s} " + " ".join(f"{'closed / simulated':>22s}" for _ in COMBINERS))
+    for r in tp["rows"]:
+        m = r["methods"]
+        w(f"{r['name']:>38s} {r['rank_closed']:4d} / {','.join(str(x) for x in r['rank_sim']):<3s} {r['second_closed_db']:9.1f} / {r['second_sim_db']:6.1f} dB "
+          + " ".join(f"{m[h]['snr_closed_db']:9.2f} / {m[h]['snr_sim_db']:6.2f} dB" for h in COMBINERS))
+    w(f"  without leakage {tp['no_leak_db']:.2f} dB.  On one antenna the reflector's residue is {tp['residue_ratio_db']:+.2f} dB against the direct one's and {tp['residue_correlation']:.3f} correlated with it "
+      "(one LO): taking both directions out costs the look more")
+    w("  gain than the reflector's residue costs it -- the subspace null loses to the one-vector projection; the adaptive weights take the balance, on top in every row")
+    w("")
+    an = t["after_null"]
+    w(f"== 6. the direction after a null (one leakage path, {an['share']:g} of it through the conventional combiner: from {an['leak_deg']:.2f} deg, the main lobe's edge; "
+      f"the residue {an['residue_per_chain_db']:+.2f} dB against a chain's thermal noise; {an['trials']} frames) ==")
+    w(f"  without leakage: closed {an['no_leak_rms_closed_deg']:.4f} deg (section 2's Cramer-Rao bound: {an['no_leak_bound_deg']:.4f} deg)")
+    w(f"{'estimator':>16s} {'rms error: closed':>20s} {'simulated':>11s} {'mean':>10s}")
+    for how, q in an["angles"].items():
+        w(f"{how:>16s} {q['rms_closed_deg']:16.4f} deg {q['rms_sim_deg']:7.4f} deg {q['mean_sim_deg']:+.4f} deg")
+    w("  closed: first order, each estimator's metric applied to the derivative of the look and to the noise; the adaptive one (the inverse floor covariance) is the Cramer-Rao bound")
+    w("  a hard null on the main lobe's edge takes the slope the direction is read on: the projected estimate is the worst, worse than ignoring the leakage")
+    w("")
+    w(f"== 7. the target in the adaptive weights' own training cells (the frames of section 6; its power spread over {an['target_energy_cells']:.2f} cells' worth of {an['training_cells']} "
+      f"training cells: {an['target_per_chain']:.3f} of a chain's thermal noise) ==")
+    w(f"{'beam off the target':>22s} {'trained without it: closed / simulated':>42s} {'with it: closed / simulated':>32s} {'what it costs: closed / simulated':>36s}")
+    for r in an["mispointing"]:
+        a0, a1 = r["without_target"], r["with_target"]
+        w(f"{r['offset_deg']:18.1f} deg {a0['snr_closed_db']:29.2f} / {a0['snr_sim_db']:6.2f} dB {a1['snr_closed_db']:19.2f} / {a1['snr_sim_db']:6.2f} dB "
+          f"{a1['snr_closed_db'] - a0['snr_closed_db']:23.2f} / {a1['snr_sim_db'] - a0['snr_sim_db']:+6.2f} dB")
+    w("  pointed at the target the weights cannot cancel it (its own signature is the one they keep); pointed off it, they treat it as interference -- the more, the further off")
     return "\n".join(L) + "\n"

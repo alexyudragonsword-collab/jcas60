@@ -199,3 +199,86 @@ def test_a_null_costs_one_beams_worth_whatever_the_leakage_looks_like(rx):
     one_beam = np.conj(rxarray.weights(s, g, 0.0))                                 # a vector that is one of the beams: all of it in that beam
     shares = rxarray.beam_shares(s, g, one_beam)
     assert shares.max() == pytest.approx(1.0, abs=1e-12) and np.sort(shares)[-2] < 1e-20
+
+
+# ----------------------------------------------------------------------------- 5. two leakage paths
+def test_the_residue_kernel_is_the_residue_functions_own_form():
+    """budget.pn_residual_kernel: real, symmetric, its diagonal pn_residual_shared, its quadratic form
+    pn_residual_paths -- one evaluation instead of one per pair."""
+    from jcas60 import budget
+    s = config.setup()
+    taus = [1.0e-10, 2.334e-10, 0.87e-10]
+    k = budget.pn_residual_kernel(s, taus)
+    assert np.allclose(k, k.T, rtol=1e-12, atol=0.0) and k[0, 0] == pytest.approx(budget.pn_residual_shared(s, taus[0]), rel=1e-12)
+    z = np.array([1.0, 0.316 * np.exp(0.7j), 0.2j])
+    form = float((z[:, None] * z.conj()[None, :] * k).sum().real)
+    assert form == pytest.approx(budget.pn_residual_paths(s, tuple((abs(v), float(np.angle(v)), tau) for v, tau in zip(z, taus))), rel=1e-12)
+
+
+def test_law4_two_leakage_paths(rx):
+    """Four combiners on the same frames, closed form against simulation within 0.5 dB; the rank read off the
+    ridge the same on both roads, with the threshold between what one path and what a second one leave."""
+    tp = rx["two_paths"]
+    assert tp["residue_correlation"] == pytest.approx(0.894, abs=0.001) and tp["residue_ratio_db"] == pytest.approx(-3.44, abs=0.01)
+    one, same, side, half = tp["rows"]
+    for r in tp["rows"]:
+        for how, m in r["methods"].items():
+            assert abs(m["snr_sim_db"] - m["snr_closed_db"]) < 0.5, (r["name"], how)
+        assert r["rank_sim"] == [r["rank_closed"]] and abs(r["second_sim_db"] - r["second_closed_db"]) < 0.5
+    assert [r["rank_closed"] for r in tp["rows"]] == [1, 1, 2, 2]
+    margin = tp["rank_floor_db"]
+    assert -max(one["second_closed_db"], same["second_closed_db"]) - margin > 5.0 and margin + max(side["second_closed_db"], half["second_closed_db"]) > 5.0
+    # a reflector from the same direction is one vector more: the projection does not care, the conventional combiner does
+    assert same["methods"]["conventional"]["snr_closed_db"] < one["methods"]["conventional"]["snr_closed_db"] - 1.5
+    assert abs(same["methods"]["projected"]["snr_closed_db"] - one["methods"]["projected"]["snr_closed_db"]) < 0.15
+
+
+def test_taking_both_directions_out_costs_more_than_the_reflector_does(rx):
+    """What was not expected: with the reflector from the other side the subspace null loses to the one-vector
+    projection on both roads -- the reflector's residue rides with the direct one's (0.89 correlated) and costs less
+    than the look gain a second null takes; the adaptive weights are on top in every row."""
+    for r in rx["two_paths"]["rows"]:
+        m = r["methods"]
+        for road in ("snr_closed_db", "snr_sim_db"):
+            assert m["adaptive"][road] >= max(m[h][road] for h in ("conventional", "projected", "subspace")) - 1e-9
+        if r["rank_closed"] == 2:
+            for road in ("snr_closed_db", "snr_sim_db"):
+                assert m["subspace"][road] < m["projected"][road]
+    half = rx["two_paths"]["rows"][3]["methods"]
+    assert half["projected"]["snr_closed_db"] - half["subspace"]["snr_closed_db"] == pytest.approx(2.92, abs=0.02)
+    assert half["adaptive"]["snr_closed_db"] == pytest.approx(34.99, abs=0.006)
+
+
+# ----------------------------------------------------------------------------- 6. the direction after a null
+def test_law4_the_direction_after_a_null(rx):
+    """The first-order closed form of each estimator against 32 frames: within 30 %, no bias; with no leakage it
+    is section 2's bound.  A hard null on the main lobe's edge almost doubles the error; the adaptive estimator
+    reaches the bound and is never worse than ignoring the leakage."""
+    an = rx["after_null"]
+    assert an["no_leak_rms_closed_deg"] == pytest.approx(an["no_leak_bound_deg"], rel=1e-6) == pytest.approx(rx["combination"]["angle_bound_deg"], rel=1e-6)
+    for how, q in an["angles"].items():
+        assert 0.7 < q["rms_sim_deg"] / q["rms_closed_deg"] < 1.3, how
+        assert abs(q["mean_sim_deg"]) < 3.0 * q["rms_closed_deg"] / math.sqrt(an["trials"]), how
+    c = {how: q["rms_closed_deg"] for how, q in an["angles"].items()}
+    assert c == pytest.approx({"conventional": 0.1288, "projected": 0.2158, "adaptive": 0.1196}, abs=5e-4)
+    assert c["adaptive"] <= c["conventional"] < c["projected"] and c["projected"] / c["adaptive"] > 1.7
+    assert an["residue_per_chain_db"] == pytest.approx(-2.86, abs=0.01)
+
+
+# ----------------------------------------------------------------------------- 7. the target in its own training cells
+def test_law4_the_target_in_its_own_training_cells(rx):
+    """On the target the weights keep it whatever the training holds; a degree or two off they cancel part of it.
+    Closed form (the target's map summed over the training cells) against the same frames within 0.3 dB."""
+    an = rx["after_null"]
+    assert an["target_per_chain"] == pytest.approx(rx["after_null"]["target_energy_cells"] * 10 ** (rx["combination"]["snr_one_closed_db"] / 10) / an["training_cells"], rel=1e-9)
+    assert 2.5 < an["target_energy_cells"] < 3.5 and an["training_cells"] == 12320
+    costs = []
+    for r in an["mispointing"]:
+        for side in ("without_target", "with_target"):
+            assert abs(r[side]["snr_sim_db"] - r[side]["snr_closed_db"]) < 0.3
+        costs.append((r["with_target"]["snr_closed_db"] - r["without_target"]["snr_closed_db"], r["with_target"]["snr_sim_db"] - r["without_target"]["snr_sim_db"]))
+    assert [r["offset_deg"] for r in an["mispointing"]] == [0.0, 1.0, 2.0]
+    assert abs(costs[0][0]) < 1e-6 and abs(costs[0][1]) < 0.1
+    assert costs[1][0] == pytest.approx(-0.12, abs=0.01) and costs[2][0] == pytest.approx(-0.50, abs=0.01)
+    for (c, s_), (c2, s2) in zip(costs, costs[1:]):
+        assert c2 < c and s2 < s_

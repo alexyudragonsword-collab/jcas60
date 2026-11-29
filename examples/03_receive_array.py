@@ -11,10 +11,13 @@ beams are formed afterwards:
    target's direction (against the Cramer-Rao bound).
 3. The transmit leakage in every chain.
 4. A null on the leakage: by projection and adaptively.
+5. Two leakage paths: the direct one and a near reflector.
+6. The direction after a null.
+7. The target in the adaptive weights' own training cells.
 
     python examples/03_receive_array.py
 
-About 95 s.  ``tools/example_drift.py`` compares the output with
+About 210 s.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/03_receive_array.txt``.
 """
 import sys
