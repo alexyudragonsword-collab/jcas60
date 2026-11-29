@@ -89,12 +89,35 @@ def angle_bound_deg(s, geom, theta_deg: float, snr_element_db: float) -> float:
     return math.degrees(step / (2.0 * math.pi * geom.spacing_lambda * math.cos(math.radians(theta_deg))))
 
 
-def angle_estimate_deg(s, geom, x: np.ndarray, near_deg: float, half_width_deg: float) -> float:
-    """The direction at which the combined cell is largest (maximum likelihood for one target), searched inside the
-    main lobe around ``near_deg``."""
+def angle_slope(s, geom, x: np.ndarray, metric: np.ndarray, theta_deg: float) -> float:
+    """The sign and the zero of d/dtheta |a^H M x|^2 / (a^H M a): (2 Re(p^* a'^H M x) q - |p|^2 2 Re(a'^H M a)), with
+    p = a^H M x and q = a^H M a > 0 -- the derivative times q^2, per degree.  The signature's phase is 2 pi fc times
+    the element's delay, which goes as sin(theta); its derivative is that delay at 90 deg times cos(theta)."""
+    a = np.conj(weights(s, geom, theta_deg))
+    da = 1j * 2.0 * np.pi * s.carrier_hz.value * geom.delays_s(90.0) * math.cos(math.radians(theta_deg)) * math.radians(1.0) * a
+    y, ma = metric @ x, metric @ a
+    p, q = np.vdot(a, y), np.vdot(a, ma).real
+    return float(2.0 * (np.conj(p) * np.vdot(da, y)).real * q - abs(p) ** 2 * 2.0 * np.vdot(da, ma).real)
+
+
+def angle_estimate_deg(s, geom, x: np.ndarray, near_deg: float, half_width_deg: float, metric: np.ndarray | None = None) -> float:
+    """The direction at which |a^H M x|^2 / (a^H M a) is largest inside the main lobe around ``near_deg``: maximum
+    likelihood for one target in noise of covariance M^-1 -- M = I (None) conventional, the projector after a null,
+    the inverse floor covariance adaptive.  A bounded search finds the peak, and the peak is then solved for as the
+    root of the derivative: a maximum is flat, so the search alone leaves it uncertain by sqrt(eps) of the angle,
+    and another floating-point path (another CPU's vector unit) moves it there; the root is good to the last bits."""
+    m = np.eye(x.size) if metric is None else metric
+    lo_b, hi_b = near_deg - half_width_deg, near_deg + half_width_deg
+
     def miss(th):
-        return -abs(np.dot(weights(s, geom, th), x))
-    return float(minimize_scalar(miss, bounds=(near_deg - half_width_deg, near_deg + half_width_deg), method="bounded", options={"xatol": 1e-10}).x)
+        a = np.conj(weights(s, geom, th))
+        return -abs(np.vdot(a, m @ x)) ** 2 / np.vdot(a, m @ a).real
+    th0 = float(minimize_scalar(miss, bounds=(lo_b, hi_b), method="bounded", options={"xatol": 1e-10}).x)
+    for step in (1e-6, 1e-4, 1e-2):
+        lo, hi = max(lo_b, th0 - step), min(hi_b, th0 + step)
+        if angle_slope(s, geom, x, m, lo) > 0.0 > angle_slope(s, geom, x, m, hi):
+            return float(brentq(lambda th: angle_slope(s, geom, x, m, th), lo, hi, xtol=1e-14, rtol=4.0 * np.finfo(float).eps))
+    return th0
 
 
 # ----------------------------------------------------------------------------- 1. three ways to spend N elements
@@ -446,16 +469,6 @@ def angle_rms_closed_deg(snr: float, a: np.ndarray, adot: np.ndarray, r: np.ndar
     return math.degrees(math.sqrt(q / (2.0 * snr * np.vdot(perp, perp).real ** 2)))
 
 
-def angle_estimate_metric_deg(s, geom, x: np.ndarray, metric: np.ndarray, near_deg: float, half_width_deg: float) -> float:
-    """The direction at which |a^H M x|^2 / (a^H M a) is largest inside the main lobe: M = I conventional, the
-    projector after a null, the inverse floor covariance adaptive (maximum likelihood with that covariance)."""
-    def miss(th):
-        a = np.conj(weights(s, geom, th))
-        g = metric @ a
-        return -abs(np.vdot(g, x)) ** 2 / np.vdot(a, g).real
-    return float(minimize_scalar(miss, bounds=(near_deg - half_width_deg, near_deg + half_width_deg), method="bounded", options={"xatol": 1e-10}).x)
-
-
 def _setup_pn(s, bench):
     """What sections 5-7 share: the target at its look, the direct leakage, the receiver linear and the ADC ideal,
     the LO shared -- the phase-noise residue is what a null is for (section 4: the limiter and the ADC are each
@@ -569,7 +582,7 @@ def after_null(s, bench) -> dict:
         vh = leak_signature(sim, cirs, s.leak_delay_s.value)
         metrics = {"conventional": np.eye(n), "projected": np.eye(n) - np.outer(vh, vh.conj()) / np.vdot(vh, vh), "adaptive": np.linalg.inv(r_ex)}
         for how, mtx in metrics.items():
-            est[how].append(angle_estimate_metric_deg(s, geom, x, mtx, theta, half))
+            est[how].append(angle_estimate_deg(s, geom, x, theta, half, mtx))
         for d in offs:
             look = np.conj(weights(s, geom, theta + d))
             for keep, rr in ((False, r_ex), (True, r_in)):

@@ -282,3 +282,24 @@ def test_law4_the_target_in_its_own_training_cells(rx):
     assert costs[1][0] == pytest.approx(-0.12, abs=0.01) and costs[2][0] == pytest.approx(-0.50, abs=0.01)
     for (c, s_), (c2, s2) in zip(costs, costs[1:]):
         assert c2 < c and s2 < s_
+
+
+def test_the_angle_estimate_is_the_peak_to_the_last_bits():
+    """The estimator's peak is the root of its derivative, not where a bounded search stopped: the slope there is
+    zero to rounding (the search alone leaves it off by sqrt(eps) of the angle -- which another CPU's vector unit
+    moved past the fingerprint's tolerance), and it is the search's peak to the search's precision, for the three
+    metrics."""
+    from scipy.optimize import minimize_scalar
+    s = config.setup()
+    g = arrays.geometry(s, 8)
+    rng = np.random.default_rng(3)
+    a = np.conj(rxarray.weights(s, g, 20.3))
+    x = 10.0 * a + (rng.standard_normal(8) + 1j * rng.standard_normal(8))
+    v = np.conj(rxarray.weights(s, g, 27.0))
+    h = rng.standard_normal((8, 8)) + 1j * rng.standard_normal((8, 8))
+    for m in (np.eye(8), np.eye(8) - np.outer(v, v.conj()) / 8.0, np.linalg.inv(np.eye(8) + h @ h.conj().T / 8.0)):
+        th = rxarray.angle_estimate_deg(s, g, x, 20.0, 6.8, m)
+        scale = abs(rxarray.angle_slope(s, g, x, m, th + 1e-3))
+        assert abs(rxarray.angle_slope(s, g, x, m, th)) < 1e-9 * scale
+        miss = lambda t_: -abs(np.vdot(np.conj(rxarray.weights(s, g, t_)), m @ x)) ** 2 / np.vdot(np.conj(rxarray.weights(s, g, t_)), m @ np.conj(rxarray.weights(s, g, t_))).real  # noqa: E731
+        assert abs(th - minimize_scalar(miss, bounds=(13.2, 26.8), method="bounded", options={"xatol": 1e-10}).x) < 1e-6
