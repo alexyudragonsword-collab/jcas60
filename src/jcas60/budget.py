@@ -291,6 +291,23 @@ def pn_residual_paths(s: Setup, paths) -> float:
     return total
 
 
+def pn_residual_kernel(s: Setup, delays_s) -> np.ndarray:
+    """K[a, b] = Int S_phi(f) W(f) (e^{-j 2 pi f tau_a} - 1) (e^{-j 2 pi f tau_b} - 1)^* df over both sidebands: how
+    the phase-noise residues of two static paths of delays tau_a, tau_b, off one LO, are correlated in the correlator.
+    The two sidebands make it real: 2 Int S W [1 - cos 2 pi f tau_a - cos 2 pi f tau_b + cos 2 pi f (tau_a - tau_b)] df.
+    ``pn_residual_paths`` is its quadratic form, sum_ab z_a z_b^* K[a, b], and the diagonal is ``pn_residual_shared``;
+    one matrix for many delays costs one evaluation of W instead of one per pair."""
+    f = _pn_grid(s)
+    w = undb_arr(s.fe.pn_dbchz(f)) * overlap_weight(f, s)
+    tau = np.asarray(delays_s, dtype=float)
+    c = np.cos(2.0 * np.pi * f[None, :] * tau[:, None])
+    k = np.empty((tau.size, tau.size))
+    for i in range(tau.size):
+        y = 1.0 - c[i][None, :] - c + np.cos(2.0 * np.pi * f[None, :] * (tau[i] - tau)[:, None])
+        k[i] = 2.0 * np.trapezoid(y * w[None, :], f, axis=1)
+    return k
+
+
 def inpacket_loss_db(s: Setup, field, path_rate_mps: float) -> float:
     """What a path whose length changes at ``path_rate_mps`` loses inside one packet: the carrier turns across the
     correlated chips, and their sum is no longer in phase -- |mean over the correlated chips of e^{j 2 pi f_d t}|^2,
