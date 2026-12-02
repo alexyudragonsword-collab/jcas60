@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: alexyudragonsword-collab/spec_sources
-          ref: 98b1d1b33d091ccd3133775610ced59e8bf72c16
+          ref: 7340e8eab1b32c35023e19c82a7e49b6e3aa05ff
           path: _siblings/spec_sources
       - name: Checkout mmw60_trx (pinned)
         uses: actions/checkout@v4

@@ -8,7 +8,7 @@ and what they import, are copied; code outside this tree imports them through
 
 Pins
 ----
-* ``spec_sources/`` -- spec_sources @ ``98b1d1b33d091ccd3133775610ced59e8bf72c16``:
+* ``spec_sources/`` -- spec_sources @ ``7340e8eab1b32c35023e19c82a7e49b6e3aa05ff``:
   the reader and five tables (``ieee80211`` -- the Golay sequences, the CEF
   layout, the EDMG SC numbers and PPDU lengths, the DMG timing; ``regulatory``
   -- 47 CFR 15.255, the communication limits and the radar tiers;
@@ -27,6 +27,9 @@ Pins
   fields, and BRPIFS corrected from 20 to 44 us; one commit later (this pin)
   ``regulatory`` also holds how a radar's occupied bandwidth is measured
   (47 CFR 2.1049, FCC 23-35 para. 62), which this library does not read yet.
+  With spec_sources#66 (this pin) ``frontend60`` also holds 60 GHz array
+  figures -- element gains, element coupling magnitudes, phase shifters, and
+  the two knees fitted for fmcw_radar#65 -- not read yet either.
   Every number about the outside world enters here (law 1).
 
 * ``mmw60/`` -- mmw60_trx @ ``442fabd99c16b0e6cfc4432d35fe64dc053dc515`` (0.3.0 plus its unreleased

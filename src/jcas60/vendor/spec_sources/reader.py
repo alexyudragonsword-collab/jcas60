@@ -1,4 +1,4 @@
-# Vendored from spec_sources@98b1d1b33d091ccd3133775610ced59e8bf72c16: src/spec_sources/reader.py
+# Vendored from spec_sources@7340e8eab1b32c35023e19c82a7e49b6e3aa05ff: src/spec_sources/reader.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """Numbers about the outside world, with their provenance: the reader.
 

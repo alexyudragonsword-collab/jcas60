@@ -1,4 +1,4 @@
-# Vendored from spec_sources@98b1d1b33d091ccd3133775610ced59e8bf72c16: src/spec_sources/data/frontend60.yaml
+# Vendored from spec_sources@7340e8eab1b32c35023e19c82a7e49b6e3aa05ff: src/spec_sources/data/frontend60.yaml
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # frontend60 —— 60 GHz 收发前端的测量值：接收机（通信 / 雷达）、收发隔离、封装内天线。
 #
@@ -107,6 +107,19 @@ entries:
     quote: "(OSTI 3022982) operating between 60 GHz and 75 GHz for an RF bandwidth of 15 GHz. [...] The receiver achieves 3.6 dB of NF, -21.5 dB P1dB and 15 GHz BW while consuming only 23 mW power consumption. [...] The receiver is implimented in a 45nm RF SOI CMOS process [...] and the input 1dB compression point (Fig 7) is found to be -21.5dBm for a conversion gain of 24.5dB showing an overall output 1dB compression of 3dBm. [...] Fig. 7. (a) Measured receiver IF gain across operating frequency showing IF bandwidth of 2.5GHz, (b) measured receiver P1dB"
     note: "45 nm RF SOI CMOS 直接变频接收机（LNA → 混频器 → 基带，60–75 GHz）在 67 GHz 测的 SSB 变频增益压缩曲线。**读图值，不是表**：pin_dbm / conversion_gain_db 是本库从 Fig. 7(b)（474 × 754 像素）读的折线各顶点（x 轴以 −26、−16 dBm、y 轴以 25.5、22.5 dB 定标）；图上的数据看来按约 0.1 dB 量化，读数按 ±0.1 dB 用。文中的 IP1dB −21.5 dBm 对应增益 24.5 dB（小信号 25.5 dB 低 1 dB），OP1dB 3 dBm；读图在 −21.5 dBm 处为 24.58 dB，相符（tests/test_iron_rules.py 核对）。同一工作的两页摘要（OSTI 2004749）写 IP1dB −20.4 dBm，与这里不一致，这里按全文。作者的报告（OSTI 2004750）说 IP1dB 受混频器跨导级限制。测量频率 67 GHz，比 57–66 GHz 略高；AM/PM 原文没有。"
 
+  # ------------------------------------------------------------ 推导：两条实测压缩曲线的 Rapp 膝部 p（fmcw_radar#65）
+  rx60.rx_moody2023_rapp_p:
+    value: {p: 1.544, p1db_pinned_dbm: -21.5, g0_db: 25.5, residual_rms_db: 0.143, residual_max_db: 0.225, n_points: 11, p_free_gain: 1.618, g0_free_gain_db: 25.621, residual_rms_free_gain_db: 0.085, residual_max_free_gain_db: 0.199}
+    unit: "Rapp p, dBm, dB, dB, dB, -, Rapp p, dB, dB, dB"
+    source: derived
+    cite: "rx60.rx_moody2023_compression 的全部读图点（pin_dbm、conversion_gain_db）对 Rapp 增益下降做最小二乘；1 dB 点 = rx60.rx_moody2023_compression#ip1db_dbm（原文的数，不是读图值）；对 p 单变量黄金分割搜索 [0.2, 10]"
+    note: "Rapp 只取 AM/AM，幅度形式 F(A) = A / (1 + (A/A_sat)^(2p))^(1/(2p))，与 tgad_em.pa_model_shape、fmcw_radar 的 link/compression.py 同一个 p（有文献把指数写在功率上或写成 (A/A_sat)^p，那里的 p 含义不同）。1 dB 点钉在 P1dB 时 A_1dB = A_sat (10^(p/10) − 1)^(1/(2p))，所以增益下降 = (10/p)·log10(1 + (10^(p/10) − 1)·10^(p·(P_in − P1dB)/10)) dB。**主值（p、g0_db、residual_*）**：小信号增益取最小输入那一点（g0_db），量测下降 = g0_db − 增益，与模型的绝对下降比（fmcw_radar#65 指定的口径；也与原文 P1dB 的定义一致：'-21.5dBm for a conversion gain of 24.5dB'，即 25.5 dB 低 1 dB）。**另一组（*_free_gain）**：小信号增益也作为未知数一起拟合（对给定 p 有闭式解），1 dB 点仍钉在原文；jcas60 在 #59 的验收回报里用的就是这一组（p = 1.618、残差 0.085 dB）。两组的差在于最小输入那一点算不算已经压缩：按主值的 p，模型在那一点已下降 0.139 dB。读图误差 ±0.1 dB，残差都在其内或同量级。tests/test_iron_rules.py 的 RECOMPUTE 复算，取三位小数。fmcw_radar#65 请求。"
+  rx60.amp_spasaro2024_rapp_p:
+    value: {p: 0.904, p1db_pinned_dbm: -21.8, g0_db: 9.92, residual_rms_db: 0.032, residual_max_db: 0.048, n_points: 16, p_free_gain: 0.898, g0_free_gain_db: 9.952, residual_rms_free_gain_db: 0.005, residual_max_free_gain_db: 0.011}
+    unit: "Rapp p, dBm, dB, dB, dB, -, Rapp p, dB, dB, dB"
+    source: derived
+    cite: "rx60.amp_spasaro2024_compression 的全部读图点（pin_dbm、gt_db）对 Rapp 增益下降做最小二乘；1 dB 点 = rx60.amp_spasaro2024_compression#ip1db_dbm（原文的数，不是读图值）；对 p 单变量黄金分割搜索 [0.2, 10]"
+    note: "Rapp 只取 AM/AM，幅度形式 F(A) = A / (1 + (A/A_sat)^(2p))^(1/(2p))，与 tgad_em.pa_model_shape、fmcw_radar 的 link/compression.py 同一个 p（有文献把指数写在功率上或写成 (A/A_sat)^p，那里的 p 含义不同）。1 dB 点钉在 P1dB 时 A_1dB = A_sat (10^(p/10) − 1)^(1/(2p))，所以增益下降 = (10/p)·log10(1 + (10^(p/10) − 1)·10^(p·(P_in − P1dB)/10)) dB。**主值（p、g0_db、residual_*）**：小信号增益取最小输入那一点（g0_db），量测下降 = g0_db − 增益，与模型的绝对下降比（fmcw_radar#65 指定的口径；也与原文 P1dB 的定义一致：原文的 IP1dB −21.8 dBm 对小信号 S21 9.9 dB 而言）。**另一组（*_free_gain）**：小信号增益也作为未知数一起拟合（对给定 p 有闭式解），1 dB 点仍钉在原文；jcas60 在 #59 的验收回报里用的就是这一组（p = 0.898、残差 0.005 dB）。两组的差在于最小输入那一点算不算已经压缩：按主值的 p，模型在那一点已下降 0.025 dB。读图误差 ±0.02 dB，残差都在其内或同量级。tests/test_iron_rules.py 的 RECOMPUTE 复算，取三位小数。fmcw_radar#65 请求。"
   rx60.radar_bgt60tr13c:
     value: {f_rf_ghz: [58.0, 63.5], rx_p1db_dbm_min: -10.0, rx_p1db_dbm_typ: -5.0, tx_rx_isolation_db_typ: 50.0, rx_to_rx_isolation_db_typ: 40.0, rx_conversion_gain_db: [12.0, 14.0, 16.0], rx_nf_ssb_db_typ: 12.0, rx_nf_ssb_db_max: 14.0, tx_power_dbm: [1.0, 4.0, 8.0]}
     unit: "GHz, dBm, dBm, dB, dB, dB (min, typ, max), dB, dB, dBm (min, typ, max)"
@@ -115,3 +128,135 @@ entries:
     section: "Analog-RF Domain Functional Specification，Table 55 RF FE Specifications 及其脚注"
     quote: "(BGT60TR13C V2.4.9) Table 55 RF FE Specifications, min and max values cover the specified frequency range, fRF = 58.0 to 63.5 GHz. [...] Transmit Output Power1) PTX dBm 1.0 4.0 8.0 Conductive Power [...] Receiver Conversion Gain2) CGRX dB 12 14 16 [...] Receiver Single Sideband Noise Figure NFssbRX dB 12 14 @100kHz offset Receiver 1-dB Compression Point P-1dBRX dBm -10 -5 Channel-to-Channel RX Isolation 3) IsoRX dB 40 LO feedthrough at the RX port3) LOfeedRX dBm -30 TX-to-RX Isolation 3) IsoTXRX dB 50 [...] : at die pad [...] : not including the package"
     note: "英飞凌 60 GHz FMCW 雷达芯片 BGT60TR13C（1 发 3 收）数据手册的射频前端表。接收机 1 dB 压缩点 min −10、typ −5 dBm，TX 到 RX 的隔离 typ 50 dB、通道间隔离 typ 40 dB——这两个隔离**不含封装**（脚注 3），发射功率是芯片焊盘处的传导功率（脚注 1）。它只给压缩点一个数、没有压缩曲线，也没有 IIP3。与 rx60.radar_iwr6843（TI 同频段，带外 P1dB −12 dBm）可作对照。"
+  # ------------------------------------------------------------ jcas60#66：60 GHz 封装内天线（阵列里的单元）、天线级耦合
+  antenna60.bgt60tr13c_aip:
+    value: {band_ghz: [58.0, 63.5], gain_tx_dbi: [2.0, 3.5, 5.0], gain_rx_dbi: [2.0, 3.5, 5.0], hpbw_rx_e_deg: [50.0, 65.0, 80.0], hpbw_rx_h_deg: [20.0, 35.0, 50.0], hpbw_tx_e_deg: [50.0, 65.0, 80.0], hpbw_tx_h_deg: [25.0, 40.0, 55.0], rx_spacing_mm: 2.5, rx_spacing: "lambda over 2 (Rx1-Rx3 horizontal, Rx2-Rx3 vertical)"}
+    unit: "GHz, dBi (min, typ, max) ×2, deg (min, typ, max) ×4, mm, -"
+    source: spec
+    cite: "Infineon, BGT60TR13C Datasheet V2.4.9（2023-11-21）；Infineon, UG091722 'BGT60TR13C shield' user manual（2025-02-04）；www.infineon.com 公开文件，2026-12-01 读原文"
+    section: "Datasheet 12.1 Built-in Antenna Specifications, Table 72；UG091722 3.2"
+    quote: "(Datasheet) Antenna performance reported in Table 72 are guaranteed by design. Typical antenna behavior is measured on Infineon reference board. [...] RX_BW, TX_BW GHz 58.0 63.5 Antenna bandwidth GTX dBi 2.0 3.5 5.0 Antenna gain of a single TX antenna GRX dBi 2.0 3.5 5.0 Antenna gain of a single RX antenna HPBW_RX_E Deg 50 65 80 Half-power beam width of a single RX antenna in the E-plane direction HPBW_RX_H Deg 20 35 50 Half-power beam width of a single RX antenna in the H-plane direction. HPBW_TX_E Deg 50 65 80 Half-power beam width of a single TX antenna in the E-plane direction HPBW_TX_H Deg 25 40 55 Half-power beam width of a single TX antenna in the H-plane direction D_RX_RX mm 2.5 Center-to-center distance between RX antennas in X and Y direction (UG091722) The free- space wavelength of 60 GHz, denoted by lambda, is about 5 mm. The horizontal spacing between receive antenna 1 (Rx1) and receive antenna 3 (Rx3) as well as the vertical spacing between receive antenna 2 (Rx2) and Rx3 is lambda over 2."
+    note: "1 发 3 收的封装内天线（AiP），三个接收天线成 L 形、间距 λ/2（2.5 mm），所以这里的单天线增益与半功率宽度就是**阵列里的单元**（嵌入单元）的数，不是孤立天线。值是'guaranteed by design'，典型行为在 Infineon 参考板上测；频率范围 58–63.5 GHz。H 面半功率宽度 typ 35°、E 面 65°。45°、60° 处的增益与整阵扫描损失：原文没有文字值（UG091722 Fig. 12 有 60.5 GHz 的归一化方向图，本库没有读成数）。jcas60#66 请求。"
+  antenna60.bgt60atr24aip_aip:
+    value: {band_ghz: [57.7, 62.4], gain_tx_dbi_typ: 3.5, gain_rx_dbi_typ: 3.5, fov_e_deg: 108.0, fov_h_deg: 115.0, tx_rx_isolation_db_typ: 25.0}
+    unit: "GHz, dBi, dBi, deg, deg, dB"
+    source: spec
+    cite: "Infineon, BGT60ATR24AIP Datasheet V1.0（2026-03-12）；www.infineon.com 公开文件，2026-12-01 读原文"
+    section: "12.1 Built-in antenna specifications, Table 45"
+    quote: "Antenna performance reported in the following table are ensured by design. Typical antenna behavior is measured on Infineon reference board (Hatvan+). [...] RXBW 57.7 - 62.4 GHz Receiver antenna bandwidth TXBW 57.7 - 62.4 GHz Transmitter antenna bandwidth GTX - 3.5 - dBi Antenna gain of a single TX antenna Verified by design GRX - 3.5 - dBi Antenna gain of a single RX antenna Verified by design FOVE - 108 - Deg Field of view of radar mode in the E-plane Verified by design FOVH - 115 - Deg Field of view of radar mode in the H-plane Verified by design ISOTX_RX - 25 - dB Isolation from TX antenna to RX antenna in package. Verified by design [...] As of today, it is not possible to test in production the antenna parameters relating to the gain and phase of millimeter-wave antennas integrated into a laminate package. Therefore, deviations of the antenna parameters are not detectable in Infineon’s production tests."
+    note: "2 发 4 收的封装内天线。单天线增益 typ 3.5 dBi（阵列里的单元）；视场的 dB 口径原文没有定义。收发天线之间的隔离 typ 25 dB（封装内，天线级），没有给频率、相位与逐对的值。Fig. 61 的俯视图上接收天线间标注 2.50 mm（约 λ/2），图中文字，未写进字段。原文提醒：封装内天线的增益与相位在生产中测不了。jcas60#66 请求。"
+  antenna60.bgt60cutr13aip_aip:
+    value: {gain_rx_dbi_typ: 3.0, fov_e_deg: 120.0, fov_h_deg: 90.0, rx_spacing_mm: 2.35, tx_rx_isolation_db_typ: 25.0, chip_tx_rx_isolation_db_typ: 40.0, chip_rx_rx_isolation_db_typ: 40.0}
+    unit: "dBi, deg, deg, mm, dB, dB, dB"
+    source: spec
+    cite: "Infineon, BGT60CUTR13AIP Datasheet V1.10（2026-09-14）；同器件 product brief；www.infineon.com 公开文件，2026-12-01 读原文"
+    section: "Table 21 RF FE parameters；10.2.1 Table 28 Built-in antenna parameters"
+    quote: "(Table 21) RX to RX ISORX_RX 40 - dB channel isolation TX to RX ISOTX_RX - 40 - dB - channel isolation (Table 28) RX antenna gain GRX - 3.0 - dBi Antenna gain of a single RX antenna, Verified by design [...] FOVE - 120 - Deg Field of view of radar mode in the E-plane, Verified [...] FOVH - 90 - Deg Field of view of radar mode in the H-plane, Verified [...] RX antenna DRX_RX - 2.35 - mm Center to center distance between RX antennas in distance X and Y direction TX - RX isolation ISOTX_RX - 25 - dB Isolation from TX antenna to RX antenna in package Verified by design (product brief) ‒ 30 dB Tx-to-Rx isolation"
+    note: "1 发 3 收的封装内天线，57–64 GHz。接收天线间距 2.35 mm（约 0.46 λ），单天线增益 typ 3.0 dBi（阵列里的单元）。**两个隔离**：天线级（封装内，TX 天线到 RX 天线）typ 25 dB；芯片通道级（Table 21，RF 前端）TX→RX、RX→RX 各 typ 40 dB。同器件的 product brief 写'30 dB Tx-to-Rx isolation'，与数据手册的 25 dB 不同，这里按数据手册。都没有频率、相位与逐对的值。jcas60#66 请求。"
+  antenna60.bgt60ltr11aip_aip:
+    value: {f_ghz: 61.25, gain_tx_dbi_typ: 6.0, gain_rx_dbi_typ: 6.0, beamwidth_6db_h_deg: 50.0, beamwidth_6db_e_deg: 70.0, sll_h_db: 12.0, sll_e_db: 12.0, tx_rx_isolation_db_typ: 35.0}
+    unit: "GHz, dBi, dBi, ±deg, ±deg, dB, dB, dB"
+    source: spec
+    cite: "Infineon, BGT60LTR11AIP / BAIP / SAIP Datasheet V2.61（2024-10-18）；www.infineon.com 公开文件，2026-12-01 读原文"
+    section: "1.7 Antenna characteristics, Table 7 Antenna in package specifications"
+    quote: "Transmitter antenna gain GTX – 6 – dBi @ Freq = 61.25 GHz Receiver antenna gain GRX – 6 – dBi @ Freq = 61.25 GHz Horizontal -6dB beamwidth H-6dBbw – ±50 – deg @ Freq = 61.25 GHz Vertical -6dB beamwidth E-6dBbw – ±70 – deg @ Freq = 61.25 GHz Horizontal sidelobe level (H-SLL) – 12 – dB @ Freq = 61.25 GHz Vertical sidelobe level (V-SLL) – 12 – dB @ Freq = 61.25 GHz TX-RX isolation on antenna level – 35 – dB @ Freq = 61.25 GHz"
+    note: "1 发 1 收的封装内天线，60.5–61.5 GHz，各一个天线（不是 λ/2 阵列里的单元）。−6 dB 宽度原文写 ±50°、±70°，字段记半宽。收发天线级隔离 typ 35 dB（61.25 GHz），只有幅度。jcas60#66 请求。"
+  antenna60.iwr6843aop_evm:
+    value: {band_ghz: [60.0, 64.0], gain_dbi: 5.0, fov_az_deg: 60.0, fov_el_deg: 60.0}
+    unit: "GHz, dBi, ±deg, ±deg"
+    source: spec
+    cite: "Texas Instruments, '60GHz mmWave Sensor EVMs' user guide, SWRU546E（2018-10，2022-05 修订）；www.ti.com 公开文件，2026-12-01 读原文"
+    section: "1.2 Key Features（表与脚注 2）；4.1 Hardware"
+    quote: "Azimuth FOV (deg)2 +/- 60 [...] Elevation FOV (deg)2 +/- 60 [...] Gain 5dBi [...] 2. 6-dB beam width of resultant pattern due to TX and RX combination [...] The IWR6843AOP and AWR6843AOP operate at a 4-Ghz bandwidth from 60 to 64 GHz, with a maximum output power of 10 dBm and an antenna gain of ~5 dBi."
+    note: "IWR6843AOP（3 发 4 收，封装内天线）评估板。'antenna gain of ~5 dBi'，原文没有说是单个天线还是什么口径；视场 ±60° 按脚注是收发合成方向图的 6 dB 宽度（双程）。表的第一列是 IWR6843AoPEVM。单元间距（数据手册 Fig. 7-4 的 λ/2）、单元方向图在 45° / 60° 处的值：只在图里，本库没有读成数。jcas60#66 请求。"
+  isolation.iwr6843aop_tx_coupling_nf:
+    value: {nf_degradation_db: 2.7, rx: ["Rx2", "Rx4"], condition: "all TX chains ON with full power (0 dB backoff)"}
+    unit: "dB, -, -"
+    source: spec
+    cite: "Texas Instruments, IWR6843AOP Device Errata, SWRZ092B（2022-03）；www.ti.com 公开文件，2026-12-01 读原文"
+    section: "ANA#31 Increase in Rx effective isotropic noise figure when Tx chains are turned ON"
+    quote: "When all the Tx chains are turned ON with full power (0dB Backoff), due to antenna coupling there is a degradation in noise figure of about 2.7dB for Rx2 & Rx4. [...] None. However, the noise figure degradation will be correspondingly lower when TX output power is backed off."
+    note: "封装内天线之间的耦合在接收端表现为噪声系数恶化：三路发射全功率时 Rx2、Rx4 约 2.7 dB，发射回退时相应减小（原文没有给曲线）。是效果，不是耦合的 |S| 或相位。jcas60#66 请求。"
+  # ------------------------------------------------------------ jcas60#66：Adela 2019（TU/e 博士论文）的片上收发耦合与贴片互耦随间距
+  isolation.adela2019_onchip_tx_rx:
+    value: {f_ghz: [57.5, 58.0, 58.5, 59.0, 59.5, 60.0], s21_tx_rx1_db: [-21.1, -21.6, -21.3, -21.5, -21.4, -22.0], s21_tx_rx2_db: [-19.0, -17.6, -17.0, -17.2, -18.9, -21.9], isolation_61_64ghz_db_min: 30.0, isolation_worst_db: 17.0, gain_dbi_60ghz: 2.0, gain_dbi_57_64ghz: 1.0}
+    unit: "GHz, dB ×2（读图值）, dB, dB, dBi, dBi"
+    source: spec
+    cite: "B. B. Adela, 'Antennas for silicon-based mm-wave FMCW radars: antenna integration and MIMO system design', PhD thesis, Technische Universiteit Eindhoven, 2019-11-04, ISBN 978-90-386-4896-5（第 3 章即 IEEE TAP 64(8):3281–3291, 2016，第 4 章即 IEEE TAP 66(10):5214–5223, 2018，均'included here in its entirety without any change'）；TU/e 研究门户 pure.tue.nl 开放获取全文（门户条款：可为研究下载一份，不得再分发，PDF 只留本地），2026-12-01 经用户同意下载、读原文"
+    section: "3.3.1 Configuration of on-chip antennas；3.4.1；3.4.2 Isolation, Figure 3.21, Figure 3.22"
+    quote: "(3.3.1) The two RX antennas are placed half-wavelength apart at 60 GHz (3.4.1) The measured antenna gain is about 2 dBi at 60 GHz and about 1 dBi at 57 and 64 GHz. (3.4.2) Measuring isolation between the TX and RX antennas directly on the silicon with ground-signal-ground RF probes and a network analyzer is impossible due to the presence of the epoxy. [...] The mixing action will result in a (small) dc offset at the I- and/or Q-mixer output pending exact phase of the TX signal. By measuring this offset and correcting for various gains and losses in the receiver chain, the isolation can be calculated. Fig. 3.22 shows the measured and simulated isolation results. The measured isolation is larger than 30 dB in the frequency range between 61 and 64 GHz. The worst isolation occurs at lower frequencies and is about 17 dB. [...] Figure 3.22. Measured and simulated isolation between transmitting and receiving antennas."
+    note: "60 GHz BiCMOS 单芯片 FMCW 雷达，片上 1 发 2 收单极子天线（发、收在芯片两侧），两个接收天线相距半波长：**逐个接收单元的实测收发耦合**。s21_tx_rx1_db / s21_tx_rx2_db 是本库从 Fig. 3.22 的两条实测曲线读的（400 dpi 渲染，按网格定标，±0.5 dB；60.0 GHz 处两条曲线重合）；58–59 GHz 两个只隔 λ/2 的接收单元差约 4 dB，TX→RX2 最差 −17 dB，与原文'about 17 dB'一致。60.5 GHz 以上两条曲线陡降、有深零点，没有读。隔离是芯片自测的：发射信号耦合进接收端，经 IQ 混频成为直流偏置，按链路增益折算；原文说偏置取决于发射信号的相位，但**只报了幅度，没有相位**。片上天线实测增益约 2 dBi（60 GHz）、1 dBi（57、64 GHz），是单个天线。jcas60#66 请求。"
+  isolation.adela2019_patch_coupling_vs_spacing:
+    value: {f_ghz: 60.0, lambda0_mm: 5.0, e_spacing_lambda: [0.3, 0.4, 0.5, 0.6, 1.0, 1.5, 2.0, 2.5, 3.0, 3.6, 4.2], e_s21_db: [-13.5, -17.7, -18.0, -18.4, -19.8, -20.9, -22.8, -24.7, -25.8, -26.3, -26.0], h_spacing_lambda: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.5, 2.0, 2.5, 3.0, 3.6, 4.2], h_s21_db: [-10.9, -16.2, -21.0, -24.2, -25.7, -26.4, -27.9, -33.6, -40.1, -44.0, -42.4, -41.5, -42.6]}
+    unit: "GHz, mm, λ0, dB（读图值）, λ0, dB（读图值）"
+    source: spec
+    cite: "B. B. Adela, 'Antennas for silicon-based mm-wave FMCW radars: antenna integration and MIMO system design', PhD thesis, Technische Universiteit Eindhoven, 2019-11-04, ISBN 978-90-386-4896-5（第 3 章即 IEEE TAP 64(8):3281–3291, 2016，第 4 章即 IEEE TAP 66(10):5214–5223, 2018，均'included here in its entirety without any change'）；TU/e 研究门户 pure.tue.nl 开放获取全文（门户条款：可为研究下载一份，不得再分发，PDF 只留本地），2026-12-01 经用户同意下载、读原文"
+    section: "4.3.1 Mutual coupling between microstrip patch antennas, Figure 4.2, Figure 4.3"
+    quote: "(4.3.1) The TM0 mode is the dominant source of coupling between two microstrip antennas printed side-by-side in the E-plane direction, since it is excited at the E-plane edges of the patch. In the H-plane direction, the coupling is dominated by the TE1 mode. As the separation distance between the patches increases beyond half a wavelength, the H-plane coupling [...] reduces significantly while the E-plane changes less significantly. Using a model shown in Fig. 4.2 we simulated the E- and H-plane coupling between two aperture coupled microstrip antennas (ACMAs) as a function of spacing, ds , at 60 GHz. The spacing ds is varied from 0.3λ0 and 3.2λ0 (λ0 = 5 mm is a free space wavelength at 60 GHz). Simulation results are shown in Fig. 4.3. The mutual coupling in both planes can be reduced using EBG structures. However, in our work we will focus on reducing E-plane coupling, since it is the strongest and the most problematic one. [...] Figure 4.3. Simulated mutual coupling between two ACMA radiators printed side by side in E-plane direction and H-plane direction."
+    note: "两个孔径耦合微带贴片（ACMA）并排印在 PCB 上，60 GHz **仿真**的互耦随间距（以 λ0 = 5 mm 计）的变化，E 面与 H 面各一条。数是本库从 Fig. 4.3 读的标记点（400 dpi 渲染，按坐标框定标，±0.5 dB）。λ/2 处 E 面 −18.0、H 面 −21.0 dB；H 面过了半波长下降快（2 λ0 时 −40 dB），E 面慢（2 λ0 时 −22.8 dB），与原文的说法一致。原文写间距'from 0.3λ0 and 3.2λ0'，图上的点却画到 4.2 λ0，这里按图记。只有幅度，没有相位；整本论文都没有给耦合的相位或群时延。jcas60#66 请求。"
+  # ------------------------------------------------------------ jcas60#66：Li et al. 2021（AWPL）的嵌入单元、相邻单元耦合与扫描增益
+  antenna60.li2021_pcb5x5_center_element:
+    value: {f_ghz: 60.0, spacing_mm: 3.0, spacing_lambda: 0.6, n_elements: 25, element_realized_gain_dbi_meas: 5.0, element_realized_gain_dbi_sim: 5.1, element_directivity_dbi_sim: 5.45, efficiency_pct_stated: 85.0, array_peak_gain_dbi_meas: 18.5, array_peak_gain_dbi_sim: 18.7, scan_e_deg_sim: 40.0, scan_h_deg_sim: 45.0}
+    unit: "GHz, mm, λ0, -, dBi（读图值）, dBi（读图值）, dBi（读图值）, %, dBi, dBi, ±deg, ±deg"
+    source: spec
+    cite: "J. Li, C. Matos, N. Ghalichechian, 'A Low-Cost Vertically Integrated Antenna Array at 60 GHz With 85% Efficiency', IEEE Antennas and Wireless Propagation Letters, vol. 20, no. 4, pp. 513–517, Apr. 2021；par.nsf.gov purl 10274958；par.nsf.gov 的 NSF 公共获取存档（PDF 是 IEEE Xplore 的出版版本，带 Xplore 水印），用户 2026-12-02 同意使用；2026-12-02 读原文"
+    section: "II-A Antenna Geometry；II-C Simulation Results；III Fabrication and Measurement；Fig. 11；IV"
+    quote: "Because the mini-connector size is larger than 0.5λ0 at 60 GHz, the element spacing is increased to 3 mm (0.6λ0 ). [...] As shown in the simulated gain pattern in Fig. 4, the designed array is capable of moderate scanning of ±40° in the E-plane and ±45° in the H-plane at 60 GHz. [...] The array size is 15 mm × 15 mm with an element spacing of 3 mm (0.6λ0 at 60 GHz). The active element pattern strategy [14] is utilized for the antenna measurement. As shown in Fig. 6, the center element is fed while the other elements are matched. [...] Comparison of the measured realized gain and simulated realized gain/directivity showing a measured boresight efficiency of 85% at 60 GHz. [...] the comparison in Fig. 12 of the simulated and measured array pattern at the E- and H-planes shows a measured and simulated peak gain of the 5×5 array at 18.5 and 18.7 dBi, respectively, at 60 GHz."
+    note: "5×5 PCB 贴片阵（Rogers CLTE-XT，间距 3 mm = 0.6 λ0，比 λ/2 大，原文说是为了装接头）的**中心单元在阵列里**的实测：其余 24 个单元接板上 50 Ω 负载（active element pattern），所以 element_realized_gain_dbi_meas 就是嵌入单元的视轴实测增益。三个增益是本库从 Fig. 11 读的（400 dpi，按框定标，±0.1 dB；60 GHz 处有一条竖虚线，实测曲线在 59.9 / 60.1 GHz 读 4.97 / 5.01）。按读数，实测增益比仿真方向性低约 0.45 dB（约 90 %），原文写'boresight efficiency of 85%'，两者差约 0.25 dB，原文没有说怎么算的。扫描范围 ±40° / ±45° 是仿真（Fig. 4 没有图例，本库没有读成各角度的增益）。单元方向图在 Fig. 10（实测有起伏），没有读成数。jcas60#66 请求。"
+  isolation.li2021_pcb5x5_coupling:
+    value: {f_ghz: 60.0, spacing_lambda: 0.6, neighbor: ["2", "3", "4", "5", "6", "7", "8", "9"], position: ["column, above", "column, below", "row, left", "row, right", "diagonal, upper left", "diagonal, upper right", "diagonal, lower left", "diagonal, lower right"], s1n_db: [-19.1, -20.2, -35.5, -37.8, -31.1, -37.2, -32.3, -29.0]}
+    unit: "GHz, λ0, -, -, dB（读图值）"
+    source: spec
+    cite: "J. Li, C. Matos, N. Ghalichechian, 'A Low-Cost Vertically Integrated Antenna Array at 60 GHz With 85% Efficiency', IEEE Antennas and Wireless Propagation Letters, vol. 20, no. 4, pp. 513–517, Apr. 2021；par.nsf.gov purl 10274958；par.nsf.gov 的 NSF 公共获取存档（PDF 是 IEEE Xplore 的出版版本，带 Xplore 水印），用户 2026-12-02 同意使用；2026-12-02 读原文"
+    section: "II-C Simulation Results；Fig. 5；III（式 (1)）"
+    quote: "We also studied and modeled the layout and coupling effects of the nearby array elements, the results of which are in Fig. 5. As shown in Fig. 5(b), the mutual coupling loss is calculated based on the location of the array elements. [...] Fig. 5. (a) Measurement layout and (b) simulated port-to-port coupling of nearby elements. [...] where S1n is the mutual coupling between port N and center port 1, N is the numbers of array elements, and Gelement and Garray are the gain of the center element and array, respectively."
+    note: "同一个 5×5 阵（间距 0.6 λ0），中心单元 1 与周围 8 个单元的**仿真**端口间耦合 |S1n|，60 GHz。编号按 Fig. 5(a)：上排 6 2 7、中排 4 1 5、下排 8 3 9，所以 2、3 与 1 同列，4、5 同行，6–9 在对角（0.85 λ0）。数是本库从 Fig. 5(b) 读的（400 dpi，按刻度标签定标，±0.3 dB；同色的实线 / 虚线按图分开）。同列两个约 −19 / −20 dB，同行两个约 −36 / −38 dB，对角 −29 到 −37 dB。原文没有标哪一方向是 E 面，也没有给相位；62 GHz 以上被图例挡住，没有读。jcas60#66 请求。"
+  antenna60.li2021_onchip9x9_scan:
+    value: {f_ghz: 60.0, spacing_mm: 2.75, spacing_lambda: 0.55, n_elements: 81, scan_deg: [0, 10, 20, 30, 40, 50, 60], e_peak_dbi: [24.0, 23.9, 23.4, 22.5, 21.2, 19.2, 16.1], e_peak_at_deg: [-0.5, 10.5, 18.9, 27.7, 38.6, 47.0, 54.8], h_peak_dbi: [23.7, 23.9, 23.5, 23.2, 22.4, 21.1, 17.9], h_peak_at_deg: [-1.4, 9.3, 19.5, 29.8, 38.4, 47.3, 51.6], broadside_peak_dbi_sim: 23.9, peak_gain_dbi_meas: 23.3, scan_e_deg: 55.0, scan_h_deg: 58.0, efficiency_pct_meas: 82.0}
+    unit: "GHz, mm, λ0, -, deg, dBi（读图值）, deg（读图值）, dBi（读图值）, deg（读图值）, dBi, dBi, ±deg, ±deg, %"
+    source: spec
+    cite: "J. Li, C. Matos, S. Chen, N. Ghalichechian, 'Fundamental Improvement to the Efficiency of On-Chip mmWave Phased Arrays Using MEMS Suspension', IEEE Antennas and Wireless Propagation Letters, vol. 20, no. 4, pp. 473–477, Apr. 2021；par.nsf.gov purl 10274956；par.nsf.gov 的 NSF 公共获取存档（PDF 是 IEEE Xplore 的出版版本，带 Xplore 水印），用户 2026-12-02 同意使用；2026-12-02 读原文"
+    section: "II（Fig. 5）；III Simplified Fabrication and Validation；IV"
+    quote: "The array size is 24.75 mm × 24.75 mm with an element spacing of 2.75 mm (0.55 λ0 at 60 GHz). [...] Fig. 5 shows that the simulated peak realized gain is 23.9 dBi for the broadside with a sidelobe level of –13 dB. Further, this 9 × 9 array is capable of ±55° scanning in the E-plane and ±58° scanning in the H-plane (shown in Fig. 5). [...] Simulated (a) E-plane and (b) H-plane gain pattern of the 9 × 9 array as a function of scanning angles from broadside to 60° with 10° step. [...] As shown in Fig. 11, the measured peak gain is 23.3 dBi, showing a good agreement with the simulation results. [...] Fig. 12 presents that the measured radiation efficiency is 82% at 60 GHz."
+    note: "9×9 片上悬空贴片阵（MEMS 支柱，间距 0.55 λ0）**整阵扫描**的仿真峰值增益：e_peak_dbi / h_peak_dbi 是本库从 Fig. 5 各扫描角曲线读的峰值（400 dpi，按刻度标签定标，±0.3 dB；60° 那条与 cos θ 包络同为黑色，只在 50–63°、18 dB 以下取），*_peak_at_deg 是峰值所在角度（±1°）。视轴读数 24.0 / 23.7 dB 与原文 23.9 dBi 一致。相对视轴，扫到 40° 掉约 2.8 dB（E）/ 1.4 dB（H），扫到 60° 掉约 7.9 / 5.8 dB，比图上的 cos θ 包络（60° 处 3 dB）大；指向 60° 时主瓣峰值落在约 55°（E）/ 52°（H）。只有仿真；实测只有视轴 23.3 dBi 与效率 82 %。jcas60#66 请求。"
+  # ------------------------------------------------------------ jcas60#66：移相器与通道失配
+  array60.iwr6243_phase_shifter:
+    value: {band_ghz: [57.0, 64.0], accuracy_deg: [-11.25, 16.875], resolution_deg: 5.625, settings: 64}
+    unit: "GHz, deg (min, max), deg, -"
+    source: spec
+    cite: "Texas Instruments, IWR6243 datasheet, SWRS283A（2022-06，2022-11 修订）；TI, 'Self-Calibration in TI’s mmWave Radar Devices', SPRACF4C；www.ti.com 公开文件，2026-12-01 读原文"
+    section: "IWR6243：4 Functional block diagram note A；8.7 RF Specification。SPRACF4C：3.11"
+    quote: "(SWRS283A) 0° / 180° BPM and 5.625° resolution control option. [...] 8.7 RF Specification over recommended operating conditions and with run time calibrations enabled (unless otherwise noted) [...] Transmitter Phase shifter accuracy -11.25 +16.875 ° (SPRACF4C) Some of the MMICs from TI allow configuration of the transmit phase in steps of 5.625 deg, and there are 64 code settings available to cover the 0 to 360 deg phase shift."
+    note: "57–64 GHz 单芯片 FMCW 收发机的**发射**移相器：步长 5.625°（64 档覆盖 360°，SPRACF4C 对 TI 若干 MMIC 的说法），精度 −11.25 至 +16.875°（开着运行时校准、在推荐工作条件内）。原文没有 rms 值，也没有接收通道之间的增益 / 相位失配。jcas60#66 请求。"
+  array60.bgt60cutr13aip_phase_shifter:
+    value: {resolution_deg_typ: 4.5, steps: [0, 42], bpsk_phase_error_deg_max: 6.0}
+    unit: "deg, -, deg"
+    source: spec
+    cite: "Infineon, BGT60CUTR13AIP Datasheet V1.10（2026-09-14）；www.infineon.com 公开文件，2026-12-01 读原文"
+    section: "Table 21 RF FE parameters"
+    quote: "BPSK phase ERRBPSK - - 6 ° - [...] Phase shifter RESPS - 4.5 - ° resolution Phase shifter NPHS 0 - 42 - - steps"
+    note: "57–64 GHz 1 发 3 收雷达芯片的移相器：分辨率 typ 4.5°，档位 0–42；BPSK 相位误差最大 6°。表里没有说移相器在发端还是收端；通道之间的增益 / 相位失配：原文没有。jcas60#66 请求。"
+  array60.chauhan2021_rx_channel:
+    value: {band_ghz: [60.0, 70.0], gain_db: 14.0, rms_amplitude_error_db_max: 0.4, phase_error_deg_max: 6.0, bits: 6, op1db_dbm: -19.5}
+    unit: "GHz, dB, dB, deg, -, dBm"
+    source: spec
+    cite: "V. Chauhan, 'PhD Thesis on Code Modulated Interferometric Imaging System using Phased Arrays'（North Carolina State University，指导 B. A. Floyd），arXiv:2107.09138（2021）；arxiv.org 公开全文，2026-12-01 读原文"
+    section: "Table 3.2 Measured performance summary for a single channel of the 60GHz phased array"
+    quote: "Table 3.2 Measured performance summary for a single channel of the 60GHz phased array [...] 3dB bandwidth 10G H z (60 − 70G H z ) Gain 14d B RMS amplitude error < 0.4d B [...] Number of bits 6 Phase error < 6◦ oP1dB −19.5d B m"
+    note: "130 nm SiGe 4 单元 60 GHz 相控阵接收机的**单个通道**实测：6 位移相，rms 幅度误差 < 0.4 dB、相位误差 < 6°。是每个通道移相 / 调幅的误差，不是通道之间的失配，也不分校准前后。jcas60#66 请求。"
+  array60.awr2243_mismatch:
+    value: {band_ghz: [76.0, 81.0], rx_gain_mismatch_variation_db: 0.5, rx_phase_mismatch_variation_deg: 3.0, tx_phase_shifter_accuracy_deg: 5.0, tx_phase_shifter_inl_post_cal_deg: 2.0}
+    unit: "GHz, ±dB, ±deg, ±deg, ±deg"
+    source: spec
+    cite: "Texas Instruments, AWR2243 datasheet, SWRS223D（2020-02，2024-02 修订）；TI, 'Cascade Coherency and Phase Shifter Calibration Application Note', SPRACV2（2020-11）；www.ti.com 公开文件，2026-12-01 读原文"
+    section: "SWRS223D 7.7 RF Specification；SPRACV2 3.5.4.6 Typical Post-Calibration TX Phase Shifter Accuracies"
+    quote: "(SWRS223D) 7.7 RF Specification over recommended operating conditions and with run time calibrations enabled (unless otherwise noted) [...] Gain mismatch variation (over temperature) ±0.5 dB [...] Phase mismatch variation (over temperature) ±3 ° [...] Transmitter Phase shifter accuracy ±5 ° (SPRACV2) In TI lab evaluation of a few DoE devices, the phase shifter INL has been observed to be < approximately +/- 2 degrees."
+    note: "**76–81 GHz，不是 60 GHz**：57–71 GHz 的器件没有查到公开的通道间失配指标，这是同一厂家、同一架构的最近的数，作量级参考。接收通道之间的增益 / 相位失配**随温度的变化** ±0.5 dB / ±3°（是变化量，不是失配本身）；发射移相器精度 ±5°；校准后的移相器积分非线性在几片 DoE 芯片上约 ±2° 以内（实验室评估，不是规格）。jcas60#66 请求。"
+  array60.iwr6843aop_aoa_mismatch:
+    value: {angle_error_deg: 8.0, cause: "inter-channel gain and phase mismatch varies with angle of arrival"}
+    unit: "deg, -"
+    source: spec
+    cite: "Texas Instruments, IWR6843AOP Device Errata, SWRZ092B（2022-03）；www.ti.com 公开文件，2026-12-01 读原文"
+    section: "ANA#30 Inter-channel mismatch variation across angle of arrival"
+    quote: "The inter-channel gain and phase mismatch may vary significantly across different angles of arrival, leading to reduced accuracy of angle estimation (~8 deg error). [...] The inter-channel gain and phase mismatch is typically calibrated at a system level using an object (such as a corner reflector) at boresight. Due to the high variation across different angles of arrival, the customer may calibrate the inter-channel mismatch at multiple angles within the field of view."
+    note: "60–64 GHz 封装内天线雷达：只在视轴校准时，通道间失配随来波角变化，测角误差约 8°；对策是在视场内多个角度校准。原文没有给失配本身的数（校准前后都没有）。jcas60#66 请求。"

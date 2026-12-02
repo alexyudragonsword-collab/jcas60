@@ -4,6 +4,10 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-02 · 结果：重新 pin spec_sources@7340e8e（只换 pin）
+
+预期在下一条。P1 对：6 个 vendored 文件只有 `frontend60.yaml` 变，21 个文件全 verbatim。P2 对：指纹 2954 个值逐位相同，四个示例的输出逐字不变；vendor、铁律、对照表、指纹四组 38 条测试过。新条目一条都还没读。
+
 ## 2026-12-02 · 预期：重新 pin spec_sources@7340e8e（spec_sources#66 答复了；feat/repin-spec-sources-66；跑之前写）
 
 对方三条都答了，但能用的不多：耦合只有幅度（λ/2 的两个接收单元差最多 4.3 dB），**相位与群时延没有查到**；阵列里单元的增益 3–5 dBi（实测 5.0 dBi，间距 0.6 λ；λ/2 的 Infineon 芯片 typ 3.5 dBi），没有一处支持 10 dBi；**57–71 GHz 的通道间失配没有查到**，只有单个通道的 rms 0.4 dB / 6° 与 77 GHz 的量级。另带 #65（fmcw_radar 的）两条膝部 p 的 derived。
