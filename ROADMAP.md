@@ -6,8 +6,8 @@
 
 ## 报回上游（本库不改别的库；要它们做的在那个库开 issue，对方合并后本库重新 pin、验收、关 issue）
 
-### spec_sources —— pin 在 `98b1d1b`；#54、#57、#59 已验收；[spec_sources#66](https://github.com/alexyudragonsword-collab/spec_sources/issues/66) 待它答复
-- **#66 问了三条**（2026-12-01），每条到了各解开里程碑 1 的一项：60 GHz 阵列单元之间的耦合，幅度与相位（第 1 条：示例 02 §5 的两个界 25.19 / 33.92 dB 收成一个数，示例 03 每条链的隔离需求按各自的耦合算）；λ/2 阵列单元的增益与方向图（第 3 条）；接收链之间的增益与相位失配，校准前后（第 4 条）。
+### spec_sources —— pin 在 `7340e8e`；#54、#57、#59、#66 已答复（#66 待本库用上后验收）
+- **#66 答了，还没有用上**（怎么用等用户定）：阵列里单元的增益 3–5 dBi（`antenna60.li2021_pcb5x5_center_element` 实测 5.0 dBi、间距 0.6 λ；`antenna60.bgt60tr13c_aip` λ/2、typ 3.5 dBi），没有一处支持现在的 10 dBi；耦合只有幅度（`isolation.adela2019_onchip_tx_rx`：λ/2 的两个接收单元差最多 4.3 dB），**相位与群时延没有查到**——示例 02 §5 的两个界仍定不下；**57–71 GHz 的通道间失配没有查到**，只有单个通道的 0.4 dB / 6°（`array60.chauhan2021_rx_channel`）与 77 GHz 的量级（`array60.awr2243_mismatch`）；扫描损失只有 0.55 λ 的仿真（`antenna60.li2021_onchip9x9_scan`：60° 处掉 7.9 / 5.8 dB，比 cos 包络多 3–5 dB）。同一个 pin 里还有 fmcw_radar#65 的两条膝部（`rx60.*_rapp_p`）。
 - **#59 没查到的**（公开材料里没有，不再等）：L-STF 的 17 段各是哪条序列（第 8 条）；60 GHz 接收机的 AM/PM、拟合过 Rapp 的论文、同时给 P1dB 与 IIP3 的接收链；BRP 帧的 MAC 头长度、若干次交换回一次或不回（第 13 条）。以后谁读到，在 spec_sources 开新 issue。
 - **占用带宽的两条新条目本库还没有读**（`fcc15255.radar_occupied_bandwidth`、`fcc2.occupied_bandwidth`，为 fmcw_radar#46 加的）：雷达的带宽按 §2.1049 实测，每侧 0.5 % 平均功率，含 chirp 的过冲与回扫；这句在 FCC 23-35 的正文里，没有写进条文。ay 各行按雷达读法时拿 2.16 GHz 的信道当占用的频段（§4），没有按这个口径量过；fmcw_radar 用上之后 A 行可能动，到时两个 pin 一起跟。
 - **法规没有定论，留着两种读法**（#54 已答复）：五问里四问“原文没有”，**KDB 没有查到**。ay 每行两个版本、雷达读法的空口占比“下界 … 50 %”的区间都留着。以后谁读到 KDB 或 FCC 对 WLAN sensing 的说法，在 spec_sources 开新 issue。

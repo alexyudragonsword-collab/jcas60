@@ -1,4 +1,4 @@
-# Vendored from spec_sources@98b1d1b33d091ccd3133775610ced59e8bf72c16: src/spec_sources/data/radar_targets.yaml
+# Vendored from spec_sources@7340e8eab1b32c35023e19c82a7e49b6e3aa05ff: src/spec_sources/data/radar_targets.yaml
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # radar_targets —— 雷达目标的 RCS（行人、车辆、标准反射体）。
 #
