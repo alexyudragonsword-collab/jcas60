@@ -1,14 +1,16 @@
 engine: closed-form radar budget + chip-level waveform simulation (linear channel, point target; the receiver's compression is a memoryless limiter, the transmitter is linear) -- no AM/PM, no memory, no spur conclusions
 sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11 holds what was checked against spec_sources' 802.11bf entries, item by item)
 
-== 1. a transmit array of N elements (line, 0.5 lambda apart, cos element pattern, phase steering; one receive antenna; one element radiates 22 dBm EIRP at full power) ==
+== 1. a transmit array of N elements (line, 0.5 lambda apart, cos element pattern, phase steering; one receive element; an element of 3.5 dBi radiates 15.5 dBm EIRP at full power) ==
    N   full EIRP       communication limit: EIRP, back-off, SNR L-CEF / TRN               radar limit: EIRP, back-off, SNR L-CEF / TRN
-   1   22.00 dBm                  22.00 dBm   0.00 dB    30.74 / 43.75 dB                  20.00 dBm   2.00 dB    28.74 / 41.75 dB
-   2   28.02 dBm                  28.02 dBm   0.00 dB    36.76 / 49.77 dB                  20.00 dBm   8.02 dB    28.74 / 41.75 dB
-   4   34.04 dBm                  34.04 dBm   0.00 dB    42.78 / 55.79 dB                  20.00 dBm  14.04 dB    28.74 / 41.75 dB
-   8   40.06 dBm                  40.00 dBm   0.06 dB    48.74 / 61.75 dB                  20.00 dBm  20.06 dB    28.74 / 41.75 dB
-  16   46.08 dBm                  40.00 dBm   6.08 dB    48.74 / 61.75 dB                  20.00 dBm  26.08 dB    28.74 / 41.75 dB
-  SNR(cell) of row B at 5 m, closed form; the receiver is one antenna, so the array's gain is on the way out only
+   1   15.50 dBm                  15.50 dBm   0.00 dB    17.74 / 30.75 dB                  15.50 dBm   0.00 dB    17.74 / 30.75 dB
+   2   21.52 dBm                  21.52 dBm   0.00 dB    23.76 / 36.77 dB                  20.00 dBm   1.52 dB    22.24 / 35.25 dB
+   4   27.54 dBm                  27.54 dBm   0.00 dB    29.78 / 42.79 dB                  20.00 dBm   7.54 dB    22.24 / 35.25 dB
+   8   33.56 dBm                  33.56 dBm   0.00 dB    35.80 / 48.82 dB                  20.00 dBm  13.56 dB    22.24 / 35.25 dB
+  16   39.58 dBm                  39.58 dBm   0.00 dB    41.83 / 54.84 dB                  20.00 dBm  19.58 dB    22.24 / 35.25 dB
+  32   45.60 dBm                  40.00 dBm   5.60 dB    42.24 / 55.25 dB                  20.00 dBm  25.60 dB    22.24 / 35.25 dB
+  SNR(cell) of row B at 5 m, closed form; the receiver is one element, so the array's gain is on the way out only
+  the element: lambda/2 package antenna, typ, 3.5 / 3.5 dBi transmit / receive; the table's single antenna is section 6's last row
 
 == 2. the beam, and how many of them cover +-60 deg (adjacent beams crossing at -3 dB) ==
    N   -3 dB width on boresight: closed    arraytx   beams: closed   arraytx   placed   loss at the edge of view        air time of a sweep, 30 sweeps/s: L-CEF / TRN    sweeps/s at one beam’s air time
@@ -17,40 +19,61 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
    4                          25.38 deg  26.31 deg            3.91      3.81        4                    6.02 dB                                      4.65 / 18.05 %                         7.50
    8                          12.69 deg  12.79 deg            7.82      7.77        8                    6.02 dB                                      9.30 / 36.11 %                         3.75
   16                           6.34 deg   6.36 deg           15.64     15.62       16                    6.02 dB                                     18.60 / 72.22 %                         1.88
+  32                           3.17 deg   3.17 deg           31.28     31.31       32                    6.02 dB                                     37.20 / 144.44 %                         0.94
   closed: 0.886 lambda / (N d) wide, 2 sin(fov) N d / (0.886 lambda) of them; arraytx: the same from its array factor's own width; placed: evenly in sin(theta), one width apart, centred
   the loss at the edge of view is the element's pattern, one way; a sweep sends one sensing frame per beam (air time under the communication limit)
   closed is the continuous aperture's width: the array's own is wider at small N (two elements: 60 deg, not 50.8)
+  the element's pattern against a 60 GHz array's own scanned peak (li2021, 81 elements 0.55 lambda apart, simulated), dB below broadside:
+    scanned to        0     10     20     30     40     50     60  deg
+    cos, one way   0.00   0.13   0.54   1.25   2.31   3.84   6.02
+    li2021 E       0.00   0.10   0.60   1.50   2.80   4.80   7.90   (peak at -0.5 / 10.5 / 18.9 / 27.7 / 38.6 / 47 / 54.8 deg)
+    li2021 H       0.00  -0.20   0.20   0.50   1.30   2.60   5.80   (peak at -1.4 / 9.3 / 19.5 / 29.8 / 38.4 / 47.3 / 51.6 deg)
 
-== 3. phase steering over the occupied band: the squint (N = 16; the band's edge points 1.80 deg off at the edge of view) ==
+== 3. phase steering over the occupied band: the squint (N = 32; the band's edge points 1.80 deg off at the edge of view) ==
        field   steered to   steering    peak lost: closed   waveform
-       L-CEF     30.0 deg      phase            0.0166 dB  0.0166 dB
+       L-CEF     30.0 deg      phase            0.0667 dB  0.0667 dB
        L-CEF     30.0 deg        ttd            0.0000 dB  0.0000 dB
-       L-CEF     60.0 deg      phase            0.0499 dB  0.0499 dB
+       L-CEF     60.0 deg      phase            0.2000 dB  0.2000 dB
        L-CEF     60.0 deg        ttd            0.0000 dB  0.0000 dB
-   TRN field     30.0 deg      phase            0.0166 dB  0.0166 dB
+   TRN field     30.0 deg      phase            0.0667 dB  0.0667 dB
    TRN field     30.0 deg        ttd            0.0000 dB  0.0000 dB
-   TRN field     60.0 deg      phase            0.0499 dB  0.0499 dB
+   TRN field     60.0 deg      phase            0.2000 dB  0.2000 dB
    TRN field     60.0 deg        ttd            0.0000 dB  0.0000 dB
   closed: the raised-cosine spectrum weighted by the steering's response in the beam's direction; waveform: the field driven element by element and summed in the far field
 
 == 4. the link on the two roads at the array that reaches the communication limit (no leakage) ==
-  L-CEF      N = 8, communication limit, EIRP 40.00 dBm: closed on the grid 47.87 dB, simulated 47.91 dB, difference +0.04 dB
-  TRN field  N = 8, communication limit, EIRP 40.00 dBm: closed on the grid 60.88 dB, simulated 60.89 dB, difference +0.01 dB
+  L-CEF      N = 32, communication limit, EIRP 40.00 dBm: closed on the grid 41.37 dB, simulated 41.42 dB, difference +0.05 dB
+  TRN field  N = 32, communication limit, EIRP 40.00 dBm: closed on the grid 54.38 dB, simulated 54.39 dB, difference +0.01 dB
 
 == 5. the monostatic row: N power amplifiers beside the receiver (each element leaks at the isolation one antenna has; antenna arrays with EBG: 40 dB) ==
    N                  limit       EIRP  SNR, no leakage   sum of powers: leakage, isolation needed, short by, SNR left    all in phase: leakage, isolation needed, short by, SNR left
-   1    communication limit  22.00 dBm         29.87 dB                 -28.00 dBm    43.24 dB   +3.24 dB    23.88 dB                 -28.00 dBm    43.24 dB   +3.24 dB    23.88 dB
-   1            radar limit  20.00 dBm         27.87 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB
-   2    communication limit  28.02 dBm         35.89 dB                 -24.99 dBm    46.25 dB   +6.25 dB    27.23 dB                 -21.98 dBm    49.26 dB   +9.26 dB    24.61 dB
-   2            radar limit  20.00 dBm         27.87 dB                 -33.01 dBm    38.23 dB   -1.77 dB    26.08 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB
-   4    communication limit  34.04 dBm         41.91 dB                 -21.98 dBm    49.26 dB   +9.26 dB    30.63 dB                 -15.96 dBm    55.28 dB  +15.28 dB    25.05 dB
-   4            radar limit  20.00 dBm         27.87 dB                 -36.02 dBm    35.22 dB   -4.78 dB    27.22 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB
-   8    communication limit  40.00 dBm         47.87 dB                 -19.03 dBm    52.21 dB  +12.21 dB    33.92 dB                 -10.00 dBm    61.24 dB  +21.24 dB    25.19 dB
-   8            radar limit  20.00 dBm         27.87 dB                 -39.03 dBm    32.21 dB   -7.79 dB    27.60 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB
-  16    communication limit  40.00 dBm         47.87 dB                 -22.04 dBm    49.20 dB   +9.20 dB    36.64 dB                 -10.00 dBm    61.24 dB  +21.24 dB    25.19 dB
-  16            radar limit  20.00 dBm         27.87 dB                 -42.04 dBm    29.20 dB  -10.80 dB    27.74 dB                 -30.00 dBm    41.24 dB   +1.24 dB    23.73 dB
+   1    communication limit  15.50 dBm         16.87 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB
+   1            radar limit  15.50 dBm         16.87 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB
+   2    communication limit  21.52 dBm         22.89 dB                 -24.99 dBm    46.25 dB   +6.25 dB    14.23 dB                 -21.98 dBm    49.26 dB   +9.26 dB    11.61 dB
+   2            radar limit  20.00 dBm         21.37 dB                 -26.51 dBm    44.73 dB   +4.73 dB    14.04 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
+   4    communication limit  27.54 dBm         28.91 dB                 -21.98 dBm    49.26 dB   +9.26 dB    17.63 dB                 -15.96 dBm    55.28 dB  +15.28 dB    12.05 dB
+   4            radar limit  20.00 dBm         21.37 dB                 -29.52 dBm    41.72 dB   +1.72 dB    16.79 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
+   8    communication limit  33.56 dBm         34.93 dB                 -18.97 dBm    52.27 dB  +12.27 dB    20.92 dB                  -9.94 dBm    61.30 dB  +21.30 dB    12.19 dB
+   8            radar limit  20.00 dBm         21.37 dB                 -32.53 dBm    38.71 dB   -1.29 dB    19.28 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
+  16    communication limit  39.58 dBm         40.95 dB                 -15.96 dBm    55.28 dB  +15.28 dB    24.09 dB                  -3.92 dBm    67.32 dB  +27.32 dB    12.22 dB
+  16            radar limit  20.00 dBm         21.37 dB                 -35.54 dBm    35.70 dB   -4.30 dB    20.61 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
+  32    communication limit  40.00 dBm         41.37 dB                 -18.55 dBm    52.69 dB  +12.69 dB    26.97 dB                  -3.50 dBm    67.74 dB  +27.74 dB    12.22 dB
+  32            radar limit  20.00 dBm         21.37 dB                 -38.55 dBm    32.69 dB   -7.31 dB    21.06 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
   row B (L-CEF) at 5 m, SNR on the grid, closed form with the limiter, the LO's phase noise and the ADC at once; what binds the isolation everywhere: in-band compression
   the N leakages are one waveform N times: they add as phasors, anywhere from nothing to all in phase, and the phases move with the beam; this library has no model of them
-  both roads at N = 8, communication limit, EIRP 40.00 dBm, with the limiter, the LO's phase noise and the ADC on (no leakage: closed 47.87 dB, simulated 47.91 dB):
-    sum of powers  leakage  -19.03 dBm: closed 33.92 dB, simulated 33.77 dB, difference -0.15 dB (closed: echo -19.58 dB, phase noise +8.78 dB and ADC +5.67 dB against the thermal floor)
-    all in phase   leakage  -10.00 dBm: closed 25.19 dB, simulated 25.17 dB, difference -0.01 dB (closed: echo -28.63 dB, phase noise +17.81 dB and ADC +14.70 dB against the thermal floor)
+  both roads at N = 32, communication limit, EIRP 40.00 dBm, with the limiter, the LO's phase noise and the ADC on (no leakage: closed 41.37 dB, simulated 41.42 dB):
+    sum of powers  leakage  -18.55 dBm: closed 26.97 dB, simulated 26.90 dB, difference -0.07 dB (closed: echo -20.06 dB, phase noise +9.26 dB and ADC +6.15 dB against the thermal floor)
+    all in phase   leakage   -3.50 dBm: closed 12.22 dB, simulated 13.22 dB, difference +0.99 dB (closed: echo -35.13 dB, phase noise +24.31 dB and ADC +21.20 dB against the thermal floor)
+  the target 20 dB stronger, the same leakage: sum of powers closed 46.97 dB, simulated 46.72 dB (-0.25 dB; the floor moves +0.07 dB); all in phase closed 32.22 dB, simulated 32.11 dB (-0.11 dB; the floor moves -0.02 dB)
+  so where the SNR is near 12 dB the simulated peak reads high, the floor does not: the in-phase difference is the reading, not the closed form (cairn/LOG.md, 2026-12-04)
+  one transmitting and one receiving package antenna side by side have less isolation than this section takes: bgt60atr24aip 25 dB, bgt60cutr13aip 25 dB, bgt60ltr11aip 35 dB (datasheets, typ): every 'short by' above grows by 15 / 15 / 5 dB
+
+== 6. the element's gain (closed form only; the first row is the one above) ==
+                         element       tx / rx  one element   communication limit: N to reach, SNR one element, at the limit (L-CEF / TRN)           radar limit: N to reach, SNR one element, at the limit (L-CEF / TRN)
+   lambda/2 package antenna, typ   3.5 /  3.5 dBi    15.50 dBm                              17     17.74 / 30.75 dB         42.24 / 55.25 dB                               2     17.74 / 30.75 dB         22.24 / 35.25 dB
+   lambda/2 package antenna, min   2.0 /  2.0 dBi    14.00 dBm                              20     14.74 / 27.75 dB         40.74 / 53.75 dB                               2     14.74 / 27.75 dB         20.74 / 33.75 dB
+   lambda/2 package antenna, max   5.0 /  5.0 dBi    17.00 dBm                              15     20.74 / 33.75 dB         43.74 / 56.75 dB                               2     20.74 / 33.75 dB         23.74 / 36.75 dB
+  0.6 lambda PCB patch, measured   5.0 /  5.0 dBi    17.00 dBm                              15     20.74 / 33.75 dB         43.74 / 56.75 dB                               2     20.74 / 33.75 dB         23.74 / 36.75 dB
+      the table's single antenna  10.0 / 10.0 dBi    22.00 dBm                               8     30.74 / 43.75 dB         48.74 / 61.75 dB                               1     28.74 / 41.75 dB         28.74 / 41.75 dB
+  N to reach: the fewest elements whose full-power EIRP meets the limit (any N, not only the rows of section 1); SNR(cell) of row B at 5 m, the receiver one element
+  the 0.6 lambda patch's spacing is not this array's; the table's 10 dBi has an aperture wider than lambda/2 and does not fit the array

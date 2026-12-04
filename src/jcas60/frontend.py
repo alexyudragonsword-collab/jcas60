@@ -83,6 +83,36 @@ def shared() -> FrontEnd:
     )
 
 
+ELEMENT = "jcas60.array_element"
+
+
+def _gain(reference: str, column: str | None) -> Num:
+    """One gain by reference; a (min, typ, max) list is read at ``column``, its order checked against the entry's unit."""
+    if column is None:
+        return S.num(reference, "dBi")
+    columns = [str(c) for c in S.raw(ELEMENT + "#columns")]
+    key = reference.partition("#")[0]
+    if "(" + ", ".join(columns) + ")" not in S.entry(key).unit:
+        raise ValueError(f"{key}: its unit no longer says its lists are ({', '.join(columns)})")
+    v = S.raw(reference)[columns.index(column)]
+    n = Num(float(v), S.entry(key).source, f"{reference}[{column}]", "dBi")
+    S.TRACE[n.ref] = n
+    return n
+
+
+def element_cases() -> tuple:
+    """((name, tx gain, rx gain), ...): the array's element, the baseline first and then the sensitivity rows."""
+    return tuple((str(c["name"]), _gain(c["tx"], c.get("column")), _gain(c["rx"], c.get("column"))) for c in S.raw(ELEMENT + "#cases"))
+
+
+def array_element(fe: FrontEnd, case: int = 0) -> FrontEnd:
+    """The same front end with the antenna gains of one element of the array (``jcas60.array_element``) in the place
+    of the single antenna's: every other number -- power, noise figure, compression, isolation, LO -- is ``fe``'s."""
+    import dataclasses
+    _, tx, rx = element_cases()[case]
+    return dataclasses.replace(fe, tx_gain_dbi=tx, rx_gain_dbi=rx)
+
+
 X10_PROFILE = "mmw60/data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml"
 
 

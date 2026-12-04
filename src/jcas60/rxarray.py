@@ -25,10 +25,14 @@ all on one LO, the beams formed in arithmetic afterwards -- and asks:
 6. what a null does to the direction: the error of each combiner's angle
    estimate from one frame, against the Cramer-Rao bound;
 7. the target in the adaptive weights' own training cells, with the beam
-   pointed off it by a degree or two.
+   pointed off it by a degree or two;
+8. what the chains' gain and phase mismatch does to the direction (a bias
+   that frames do not average away);
+9. how sections 1 and 2 move with the element's gain.
 
 The array is arraytx's geometry (vendored through mmw60_trx), the element and
-the spacing are example 02's (``jcas60.array``), and the receive chains are
+the spacing are example 02's (``jcas60.array``, ``jcas60.array_element``: the
+transmitting antenna is one such element too), and the receive chains are
 the table's receiver N times.  Two roads where a conclusion is drawn (law 4);
 the table's rows are not replaced.
 """
@@ -42,7 +46,6 @@ from scipy.optimize import brentq, minimize_scalar
 
 from . import arrays as AR
 from . import budget as B
-from . import config
 from . import regulatory as R
 from . import sources as S
 from . import table as T
@@ -53,6 +56,7 @@ from .vendor.fmcw_radar.processing import rd as _rd
 from .vendor.mmw60.arraytx import beam as BM
 
 KEY = "jcas60.rx_array"
+MISMATCH = "jcas60.rx_mismatch"
 
 
 # ----------------------------------------------------------------------------- the chains and their combination
@@ -161,7 +165,7 @@ def combination(s, bench) -> dict:
     pattern_db = 4.0 * db(g)                                          # the element's pattern both ways, in power
     target = W.Path(tgt.power_dbm + pattern_db, tgt.delay_s, tgt.path_rate_mps, "target")
     half = 0.5 * BM.beamwidth_3db_deg(AR.geometry(s, n, "isotropic"), theta, "phase")
-    snr_all, snr_one, got = [], [], []
+    snr_all, snr_one, got, xs = [], [], [], []
     for k in range(trials):
         cirs = chains(s, sim, geom, [(target, theta)], k)
         fr = combined(s, sim, geom, cirs, theta)
@@ -171,6 +175,7 @@ def combination(s, bench) -> dict:
         snr_one.append((one["peak_mw"], one["floor_mw"]))
         x = np.array([_rd.doppler_fft(c, s.doppler_window, 1)[r["doppler_index"], r["lag"] - sim.lag_lo] for c in cirs])
         got.append(angle_estimate_deg(s, geom, x, theta, half))
+        xs.append(x)
 
     def ratio(pairs):
         p, f = np.mean(pairs, axis=0)
@@ -181,7 +186,75 @@ def combination(s, bench) -> dict:
             "snr_one_closed_db": snr_el, "snr_one_sim_db": ratio(snr_one),
             "snr_closed_db": snr_el + db(n), "snr_sim_db": ratio(snr_all), "gain_closed_db": db(n), "gain_sim_db": ratio(snr_all) - ratio(snr_one),
             "angle_bound_deg": angle_bound_deg(s, geom, theta, snr_el), "angle_rms_deg": float(np.sqrt(np.mean(err ** 2))), "angle_mean_deg": float(np.mean(err)),
-            "beamwidth_deg": 2.0 * half}
+            "beamwidth_deg": 2.0 * half, "mismatch": mismatch(s, geom, xs, theta, half, angle_bound_deg(s, geom, theta, snr_el))}
+
+
+# ----------------------------------------------------------------------------- 8. the chains' mismatch
+def mismatch_bias_deg(geom, theta_deg: float, phase_rms_deg: float) -> float:
+    """The rms of the direction's bias that a phase error of ``phase_rms_deg`` rms on each chain (independent) leaves,
+    to first order: the estimate fits a phase slope across the elements, so the errors enter as the slope of their
+    least-squares line, sigma / sqrt(sum (k - mean k)^2), and the slope is 2 pi (d / lambda) cos(theta) per radian.
+    Gain errors leave no bias at all: with real errors the derivative's cross term is imaginary."""
+    k = np.arange(geom.n) - 0.5 * (geom.n - 1)
+    slope = math.radians(phase_rms_deg) / math.sqrt(float(np.sum(k * k)))
+    return math.degrees(slope / (2.0 * math.pi * geom.spacing_lambda * math.cos(math.radians(theta_deg))))
+
+
+def mismatch(s, geom, xs: list, theta_deg: float, half_width_deg: float, bound_deg: float) -> dict:
+    """Section 2's frames again, each through an array of its own whose chains carry a fixed gain and phase error
+    (``jcas60.rx_mismatch``: Gaussian, the quoted numbers taken as rms).  The bias on two roads, array by array:
+    the first-order slope of the drawn phases against the estimator run on the target's noiseless signature through
+    the same array (and through its gain errors alone: no bias).  With the noise: the same estimator on section 2's
+    frames against sqrt(CRLB^2 + bias^2) -- 32 arrays, so that comparison carries about 13 % of scatter."""
+    arrays = int(S.num(MISMATCH + "#arrays").value)
+    if arrays != len(xs):
+        raise ValueError(f"{MISMATCH}: one array per frame of section 2 ({len(xs)} frames)")
+    seed = int(s.sim["seed"])
+    out = []
+    for i, c in enumerate(S.raw(MISMATCH + "#cases")):
+        gdb, pdeg = S.num(c["gain_db"], "dB"), S.num(c["phase_deg"], "deg")
+        rng = np.random.default_rng([seed, i])
+        g = rng.standard_normal((arrays, geom.n)) * gdb.value
+        ph = np.radians(rng.standard_normal((arrays, geom.n)) * pdeg.value)
+        bias = mismatch_bias_deg(geom, theta_deg, pdeg.value)
+        k = np.arange(geom.n) - 0.5 * (geom.n - 1)
+        per_rad = 2.0 * math.pi * geom.spacing_lambda * math.cos(math.radians(theta_deg))
+        first = np.degrees((ph @ k) / float(np.sum(k * k)) / per_rad)          # each drawn array's bias, first order
+        a = np.conj(weights(s, geom, theta_deg))                                # the target's signature, no noise
+
+        def through(gain, phase, x):
+            return 10.0 ** (gain / 20.0) * np.exp(1j * phase) * x
+        clean = np.array([angle_estimate_deg(s, geom, through(g[j], ph[j], a), theta_deg, half_width_deg) for j in range(arrays)]) - theta_deg
+        gain_alone = np.array([angle_estimate_deg(s, geom, through(g[j], 0.0, a), theta_deg, half_width_deg) for j in range(arrays)]) - theta_deg
+        noisy = np.array([angle_estimate_deg(s, geom, through(g[j], ph[j], xs[j]), theta_deg, half_width_deg) for j in range(arrays)]) - theta_deg
+        out.append({"name": str(c["name"]), "gain_rms_db": gdb.value, "phase_rms_deg": pdeg.value, "bias_closed_deg": bias,
+                    "bias_first_rms_deg": float(np.sqrt(np.mean(first ** 2))), "bias_sim_rms_deg": float(np.sqrt(np.mean(clean ** 2))),
+                    "bias_largest_gap_deg": float(np.max(np.abs(clean - first))), "gain_alone_largest_deg": float(np.max(np.abs(gain_alone))),
+                    "rms_closed_deg": math.hypot(bound_deg, bias), "rms_sim_deg": float(np.sqrt(np.mean(noisy ** 2))), "mean_sim_deg": float(np.mean(noisy)),
+                    "drawn_gain_rms_db": float(np.sqrt(np.mean(g ** 2))), "drawn_phase_rms_deg": float(np.degrees(np.sqrt(np.mean(ph ** 2))))})
+    k = np.arange(geom.n) - 0.5 * (geom.n - 1)
+    even = math.degrees(math.radians(bound_deg) * 2.0 * math.pi * geom.spacing_lambda * math.cos(math.radians(theta_deg)) * math.sqrt(float(np.sum(k * k))))
+    return {"arrays": arrays, "cases": out, "phase_even_deg": even}
+
+
+# ----------------------------------------------------------------------------- 9. the element's gain
+def element_sensitivity(s, n: int, theta_deg: float) -> list:
+    """Sections 1 and 2 again for every element of ``jcas60.array_element`` (closed form only): one chain's SNR on
+    the grid at the target's direction, N of them combined, the Cramer-Rao bound, and the phase mismatch whose bias
+    equals it."""
+    from . import frontend as FE
+    out = []
+    for i, (name, tx, rx) in enumerate(FE.element_cases()):
+        si = AR.setup(i)
+        geom = AR.geometry(si, n)
+        rd = R.readings(si)[0]
+        snr_el = B.link(si, "monostatic", rd.eirp_dbm).snr_grid_db.value + 4.0 * db(geom.element_gain(theta_deg))
+        bound = angle_bound_deg(si, geom, theta_deg, snr_el)
+        k = np.arange(n) - 0.5 * (n - 1)
+        even = math.degrees(math.radians(bound) * 2.0 * math.pi * geom.spacing_lambda * math.cos(math.radians(theta_deg)) * math.sqrt(float(np.sum(k * k))))
+        out.append({"name": name, "tx_dbi": tx.value, "rx_dbi": rx.value, "eirp_dbm": rd.eirp_dbm.value, "snr_one_db": snr_el, "snr_combined_db": snr_el + db(n),
+                    "bound_deg": bound, "phase_even_deg": even})
+    return out
 
 
 # ----------------------------------------------------------------------------- 3. the leakage in every chain
@@ -235,11 +308,17 @@ def leakage(s, bench) -> dict:
         closed = no_leak + db(n) + c["echo_db"] - db(thermal + n * share * pn + adc)
         cases.append({"name": name, "direction_deg": th, "share": share, "snr_closed_db": closed,
                       "snr_sim_db": mean_snr([(target, theta), (leak, th)], (0,), **on)})
-    one = np.mean([[r[k] for k in ("peak_mw", "floor_mw")] for r in
-                   (sim.read(sim.frame([target, leak], W.Options(seed=int(s.sim["seed"]), noise_seed=int(s.sim["seed"]) + 1, **on), k), near, (0,)) for k in range(frames))], axis=0)
+    def one_chain(t):
+        return np.mean([[r[k] for k in ("peak_mw", "floor_mw")] for r in
+                        (sim.read(sim.frame([t, leak], W.Options(seed=int(s.sim["seed"]), noise_seed=int(s.sim["seed"]) + 1, **on), k), near, (0,)) for k in range(frames))], axis=0)
+    one = one_chain(target)
+    up = S.num(AR.KEY + "#check_target_up_db").value                # the same chain with the target this much stronger
+    loud = one_chain(W.Path(target.power_dbm + up, target.delay_s, target.path_rate_mps, target.name))
     return {"n": n, "theta_deg": theta, "frames": frames, "isolation_label": label, "isolation_db": isolation.value, "leak_dbm": level,
             "need_db": cost.need_db.value, "binding": cost.binding, "need_compression_db": cost.need_compression_db.value,
             "one_chain_no_leak_db": no_leak, "one_chain_closed_db": no_leak + c["snr_change_db"], "one_chain_sim_db": db(float(one[0] / one[1])),
+            "up_db": up, "one_chain_loud_closed_db": no_leak + up + c["snr_change_db"], "one_chain_loud_sim_db": db(float(loud[0] / loud[1])),
+            "one_chain_floor_moves_db": db(float(loud[1] / one[1])),
             "no_leak_closed_db": no_leak + db(n), "no_leak_sim_db": mean_snr([(target, theta)], ()),
             "echo_db": c["echo_db"], "pn_over_thermal_db": c["pn_over_thermal_db"], "adc_over_thermal_db": c["adc_over_thermal_db"], "cases": cases}
 
@@ -612,12 +691,14 @@ def after_null(s, bench) -> dict:
 # ----------------------------------------------------------------------------- all of it
 @lru_cache(maxsize=1)
 def build() -> dict:
-    s = config.setup()
+    s = AR.setup()
     bench = T._Bench(s)
     if S.num(AR.KEY + "#crossover_db").value != 3:
         raise ValueError("arraytx's beam width is the half-power one (3 dB)")
     return {"setup": s, "ways": ways(s), "combination": combination(s, bench), "leakage": leakage(s, bench), "nulling": nulling(s, bench),
             "two_paths": two_paths(s, bench), "after_null": after_null(s, bench),
+            "sensitivity": element_sensitivity(s, int(S.num(KEY + "#simulated_elements").value), S.num(KEY + "#target_angle_deg").value),
+            "element_dbi": (s.fe.tx_gain_dbi.value, s.fe.rx_gain_dbi.value),
             "adc_fs_hz": s.adc_fs_hz.value, "adc_enob": s.adc_enob.value, "fov_deg": S.num(AR.KEY + "#field_of_view_deg").value,
             "spacing_lambda": S.num(AR.KEY + "#spacing_lambda").value, "element": str(S.raw(AR.KEY + "#element_pattern"))}
 
@@ -635,12 +716,13 @@ def render(t: dict | None = None) -> str:
     w(WORDING)
     w("")
     w(f"== 1. three ways to spend N elements (line, {t['spacing_lambda']:g} lambda apart, {t['element']} element pattern; row B at 5 m, SNR(cell), closed form; L-CEF / TRN field) ==")
-    w("  rx only: one transmit antenna, N receive chains, beams formed afterwards -- every direction from one frame")
+    w(f"  one element ({t['element_dbi'][0]:g} / {t['element_dbi'][1]:g} dBi transmit / receive, example 02's) is the unit throughout; the table's single antenna is section 9's last row")
+    w("  rx only: one transmit element, N receive chains, beams formed afterwards -- every direction from one frame")
     w("  tx swept: N transmit elements, one receiver, a frame per beam (example 02); at the same air time each beam gets 1 / beams of the packets")
     w("  both: N transmit elements swept, N receive chains")
     for i, name in enumerate(p["limit"] for p in t["ways"][0]["readings"]):
         w(f"  {name}:")
-        w(f"{'N':>6s} {'beams':>6s} {'one antenna':>18s} {'rx only':>18s} {'tx swept':>18s} {'tx swept, same air time':>26s} {'both':>18s}")
+        w(f"{'N':>6s} {'beams':>6s} {'one element':>18s} {'rx only':>18s} {'tx swept':>18s} {'tx swept, same air time':>26s} {'both':>18s}")
         for r in t["ways"]:
             a, b = r["readings"][i]["fields"]
             w(f"{r['n']:6d} {r['beams']:6d} " + " ".join(f"{a[k]:{wd}.2f} / {b[k]:.2f} dB" for k, wd in
@@ -650,18 +732,20 @@ def render(t: dict | None = None) -> str:
     w(f"  receive chains: rx only and both N, tx swept 1; each is the table's receiver and ADC ({t['adc_fs_hz'] / 1e9:g} GS/s complex, ENOB {t['adc_enob']:.2f})")
     w("")
     c = t["combination"]
-    w(f"== 2. the chains combined, on the second road (N = {c['n']}, one transmit antenna, the target at {c['theta_deg']:g} deg; L-CEF, communication limit; {c['trials']} frames) ==")
+    w(f"== 2. the chains combined, on the second road (N = {c['n']}, one transmit element, the target at {c['theta_deg']:g} deg; L-CEF, communication limit; {c['trials']} frames) ==")
     w(f"  one chain: closed on the grid {c['snr_one_closed_db']:.2f} dB (the element's pattern both ways: {c['pattern_db']:+.2f} dB), simulated {c['snr_one_sim_db']:.2f} dB")
     w(f"  combined:  closed {c['snr_closed_db']:.2f} dB, simulated {c['snr_sim_db']:.2f} dB; the gain: closed {c['gain_closed_db']:.2f} dB, simulated {c['gain_sim_db']:.2f} dB")
     w(f"  the direction from one frame (the combined cell at its largest, searched inside the {c['beamwidth_deg']:.2f} deg beam): rms error {c['angle_rms_deg']:.4f} deg, "
       f"mean {c['angle_mean_deg']:+.4f} deg; Cramer-Rao bound {c['angle_bound_deg']:.4f} deg")
     w("")
     k = t["leakage"]
-    w(f"== 3. the leakage in every chain (one transmit antenna, N = {k['n']}; each chain at {k['isolation_db']:g} dB of isolation, {k['isolation_label']}: leakage {k['leak_dbm']:g} dBm; "
+    w(f"== 3. the leakage in every chain (one transmit element, N = {k['n']}; each chain at {k['isolation_db']:g} dB of isolation, {k['isolation_label']}: leakage {k['leak_dbm']:g} dBm; "
       f"limiter, LO phase noise and ADC on; {k['frames']} frames) ==")
     w(f"  each chain compresses on its own: the isolation needed is one antenna's, {k['need_db']:.2f} dB ({k['binding']}); the array does not relax it")
     w(f"  one chain: without leakage {k['one_chain_no_leak_db']:.2f} dB; with it, closed {k['one_chain_closed_db']:.2f} dB, simulated {k['one_chain_sim_db']:.2f} dB "
       f"(echo {k['echo_db']:+.2f} dB, phase noise {k['pn_over_thermal_db']:+.2f} dB and ADC {k['adc_over_thermal_db']:+.2f} dB against the thermal floor)")
+    w(f"  the same chain with the target {k['up_db']:g} dB stronger: closed {k['one_chain_loud_closed_db']:.2f} dB, simulated {k['one_chain_loud_sim_db']:.2f} dB "
+      f"({k['one_chain_loud_sim_db'] - k['one_chain_loud_closed_db']:+.2f} dB; the floor moves {k['one_chain_floor_moves_db']:+.2f} dB): at 10 dB of SNR the simulated peak reads high, the floor does not")
     w(f"  combined, without leakage: closed {k['no_leak_closed_db']:.2f} dB, simulated {k['no_leak_sim_db']:.2f} dB")
     w(f"{'the leakage comes through the combiner':>42s} {'as if from':>12s} {'left of it':>12s} {'SNR closed':>12s} {'simulated':>11s} {'difference':>12s}")
     for q in k["cases"]:
@@ -719,4 +803,24 @@ def render(t: dict | None = None) -> str:
         w(f"{r['offset_deg']:18.1f} deg {a0['snr_closed_db']:29.2f} / {a0['snr_sim_db']:6.2f} dB {a1['snr_closed_db']:19.2f} / {a1['snr_sim_db']:6.2f} dB "
           f"{a1['snr_closed_db'] - a0['snr_closed_db']:23.2f} / {a1['snr_sim_db'] - a0['snr_sim_db']:+6.2f} dB")
     w("  pointed at the target the weights cannot cancel it (its own signature is the one they keep); pointed off it, they treat it as interference -- the more, the further off")
+    w("")
+    mm = c["mismatch"]
+    w(f"== 8. the chains' gain and phase mismatch (section 2's {mm['arrays']} frames, each through an array of its own; Gaussian, fixed per chain; the target at {c['theta_deg']:g} deg) ==")
+    w(f"{'mismatch, rms':>63s} {'bias, rms: expected':>21s} {'drawn, first order':>20s} {'estimator':>11s} {'largest gap':>13s} {'gain alone':>12s} "
+      f"{'with noise: closed':>20s} {'simulated':>11s}")
+    for q in mm["cases"]:
+        w(f"{q['name'] + ': ' + format(q['gain_rms_db'], 'g') + ' dB, ' + format(q['phase_rms_deg'], 'g') + ' deg':>63s} {q['bias_closed_deg']:17.4f} deg {q['bias_first_rms_deg']:16.4f} deg "
+          f"{q['bias_sim_rms_deg']:7.4f} deg {q['bias_largest_gap_deg']:9.1e} deg {q['gain_alone_largest_deg']:8.1e} deg {q['rms_closed_deg']:16.4f} deg {q['rms_sim_deg']:7.4f} deg")
+    w("  bias: the estimator on the target's noiseless signature through each drawn array, against the slope of the drawn phases' least-squares line (first order); expected: the rms that")
+    w("  slope has over all arrays.  Gain errors alone leave no bias (with real errors the derivative's cross term is imaginary).  With noise: section 2's frames through the same arrays,")
+    w(f"  closed sqrt(bound^2 + bias^2) (without mismatch: bound {c['angle_bound_deg']:.4f} deg, simulated {c['angle_rms_deg']:.4f} deg); {mm['arrays']} arrays carry about 13 % of scatter")
+    w(f"  the bias equals the noise's bound at {mm['phase_even_deg']:.2f} deg rms of phase error; it does not average away over frames: one array reads every direction off by its own amount")
+    w("  neither case is a 57-71 GHz array's inter-channel mismatch (none found): a 77 GHz radar's after calibration, and one 60-70 GHz channel's own phase-shifter errors")
+    w("  a 60-64 GHz package-antenna radar calibrated at boresight only reads ~8 deg off elsewhere (its errata: array60.iwr6843aop_aoa_mismatch): the mismatch moves with the angle of arrival")
+    w("")
+    w(f"== 9. the element's gain (closed form only; N = {c['n']}, the target at {c['theta_deg']:g} deg, communication limit; the first row is sections 1-2's) ==")
+    w(f"{'element':>32s} {'tx / rx':>15s} {'EIRP':>10s} {'one chain':>10s} {'combined':>10s} {'Cramer-Rao bound':>18s} {'phase mismatch at the bound':>29s}")
+    for e in t["sensitivity"]:
+        w(f"{e['name']:>32s} {e['tx_dbi']:5.1f} / {e['rx_dbi']:4.1f} dBi {e['eirp_dbm']:6.2f} dBm {e['snr_one_db']:7.2f} dB {e['snr_combined_db']:7.2f} dB {e['bound_deg']:14.4f} deg {e['phase_even_deg']:25.2f} deg")
+    w("  one element transmits at full power under both readings up to 20 dBm of EIRP: below that, rx only does not depend on the reading")
     return "\n".join(L) + "\n"
