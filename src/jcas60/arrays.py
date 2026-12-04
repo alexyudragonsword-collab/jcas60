@@ -1,8 +1,9 @@
 """Milestone 1, first step: a transmit array.
 
-One antenna cannot reach the communication limit: 12 dBm into 10 dBi is
-22 dBm of EIRP against 40 dBm.  N elements on a line, each behind its own PA
-and steered in phase, add 20 log10(N) on boresight -- and with that a beam
+One element cannot reach the communication limit: 12 dBm into 3.5 dBi (a
+lambda/2 package antenna's element, ``jcas60.array_element``) is 15.5 dBm of
+EIRP against 40 dBm.  N elements on a line, each behind its own PA and
+steered in phase, add 20 log10(N) on boresight -- and with that a beam
 that has to be pointed.  This module answers, for each N and under both
 regulatory readings: the EIRP and the back-off, the SNR of the rows of the
 comparison table, the beam's width, how many directions cover the field of
@@ -19,8 +20,12 @@ SNR; a band integral against the sensing waveform driven element by element
 and summed in the far field for the squint; the three leakage mechanisms in
 closed form against the simulated receiver for the leakage.
 
-The receiver stays one antenna here, and the table's rows are not replaced:
+The receiver stays one element here, and the table's rows are not replaced:
 this is the comparison table's question asked again with N as a variable.
+The element's gain is the one number of the front end that changes (the
+table's single antenna has 10 dBi, an aperture wider than lambda/2):
+``frontend.array_element`` swaps it in and keeps every other number; the
+other elements of ``jcas60.array_element`` are sensitivity rows (section 6).
 """
 from __future__ import annotations
 
@@ -32,6 +37,7 @@ from scipy.optimize import brentq
 
 from . import budget as B
 from . import config
+from . import frontend as FE
 from . import regulatory as R
 from . import sources as S
 from . import table as T
@@ -43,6 +49,16 @@ from .vendor.mmw60.arraytx import beam as BM
 from .vendor.mmw60.arraytx import geometry as G
 
 KEY = "jcas60.array"
+SCAN = "antenna60.li2021_onchip9x9_scan"
+
+
+@lru_cache(maxsize=None)
+def setup(case: int = 0):
+    """The comparison table's set-up with the array's element in the place of the single antenna (law 2: the front
+    end's other numbers are the same object's); ``case`` picks a row of ``jcas60.array_element``, 0 the baseline."""
+    import dataclasses
+    s = config.setup()
+    return dataclasses.replace(s, fe=FE.array_element(s.fe, case))
 
 
 def half_power() -> float:
@@ -141,8 +157,13 @@ def leakage(s, bench, rows, readings) -> dict:
         leak = cost.conducted_dbm.value - iso.value
         c = _with_leakage_closed(s, link, cost, env, leak)
         got = bench.read([tgt, _leak(s, leak)], opt, near)
+        # the same with the target this much stronger: where the SNR is low the simulated peak reads high, the floor does not
+        up = S.num(KEY + "#check_target_up_db").value
+        loud = bench.read([W.Path(tgt.power_dbm + up, tgt.delay_s, tgt.path_rate_mps, tgt.name), _leak(s, leak)], opt, near)
         roads.append({"sum": name, "leak_dbm": leak, "snr_closed_db": link.snr_grid_db.value + c["snr_change_db"], "snr_sim_db": got["snr_db"],
-                      "echo_db": c["echo_db"], "pn_over_thermal_db": c["pn_over_thermal_db"], "adc_over_thermal_db": c["adc_over_thermal_db"]})
+                      "echo_db": c["echo_db"], "pn_over_thermal_db": c["pn_over_thermal_db"], "adc_over_thermal_db": c["adc_over_thermal_db"],
+                      "floor_sim_dbm": got["floor_dbm"], "up_db": up, "loud_snr_closed_db": link.snr_grid_db.value + up + c["snr_change_db"],
+                      "loud_snr_sim_db": loud["snr_db"], "loud_floor_sim_dbm": loud["floor_dbm"]})
     return {"rows": out, "roads": roads, "isolation_label": label, "isolation_db": iso.value, "n": nw, "limit": rd.name, "eirp_dbm": eirp.value,
             "snr_no_leak_closed_db": link.snr_grid_db.value, "snr_no_leak_sim_db": alone["snr_db"]}
 
@@ -153,9 +174,50 @@ def _above_rounding(loss_db: float) -> float:
     return loss_db if loss_db > 1e-9 else 0.0
 
 
+def scan_loss(geom: G.ArrayGeometry) -> dict:
+    """The element's pattern one way (the loss a large array's beam takes when scanned) against a 60 GHz array's own
+    scanned peaks (li2021's 9 x 9 on-chip array, simulated: E and H planes), at the angles that entry has."""
+    angles = [float(a) for a in S.raw(SCAN + "#scan_deg")]
+    e, h = (np.asarray(S.raw(f"{SCAN}#{p}_peak_dbi"), dtype=float) for p in ("e", "h"))
+    return {"angles_deg": angles, "cos_db": [0.0 - 2.0 * db(geom.element_gain(a)) for a in angles],
+            "e_db": list(e[0] - e), "h_db": list(h[0] - h), "e_at_deg": [float(x) for x in S.raw(SCAN + "#e_peak_at_deg")],
+            "h_at_deg": [float(x) for x in S.raw(SCAN + "#h_peak_at_deg")], "n": int(S.num(SCAN + "#n_elements").value),
+            "spacing_lambda": S.num(SCAN + "#spacing_lambda").value}
+
+
+def element_sensitivity(readings) -> list[dict]:
+    """Every element of ``jcas60.array_element`` (closed form only): one element's EIRP, the fewest elements that reach
+    each regulatory limit, and row B's SNR(cell) at 5 m with one element and at the limit (the receiver one element)."""
+    out = []
+    for i, (name, tx, rx) in enumerate(FE.element_cases()):
+        si = setup(i)
+        one = si.fe.eirp_max_dbm
+        per = []
+        for rd in readings:
+            n = max(1, math.ceil(undb_amp(rd.cap_dbm.value - one.value) - 1e-9))
+            single = derive(min(one.value, rd.cap_dbm.value), "min(EIRP of one element, cap)", one, rd.cap_dbm, unit="dBm")
+            per.append({"limit": rd.name, "n_reach": n, "snr_one_db": [B.link(si, "monostatic", single, field=f).snr_cell_db.value for f in (si.field, si.trn_field)],
+                        "snr_limit_db": [B.link(si, "monostatic", rd.cap_dbm, field=f).snr_cell_db.value for f in (si.field, si.trn_field)]})
+        out.append({"name": name, "tx_dbi": tx.value, "rx_dbi": rx.value, "tag": tx.tag, "one_element_eirp_dbm": one.value, "readings": per})
+    return out
+
+
+ISOLATION_PARTS = ("antenna60.bgt60atr24aip_aip", "antenna60.bgt60cutr13aip_aip", "antenna60.bgt60ltr11aip_aip")
+
+
+def isolation_element() -> list[dict]:
+    """The TX-to-RX isolation of single package-antenna parts (their datasheets, typical): one transmitting and one
+    receiving element side by side, against the isolation section 5 takes (antenna arrays with EBG)."""
+    return [{"part": k.split(".")[1].removesuffix("_aip"), "isolation_db": S.num(k + "#tx_rx_isolation_db_typ", "dB").value} for k in ISOLATION_PARTS]
+
+
+def undb_amp(x_db: float) -> float:
+    return 10.0 ** (x_db / 20.0)
+
+
 @lru_cache(maxsize=1)
 def build() -> dict:
-    s = config.setup()
+    s = setup()
     fe = s.fe
     spacing, mode = S.num(KEY + "#spacing_lambda").value, str(S.raw(KEY + "#steering"))
     fov, readings, drop = S.num(KEY + "#field_of_view_deg").value, R.readings(s), S.num(KEY + "#crossover_db").value
@@ -181,6 +243,7 @@ def build() -> dict:
                      "beams_array": math.sin(math.radians(fov)) / beam_half_width_u(geom, mode) if n > 1 else 1.0, "beams": len(beams), "beam_directions_deg": beams,
                      "sweeps_per_s_at_one_beams_air_time": s.frames_per_s.value / len(beams),
                      "scan_loss_edge_db": -2.0 * db(geom.element_gain(fov))})
+    scan = scan_loss(geometry(s, 1))
     # the squint, on the widest array: phase steering against true time delay, both roads
     ns = int(S.num(KEY + "#squint_elements").value)
     gs = geometry(s, ns)
@@ -202,7 +265,8 @@ def build() -> dict:
         roads.append({"field": name, "n": nw, "limit": rd.name, "eirp_dbm": eirp.value, "snr_grid_db": link.snr_grid_db.value, "snr_sim_db": got["snr_db"]})
     return {"setup": s, "rows": rows, "squint": squint, "squint_band_edge_deg": math.degrees(math.tan(math.radians(fov)) * edge_hz / s.carrier_hz.value),
             "roads": roads, "leakage": leakage(s, bench, rows, readings), "fov_deg": fov, "air_limit": readings[0].name, "mode": mode, "spacing_lambda": spacing, "element": str(S.raw(KEY + "#element_pattern")),
-            "one_element_eirp_dbm": fe.eirp_max_dbm.value, "frames_per_s": s.frames_per_s.value}
+            "one_element_eirp_dbm": fe.eirp_max_dbm.value, "element_dbi": (fe.tx_gain_dbi.value, fe.rx_gain_dbi.value), "frames_per_s": s.frames_per_s.value,
+            "scan": scan, "sensitivity": element_sensitivity(readings), "isolation_element": isolation_element()}
 
 
 def render(t: dict | None = None) -> str:
@@ -213,14 +277,15 @@ def render(t: dict | None = None) -> str:
     w(ENGINE_BANNER)
     w(WORDING)
     w("")
-    w(f"== 1. a transmit array of N elements (line, {t['spacing_lambda']:g} lambda apart, {t['element']} element pattern, {t['mode']} steering; one receive antenna; "
-      f"one element radiates {t['one_element_eirp_dbm']:g} dBm EIRP at full power) ==")
+    w(f"== 1. a transmit array of N elements (line, {t['spacing_lambda']:g} lambda apart, {t['element']} element pattern, {t['mode']} steering; one receive element; "
+      f"an element of {t['element_dbi'][0]:g} dBi radiates {t['one_element_eirp_dbm']:g} dBm EIRP at full power) ==")
     lim = [p["limit"] for p in t["rows"][0]["readings"]]
     w(f"{'N':>4s} {'full EIRP':>11s} " + " ".join(f"{name + ': EIRP, back-off, SNR L-CEF / TRN':>58s}" for name in lim))
     for r in t["rows"]:
         cells = " ".join(f"{p['eirp_dbm'].value:22.2f} dBm {p['backoff_db']:6.2f} dB {p['fields'][0]['snr_cell_db']:8.2f} / {p['fields'][1]['snr_cell_db']:.2f} dB" for p in r["readings"])
         w(f"{r['n']:4d} {r['eirp_full_dbm']:7.2f} dBm {cells}")
-    w("  SNR(cell) of row B at 5 m, closed form; the receiver is one antenna, so the array's gain is on the way out only")
+    w("  SNR(cell) of row B at 5 m, closed form; the receiver is one element, so the array's gain is on the way out only")
+    w(f"  the element: {t['sensitivity'][0]['name']}, {t['element_dbi'][0]:g} / {t['element_dbi'][1]:g} dBi transmit / receive; the table's single antenna is section 6's last row")
     w("")
     w(f"== 2. the beam, and how many of them cover +-{t['fov_deg']:g} deg (adjacent beams crossing at -3 dB) ==")
     w(f"{'N':>4s} {'-3 dB width on boresight: closed':>34s} {'arraytx':>10s} {'beams: closed':>15s} {'arraytx':>9s} {'placed':>8s} {'loss at the edge of view':>26s} "
@@ -233,6 +298,12 @@ def render(t: dict | None = None) -> str:
     w("  closed: 0.886 lambda / (N d) wide, 2 sin(fov) N d / (0.886 lambda) of them; arraytx: the same from its array factor's own width; placed: evenly in sin(theta), one width apart, centred")
     w(f"  the loss at the edge of view is the element's pattern, one way; a sweep sends one sensing frame per beam (air time under the {t['air_limit']})")
     w("  closed is the continuous aperture's width: the array's own is wider at small N (two elements: 60 deg, not 50.8)")
+    sc = t["scan"]
+    w(f"  the element's pattern against a 60 GHz array's own scanned peak (li2021, {sc['n']} elements {sc['spacing_lambda']:g} lambda apart, simulated), dB below broadside:")
+    w("    scanned to   " + " ".join(f"{a:6.0f}" for a in sc["angles_deg"]) + "  deg")
+    w("    cos, one way " + " ".join(f"{v:6.2f}" for v in sc["cos_db"]))
+    w("    li2021 E     " + " ".join(f"{v:6.2f}" for v in sc["e_db"]) + "   (peak at " + " / ".join(f"{a:g}" for a in sc["e_at_deg"]) + " deg)")
+    w("    li2021 H     " + " ".join(f"{v:6.2f}" for v in sc["h_db"]) + "   (peak at " + " / ".join(f"{a:g}" for a in sc["h_at_deg"]) + " deg)")
     w("")
     sq = t["squint"]
     w(f"== 3. phase steering over the occupied band: the squint (N = {sq[0]['n']}; the band's edge points {t['squint_band_edge_deg']:.2f} deg off at the edge of view) ==")
@@ -259,4 +330,20 @@ def render(t: dict | None = None) -> str:
     for q in k["roads"]:
         w(f"    {q['sum']:14s} leakage {q['leak_dbm']:7.2f} dBm: closed {q['snr_closed_db']:.2f} dB, simulated {q['snr_sim_db']:.2f} dB, difference {q['snr_sim_db'] - q['snr_closed_db']:+.2f} dB "
           f"(closed: echo {q['echo_db']:+.2f} dB, phase noise {q['pn_over_thermal_db']:+.2f} dB and ADC {q['adc_over_thermal_db']:+.2f} dB against the thermal floor)")
+    w(f"  the target {k['roads'][0]['up_db']:g} dB stronger, the same leakage: " + "; ".join(
+        f"{q['sum']} closed {q['loud_snr_closed_db']:.2f} dB, simulated {q['loud_snr_sim_db']:.2f} dB ({q['loud_snr_sim_db'] - q['loud_snr_closed_db']:+.2f} dB; the floor moves {q['loud_floor_sim_dbm'] - q['floor_sim_dbm']:+.2f} dB)"
+        for q in k["roads"]))
+    w("  so where the SNR is near 12 dB the simulated peak reads high, the floor does not: the in-phase difference is the reading, not the closed form (cairn/LOG.md, 2026-12-04)")
+    iso = t["isolation_element"]
+    w("  one transmitting and one receiving package antenna side by side have less isolation than this section takes: "
+      + ", ".join(f"{q['part']} {q['isolation_db']:g} dB" for q in iso) + " (datasheets, typ): every 'short by' above grows by " + " / ".join(f"{k['isolation_db'] - q['isolation_db']:g}" for q in iso) + " dB")
+    w("")
+    sen = t["sensitivity"]
+    w("== 6. the element's gain (closed form only; the first row is the one above) ==")
+    w(f"{'element':>32s} {'tx / rx':>13s} {'one element':>12s} " + " ".join(f"{p['limit'] + ': N to reach, SNR one element, at the limit (L-CEF / TRN)':>78s}" for p in sen[0]["readings"]))
+    for e in sen:
+        w(f"{e['name']:>32s} {e['tx_dbi']:5.1f} / {e['rx_dbi']:4.1f} dBi {e['one_element_eirp_dbm']:8.2f} dBm " + " ".join(
+            f"{p['n_reach']:31d} {p['snr_one_db'][0]:9.2f} / {p['snr_one_db'][1]:.2f} dB {p['snr_limit_db'][0]:13.2f} / {p['snr_limit_db'][1]:.2f} dB" for p in e["readings"]))
+    w("  N to reach: the fewest elements whose full-power EIRP meets the limit (any N, not only the rows of section 1); SNR(cell) of row B at 5 m, the receiver one element")
+    w("  the 0.6 lambda patch's spacing is not this array's; the table's 10 dBi has an aperture wider than lambda/2 and does not fit the array")
     return "\n".join(L) + "\n"

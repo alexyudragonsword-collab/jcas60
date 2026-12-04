@@ -28,15 +28,20 @@ def test_example_03_prints_the_expected_output(rx):
     assert want.splitlines()[0] == ENGINE_BANNER and rxarray.render(rx) == want
 
 
-def test_one_element_is_the_table_and_the_swept_column_is_example_02(rx):
-    """Law 2: N = 1 is the comparison table's row in every column; the transmit-swept column is example 02's SNR."""
+def test_one_element_is_example_02s_and_the_swept_column_is_example_02(rx):
+    """Law 2: the receive array stands on example 02's front end (the table's, with one element's gains); N = 1 is
+    example 02's one element in every column, and the transmit-swept column is example 02's SNR."""
     t, ar = table.build(), arrays.build()
-    for p in rx["ways"][0]["readings"]:
-        rows = {r["field"]: r for r in t["rows"] if r.get("limit") == p["limit"] and "field" in r and r["kind"] == "monostatic"}
-        for f in p["fields"]:
+    assert rx["setup"] is ar["setup"] is arrays.setup() and rx["element_dbi"] == (3.5, 3.5)
+    for p, q in zip(rx["ways"][0]["readings"], next(x for x in ar["rows"] if x["n"] == 1)["readings"]):
+        for f, g in zip(p["fields"], q["fields"]):
             for k in ("rx_only_db", "tx_swept_db", "tx_swept_equal_air_db", "both_db"):
                 assert f[k] == pytest.approx(f["one_antenna_db"], abs=1e-9), k
-            assert f["one_antenna_db"] == pytest.approx(rows[f["field"]]["link"].snr_cell_db.value, abs=1e-9)
+            assert f["one_antenna_db"] == pytest.approx(g["snr_cell_db"], abs=1e-9)
+    # with the table's single antenna the closed forms are the table's: section 9's last row
+    single = rx["sensitivity"][-1]
+    row_b = next(r for r in t["rows"] if r.get("limit") == rx["ways"][0]["readings"][0]["limit"] and r.get("field") == "L-CEF" and r["kind"] == "monostatic")
+    assert single["snr_one_db"] == pytest.approx(row_b["link"].snr_grid_db.value + 4.0 * db(math.cos(math.radians(20.0))), abs=1e-9)
     for r in rx["ways"]:
         a = next(x for x in ar["rows"] if x["n"] == r["n"])
         assert r["beams"] == a["beams"]
@@ -46,8 +51,8 @@ def test_one_element_is_the_table_and_the_swept_column_is_example_02(rx):
 
 
 def test_law3_receive_gain_is_not_capped_and_transmit_gain_is(rx):
-    """The receive array adds 10 log10(N) under both readings; the transmit array nothing under the radar reading and
-    nothing past the communication limit."""
+    """The receive array adds 10 log10(N) under both readings; the transmit array nothing past either limit (one
+    element of 3.5 dBi is under both: the radar limit is reached at two)."""
     comm, radar = (p["limit"] for p in rx["ways"][0]["readings"])
     for r in rx["ways"]:
         for limit in (comm, radar):
@@ -55,25 +60,22 @@ def test_law3_receive_gain_is_not_capped_and_transmit_gain_is(rx):
                 f = _cell(rx, r["n"], limit, field)
                 assert f["rx_only_db"] - f["one_antenna_db"] == pytest.approx(db(r["n"])) == pytest.approx(f["both_db"] - f["tx_swept_db"])
                 assert f["tx_swept_equal_air_db"] == pytest.approx(f["tx_swept_db"] - db(r["beams"]))
-        assert _cell(rx, r["n"], radar, "L-CEF")["tx_swept_db"] == _cell(rx, 1, radar, "L-CEF")["one_antenna_db"]
-    assert _cell(rx, 8, comm, "L-CEF")["rx_only_db"] == pytest.approx(39.77, abs=0.006) and _cell(rx, 8, radar, "L-CEF")["rx_only_db"] == pytest.approx(37.77, abs=0.006)
-    assert _cell(rx, 8, comm, "TRN field")["both_db"] == pytest.approx(70.78, abs=0.006) and _cell(rx, 16, comm, "L-CEF")["tx_swept_db"] == _cell(rx, 8, comm, "L-CEF")["tx_swept_db"]
+        if r["n"] > 1:
+            assert _cell(rx, r["n"], radar, "L-CEF")["tx_swept_db"] == _cell(rx, 2, radar, "L-CEF")["tx_swept_db"]
+    assert _cell(rx, 8, comm, "L-CEF")["rx_only_db"] == _cell(rx, 8, radar, "L-CEF")["rx_only_db"] == pytest.approx(26.77, abs=0.006)
+    assert _cell(rx, 8, comm, "TRN field")["both_db"] == pytest.approx(57.85, abs=0.006) and _cell(rx, 16, comm, "L-CEF")["tx_swept_db"] == pytest.approx(41.83, abs=0.006)
 
 
 def test_at_the_same_air_time_sweeping_buys_what_receiving_buys_and_costs_the_doppler_axis(rx):
     """Until the cap: N transmitters swept, each beam given 1 / N of the packets, come to the receive array's SNR
-    (the cap's 0.06 dB apart at N = 8) with N times coarser velocity resolution; past the cap and under the radar
-    reading the sweep falls behind."""
+    (with 3.5 dBi elements no N of section 1 reaches the communication limit) with N times coarser velocity
+    resolution; under the radar reading the sweep falls behind from two elements on."""
     comm, radar = (p["limit"] for p in rx["ways"][0]["readings"])
-    for n in (2, 4):
+    for n in (2, 4, 8, 16):
         f = _cell(rx, n, comm, "L-CEF")
         assert f["tx_swept_equal_air_db"] == pytest.approx(f["rx_only_db"], abs=1e-9)
-    f8 = _cell(rx, 8, comm, "L-CEF")
-    assert f8["rx_only_db"] - f8["tx_swept_equal_air_db"] == pytest.approx(0.06, abs=0.006)
-    f16 = _cell(rx, 16, comm, "L-CEF")
-    assert f16["rx_only_db"] - f16["tx_swept_equal_air_db"] == pytest.approx(6.08, abs=0.006)
     r8 = _cell(rx, 8, radar, "L-CEF")
-    assert r8["rx_only_db"] - r8["tx_swept_equal_air_db"] == pytest.approx(2.0 * db(8), abs=1e-9)          # 18 dB, not the 9 expected
+    assert r8["rx_only_db"] - r8["tx_swept_equal_air_db"] == pytest.approx(2.0 * db(8) - 4.5, abs=1e-9)    # 18 dB less the 4.5 the cap leaves
     row = next(r for r in rx["ways"] if r["n"] == 8)
     assert row["velocity_res_equal_air_mps"] == pytest.approx(8 * row["velocity_res_mps"]) == pytest.approx(3.10, abs=0.006)
 
@@ -87,11 +89,11 @@ def test_law4_the_combined_chains_give_the_closed_forms_snr(rx):
 
 def test_law4_the_direction_from_one_frame_meets_the_cramer_rao_bound(rx):
     """Maximum likelihood on the combined cell against the bound: the rms error within the scatter of 32 frames
-    (about 13 %) above it, no bias, and a small fraction of the beam."""
+    (about 13 %) above it, no bias, and a small fraction of the beam (2.6 % with 3.5 dBi elements; 0.6 % at 10 dBi)."""
     c = rx["combination"]
-    assert c["angle_bound_deg"] == pytest.approx(0.0770, abs=5e-4)
+    assert c["angle_bound_deg"] == pytest.approx(0.3438, abs=5e-4)
     assert 0.8 < c["angle_rms_deg"] / c["angle_bound_deg"] < 1.35
-    assert abs(c["angle_mean_deg"]) < 3.0 * c["angle_bound_deg"] / math.sqrt(c["trials"]) and c["angle_rms_deg"] < c["beamwidth_deg"] / 100.0
+    assert abs(c["angle_mean_deg"]) < 3.0 * c["angle_bound_deg"] / math.sqrt(c["trials"]) and c["angle_rms_deg"] < c["beamwidth_deg"] / 30.0
     s = rx["setup"]
     g = arrays.geometry(s, 8)
     assert rxarray.angle_bound_deg(s, g, 20.0, 30.0) / rxarray.angle_bound_deg(s, g, 20.0, 36.0) == pytest.approx(10 ** 0.3, rel=1e-9)
@@ -103,7 +105,11 @@ def test_law4_the_leakage_in_every_chain(rx):
     k = rx["leakage"]
     t = table.build()
     assert k["need_db"] == t["monostatic"][0]["cost"].need_db.value == pytest.approx(43.24, abs=0.006) and k["binding"] == "in-band compression"
-    assert abs(k["one_chain_sim_db"] - k["one_chain_closed_db"]) < 0.5 and abs(k["no_leak_sim_db"] - k["no_leak_closed_db"]) < 0.3
+    assert abs(k["no_leak_sim_db"] - k["no_leak_closed_db"]) < 0.3
+    # one chain with the leakage sits at 10 dB of SNR, where the simulated peak reads high (1.77 dB here, over law 4's
+    # line: cairn/LOG.md 2026-12-04); with the target 20 dB up the roads agree and the floor does not move
+    assert k["one_chain_sim_db"] - k["one_chain_closed_db"] == pytest.approx(1.77, abs=0.01)
+    assert abs(k["one_chain_loud_sim_db"] - k["one_chain_loud_closed_db"]) < 0.2 and abs(k["one_chain_floor_moves_db"]) < 0.05
     look, skirt, null = k["cases"]
     for q in k["cases"]:
         assert abs(q["snr_sim_db"] - q["snr_closed_db"]) < 0.5, q["name"]
@@ -138,7 +144,8 @@ def _null_row(rx, share):
 
 
 def test_law4_three_combiners_on_the_same_frames(rx):
-    """Closed form against the simulated chains for every combiner at every share of the leakage: within 0.5 dB."""
+    """Closed form against the simulated chains for every combiner at every share of the leakage: within 0.5 dB where
+    the SNR is 16 dB or more, within law 4's 1 dB under that (the simulated peak reads high there: section 3)."""
     z = rx["nulling"]
     assert [r["share"] for r in z["rows"]] == [1.0, 0.9, 0.5, 0.125, 0.0] and z["floor_cells"] > 1000 * z["n"]
     for r in z["rows"]:
@@ -146,9 +153,9 @@ def test_law4_three_combiners_on_the_same_frames(rx):
             if m["snr_closed_db"] is None:
                 assert (how, r["share"], m["snr_sim_db"]) == ("projected", 1.0, None)
                 continue
-            assert abs(m["snr_sim_db"] - m["snr_closed_db"]) < 0.5, (r["share"], how)
+            assert abs(m["snr_sim_db"] - m["snr_closed_db"]) < (0.5 if m["snr_closed_db"] >= 16.0 else 1.0), (r["share"], how)
     conv = [_null_row(rx, x)["methods"]["conventional"]["snr_closed_db"] for x in (1.0, 0.5, 0.125, 0.0)]
-    assert conv == pytest.approx([26.09, 28.45, 31.83, 34.00], abs=0.006)
+    assert conv == pytest.approx([13.09, 15.45, 18.83, 21.00], abs=0.006)
     # section 3's cases are these rows' conventional column
     for q in rx["leakage"]["cases"]:
         assert _null_row(rx, q["share"])["methods"]["conventional"]["snr_closed_db"] == pytest.approx(q["snr_closed_db"], abs=1e-9)
@@ -183,7 +190,7 @@ def test_the_adaptive_combiner_is_never_under_the_other_two(rx):
         assert m["adaptive"]["snr_closed_db"] <= rx["nulling"]["null_limit_closed_db"] + 1e-9 < rx["nulling"]["no_leak_closed_db"]
     look = _null_row(rx, 1.0)["methods"]
     assert look["adaptive"]["snr_closed_db"] == pytest.approx(look["conventional"]["snr_closed_db"], abs=1e-9)
-    assert _null_row(rx, 0.5)["methods"]["adaptive"]["snr_closed_db"] == pytest.approx(31.64, abs=0.006)
+    assert _null_row(rx, 0.5)["methods"]["adaptive"]["snr_closed_db"] == pytest.approx(18.64, abs=0.006)
 
 
 def test_a_null_costs_one_beams_worth_whatever_the_leakage_looks_like(rx):
@@ -246,7 +253,7 @@ def test_taking_both_directions_out_costs_more_than_the_reflector_does(rx):
                 assert m["subspace"][road] < m["projected"][road]
     half = rx["two_paths"]["rows"][3]["methods"]
     assert half["projected"]["snr_closed_db"] - half["subspace"]["snr_closed_db"] == pytest.approx(2.92, abs=0.02)
-    assert half["adaptive"]["snr_closed_db"] == pytest.approx(34.99, abs=0.006)
+    assert half["adaptive"]["snr_closed_db"] == pytest.approx(21.99, abs=0.006)
 
 
 # ----------------------------------------------------------------------------- 6. the direction after a null
@@ -260,7 +267,7 @@ def test_law4_the_direction_after_a_null(rx):
         assert 0.7 < q["rms_sim_deg"] / q["rms_closed_deg"] < 1.3, how
         assert abs(q["mean_sim_deg"]) < 3.0 * q["rms_closed_deg"] / math.sqrt(an["trials"]), how
     c = {how: q["rms_closed_deg"] for how, q in an["angles"].items()}
-    assert c == pytest.approx({"conventional": 0.1288, "projected": 0.2158, "adaptive": 0.1196}, abs=5e-4)
+    assert c == pytest.approx({"conventional": 0.5752, "projected": 0.9638, "adaptive": 0.5341}, abs=5e-4)
     assert c["adaptive"] <= c["conventional"] < c["projected"] and c["projected"] / c["adaptive"] > 1.7
     assert an["residue_per_chain_db"] == pytest.approx(-2.86, abs=0.01)
 
@@ -268,7 +275,9 @@ def test_law4_the_direction_after_a_null(rx):
 # ----------------------------------------------------------------------------- 7. the target in its own training cells
 def test_law4_the_target_in_its_own_training_cells(rx):
     """On the target the weights keep it whatever the training holds; a degree or two off they cancel part of it.
-    Closed form (the target's map summed over the training cells) against the same frames within 0.3 dB."""
+    Closed form (the target's map summed over the training cells) against the same frames within 0.3 dB.  With
+    3.5 dBi elements the target is 0.009 of a chain's noise, so the cost is hundredths of a dB (at 10 dBi it was
+    0.188 and -0.12 / -0.50 dB): the closed form still falls with the offset, the frames within 0.05 dB of it."""
     an = rx["after_null"]
     assert an["target_per_chain"] == pytest.approx(rx["after_null"]["target_energy_cells"] * 10 ** (rx["combination"]["snr_one_closed_db"] / 10) / an["training_cells"], rel=1e-9)
     assert 2.5 < an["target_energy_cells"] < 3.5 and an["training_cells"] == 12320
@@ -279,9 +288,44 @@ def test_law4_the_target_in_its_own_training_cells(rx):
         costs.append((r["with_target"]["snr_closed_db"] - r["without_target"]["snr_closed_db"], r["with_target"]["snr_sim_db"] - r["without_target"]["snr_sim_db"]))
     assert [r["offset_deg"] for r in an["mispointing"]] == [0.0, 1.0, 2.0]
     assert abs(costs[0][0]) < 1e-6 and abs(costs[0][1]) < 0.1
-    assert costs[1][0] == pytest.approx(-0.12, abs=0.01) and costs[2][0] == pytest.approx(-0.50, abs=0.01)
-    for (c, s_), (c2, s2) in zip(costs, costs[1:]):
-        assert c2 < c and s2 < s_
+    assert an["target_per_chain"] == pytest.approx(0.009, abs=0.0005)
+    assert -0.01 < costs[1][0] < 0.0 and costs[2][0] == pytest.approx(-0.02, abs=0.01)
+    for (c, _), (c2, _) in zip(costs, costs[1:]):
+        assert c2 < c
+    for c, s_ in costs:
+        assert abs(s_ - c) < 0.05
+
+
+# ----------------------------------------------------------------------------- 8. the chains' mismatch
+def test_law4_the_chains_mismatch_on_two_roads(rx):
+    """The bias array by array: the first-order slope of the drawn phases against the estimator on the noiseless
+    signature -- within 0.05 deg, 2 % in rms; gain errors alone none; with the noise, sqrt(bound^2 + bias^2) within
+    the 32 arrays' scatter."""
+    mm = rx["combination"]["mismatch"]
+    awr, ch = mm["cases"]
+    for q in mm["cases"]:
+        assert q["gain_alone_largest_deg"] < 1e-9 and q["bias_largest_gap_deg"] < 0.05
+        assert q["bias_sim_rms_deg"] / q["bias_first_rms_deg"] == pytest.approx(1.0, abs=0.02)
+        assert q["drawn_phase_rms_deg"] / q["phase_rms_deg"] == pytest.approx(1.0, abs=0.3) and q["bias_first_rms_deg"] / q["bias_closed_deg"] == pytest.approx(1.0, abs=0.3)
+        assert 0.8 < q["rms_sim_deg"] / q["rms_closed_deg"] < 1.2
+    assert (awr["gain_rms_db"], awr["phase_rms_deg"], ch["gain_rms_db"], ch["phase_rms_deg"]) == (0.5, 3.0, 0.4, 6.0)
+    assert awr["bias_closed_deg"] == pytest.approx(0.1568, abs=5e-5) and ch["bias_closed_deg"] == pytest.approx(2.0 * awr["bias_closed_deg"], rel=1e-12)
+    assert mm["phase_even_deg"] == pytest.approx(6.58, abs=0.006)
+    g = arrays.geometry(rx["setup"], 8)
+    assert rxarray.mismatch_bias_deg(g, 20.0, mm["phase_even_deg"]) == pytest.approx(rx["combination"]["angle_bound_deg"], rel=1e-9)
+
+
+# ----------------------------------------------------------------------------- 9. the element's gain
+def test_the_elements_gain_moves_the_receive_array_as_the_closed_form_says(rx):
+    """Section 9's first row is sections 1-2's; the bound goes as 10^(-gain/10) of both ways' gain (each dB of
+    element gain is 2 dB of SNR); the table's 10 dBi puts it back at 0.077 deg and the phase mismatch that
+    matters at 1.5 deg."""
+    sen, c = rx["sensitivity"], rx["combination"]
+    assert sen[0]["snr_one_db"] == pytest.approx(c["snr_one_closed_db"], abs=1e-9) and sen[0]["bound_deg"] == pytest.approx(c["angle_bound_deg"], rel=1e-12)
+    for e in sen:
+        assert e["snr_one_db"] - sen[0]["snr_one_db"] == pytest.approx(e["tx_dbi"] + e["rx_dbi"] - 7.0, abs=1e-9)
+        assert e["bound_deg"] / sen[0]["bound_deg"] == pytest.approx(10.0 ** (-(e["snr_one_db"] - sen[0]["snr_one_db"]) / 20.0), rel=1e-9)
+    assert sen[-1]["bound_deg"] == pytest.approx(0.0770, abs=5e-5) and sen[-1]["phase_even_deg"] == pytest.approx(1.47, abs=0.006)
 
 
 def test_the_angle_estimate_is_the_peak_to_the_last_bits():

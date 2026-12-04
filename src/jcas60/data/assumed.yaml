@@ -176,15 +176,40 @@ entries:
     note: "为感知设计的 TRN 场波形（示例 01 §11）：整场 Ga128 / Gb128 交替，符号以 8 段为周期。偶数段的符号 [+ + + −] 是长 4 的完美二元序列（周期自相关在非零移位上为零），奇数段的符号是它移 2 位 [+ − + +]：相邻段的互相关按符号抵消，所以每一段都能相关；时延差在 clean_blocks 段（256 码片）以内旁瓣严格为零——干净区是标准子字段的两倍（示例 01 §11 用码片的相关核过，两侧都是）。两端各留 guard_blocks 段不相关：被相关的是整 29 个周期，两头各 4 段当保护（少于整周期时相邻段的互相关抵不干净，保护取 1 段时旁瓣从舍入界升到 −58 dB）。场长与标准 TRN 场相同（jcas60.trn_sensing 的单元数）。换了会动什么：换成别的符号图样，干净区缩回一段或窗外重新出离散的假峰（标准子字段在多出 2 段处是 −6.1 dB）；周期取 8 段时整个折回在 1024 码片 = 87.2 m。"
 
   jcas60.array:
-    value: {tx_elements: [1, 2, 4, 8, 16], spacing_lambda: 0.5, element_pattern: "cos", steering: "phase", field_of_view_deg: 60, crossover_db: 3, rx_elements: 1, squint_elements: 16, simulated_elements: 8}
-    unit: "-, 波长, text, text, 度, dB, -, -, -"
+    value: {tx_elements: [1, 2, 4, 8, 16, 32], spacing_lambda: 0.5, element_pattern: "cos", steering: "phase", field_of_view_deg: 60, crossover_db: 3, rx_elements: 1, squint_elements: 32, simulated_elements: 32, check_target_up_db: 20}
+    unit: "-, 波长, text, text, 度, dB, -, -, -, dB"
     source: assumed
     cite: "本库；阵列的几何与阵因子是 arraytx 的 geometry / beam（经 mmw60_trx vendor）"
-    note: "里程碑 1 第一步的发射阵列（jcas60.arrays，示例 02）：均匀直线阵，间距半波长，每个单元一个与单天线时相同的 PA 与相同增益的单元天线（jcas60.antenna_gain_dbi 的发射那一项当作单元增益），单元方向图取 arraytx 的 cos；相位扫描（不是真时延）；接收仍是一根天线。视场取 ±60°，相邻波束在 −3 dB 处相交（指半功率 3.01 dB，arraytx 的波束宽度就是这个电平；波束按 sin θ 等间隔、居中摆）。squint_elements / simulated_elements：波束偏斜与波形级的那条路各在几个单元上量。换了会动什么：单元数每 ×2，满功率 EIRP +6 dB、波束窄一半、要扫的方向数 ×2；间距大于半波长在 ±60° 内出栅瓣；视场取小方向数按 sin 比例少；接收也用阵列时 SNR 再 +10·log10(N)，这里没有算。单站的泄漏：每个单元到接收天线的隔离都取单天线的那个数；相位扫描下 N 路泄漏是同一个波形，按相量相加，相位没有模型，给两个界（功率相加、全部同相），同相那个界就是表里原来的式子；隔离随单元远近变、相位随波束指向变，都没有建模，换了示例 02 §5 的每个数都动。10 dBi 的单元增益与半波长的间距并不自洽（10 dBi 的口径比半波长大），这是两头借数的结果，单元天线没有建模。"
+    note: "里程碑 1 第一步的发射阵列（jcas60.arrays，示例 02）：均匀直线阵，间距半波长，每个单元一个与单天线时相同的 PA，单元天线的增益取 jcas60.array_element（收发都是阵列里的一个单元，接收那一根也是），单元方向图取 arraytx 的 cos；相位扫描（不是真时延）；接收仍是一个单元。视场取 ±60°，相邻波束在 −3 dB 处相交（指半功率 3.01 dB，arraytx 的波束宽度就是这个电平；波束按 sin θ 等间隔、居中摆）。squint_elements / simulated_elements：波束偏斜与波形级的那条路各在几个单元上量（取到通信上限的那个阵：3.5 dBi 的单元要 32 个）。check_target_up_db：§5 两条路在低 SNR 下差得多时，把目标抬高这么多再量一次，看差是读峰的偏还是闭式的错（噪底不随目标动，差就是读数的偏）。换了会动什么：单元数每 ×2，满功率 EIRP +6 dB、波束窄一半、要扫的方向数 ×2；间距大于半波长在 ±60° 内出栅瓣；视场取小方向数按 sin 比例少；接收也用阵列时 SNR 再 +10·log10(N)，这里没有算。单站的泄漏：每个单元到接收天线的隔离都取单天线的那个数；相位扫描下 N 路泄漏是同一个波形，按相量相加，相位没有模型，给两个界（功率相加、全部同相），同相那个界就是表里原来的式子；隔离随单元远近变、相位随波束指向变，都没有建模，换了示例 02 §5 的每个数都动。（更正，2026-12-04：原来单元增益借表里单天线的 10 dBi，与半波长的间距不自洽；spec_sources#66 之后取 λ/2 封装天线的 typ 3.5 dBi，见 jcas60.array_element。）"
+
+  jcas60.array_element:
+    value:
+      columns: [min, typ, max]
+      cases:
+        - {name: "lambda/2 package antenna, typ", tx: "antenna60.bgt60tr13c_aip#gain_tx_dbi", rx: "antenna60.bgt60tr13c_aip#gain_rx_dbi", column: typ}
+        - {name: "lambda/2 package antenna, min", tx: "antenna60.bgt60tr13c_aip#gain_tx_dbi", rx: "antenna60.bgt60tr13c_aip#gain_rx_dbi", column: min}
+        - {name: "lambda/2 package antenna, max", tx: "antenna60.bgt60tr13c_aip#gain_tx_dbi", rx: "antenna60.bgt60tr13c_aip#gain_rx_dbi", column: max}
+        - {name: "0.6 lambda PCB patch, measured", tx: "antenna60.li2021_pcb5x5_center_element#element_realized_gain_dbi_meas", rx: "antenna60.li2021_pcb5x5_center_element#element_realized_gain_dbi_meas"}
+        - {name: "the table's single antenna", tx: "jcas60.antenna_gain_dbi#tx", rx: "jcas60.antenna_gain_dbi#rx"}
+    unit: "-, 引用（dBi）"
+    source: assumed
+    cite: "本库；数取 spec_sources 的 antenna60.bgt60tr13c_aip（Infineon 数据手册 Table 72，λ/2 间距的嵌入单元）与 antenna60.li2021_pcb5x5_center_element；用户 2026-12-04 定的口径"
+    note: "阵列（示例 02 / 03）里一个单元的收发增益：第一种是基线，其余是灵敏度行（示例 02 §6、示例 03 §9）。基线取 λ/2 间距的封装天线 typ 3.5 dBi：数据手册给的就是阵列里的单元，间距与本库的阵列相同；columns 是该条目列表的次序（它的单位写着 min, typ, max，代码核对）。li2021 的 5.0 dBi 是实测，但间距 0.6 λ；表里单天线的 10 dBi 只作对照（它的口径比半波长大，放不进 λ/2 的阵）。对照表的单天线行不读这一条。换了会动什么：每 1 dB 单元增益，满功率时一个单元的 EIRP +1 dB、到通信上限要的单元数按 10^(−1/20) 少；接收那一程每 1 dB 动 SNR 1 dB；同一 EIRP 下每个单元的传导功率 −1 dB，泄漏跟着 −1 dB。"
 
   jcas60.rx_array:
     value: {rx_elements: [1, 2, 4, 8, 16], simulated_elements: 8, target_angle_deg: 20, angle_trials: 32, leak_frames: 4, null_shares: [1, 0.9, 0.5, 0.125, 0], direct_share: 0.125, reflector_shares: [0.125, 0.5], ridge_lags: [-2, 3], rank_floor_db: 24, angle_share: 0.5, mispoint_deg: [0, 1, 2]}
     unit: "-, -, 度, 帧, 帧, -, -, -, 采样, dB, -, 度"
     source: assumed
     cite: "本库；阵列的几何与阵因子是 arraytx 的 geometry / beam（经 mmw60_trx vendor）；单元、间距、视场沿用 jcas60.array"
-    note: "里程碑 1 第二步的接收阵列（jcas60.rxarray，示例 03）：N 个接收单元各带一条与表里相同的接收链与 ADC，共用一个本振，波束在数字域合成；单元增益取表里接收天线的那个数（与 λ/2 的间距不自洽，同 jcas60.array）。simulated_elements / target_angle_deg：波形级那条路在几个单元、目标在哪个方向上量；angle_trials：测角误差统计几帧（32 帧时 rms 的统计误差约 ±13 %）；leak_frames：带泄漏的读数平均几帧。null_shares：对泄漏置零（示例 03 §4）在泄漏过常规合成器剩多少份额的几种情形上量（1 = 正在波束方向，0 = 落在零点）。§5–7 只开共用本振的相噪（接收机线性、ADC 理想）：direct_share 是两路泄漏那一节里直达泄漏的份额，反射体（距离与强弱取 jcas60.studies 的 reflector_range_m / reflector_level_db）放在同方向或波束另一侧剩 reflector_shares 的地方；ridge_lags 是读泄漏子空间的时延格（相对直达泄漏的那一格，采样）；rank_floor_db 是子空间留哪些奇异向量的门限（离最大的不超过这么多 dB）：放在 −31 dB（同一条路径在各单元上时延不同留下的第二个分量）与 −18 dB（2 cm、−10 dB 的反射体）之间，反射体再弱约 6 dB 就判不出来；angle_share 是测角与训练格那两节里泄漏的份额；mispoint_deg 是波束偏离目标的角度。泄漏在各接收单元上的相位没有模型，用“像从哪个方向来的波”参数化，给三种情形（正在波束方向、主瓣裙上剩 1/N、第一个零点）。换了会动什么：单元数每 ×2，只收不发阵列的 SNR +3 dB（两种法规读法都是）、测角的 CRLB 约 ÷2.8；目标方向偏离正侧向，单元方向图两程按 cos⁴ 掉；各接收链不共用本振时泄漏上的相噪残余不再相干，三种情形合成一种（功率相加）。"
+    note: "里程碑 1 第二步的接收阵列（jcas60.rxarray，示例 03）：N 个接收单元各带一条与表里相同的接收链与 ADC，共用一个本振，波束在数字域合成；单元增益取 jcas60.array_element（发的那一根也是一个单元）。simulated_elements / target_angle_deg：波形级那条路在几个单元、目标在哪个方向上量；angle_trials：测角误差统计几帧（32 帧时 rms 的统计误差约 ±13 %）；leak_frames：带泄漏的读数平均几帧。null_shares：对泄漏置零（示例 03 §4）在泄漏过常规合成器剩多少份额的几种情形上量（1 = 正在波束方向，0 = 落在零点）。§5–7 只开共用本振的相噪（接收机线性、ADC 理想）：direct_share 是两路泄漏那一节里直达泄漏的份额，反射体（距离与强弱取 jcas60.studies 的 reflector_range_m / reflector_level_db）放在同方向或波束另一侧剩 reflector_shares 的地方；ridge_lags 是读泄漏子空间的时延格（相对直达泄漏的那一格，采样）；rank_floor_db 是子空间留哪些奇异向量的门限（离最大的不超过这么多 dB）：放在 −31 dB（同一条路径在各单元上时延不同留下的第二个分量）与 −18 dB（2 cm、−10 dB 的反射体）之间，反射体再弱约 6 dB 就判不出来；angle_share 是测角与训练格那两节里泄漏的份额；mispoint_deg 是波束偏离目标的角度。泄漏在各接收单元上的相位没有模型，用“像从哪个方向来的波”参数化，给三种情形（正在波束方向、主瓣裙上剩 1/N、第一个零点）。换了会动什么：单元数每 ×2，只收不发阵列的 SNR +3 dB（两种法规读法都是）、测角的 CRLB 约 ÷2.8；目标方向偏离正侧向，单元方向图两程按 cos⁴ 掉；各接收链不共用本振时泄漏上的相噪残余不再相干，三种情形合成一种（功率相加）。"
+
+  jcas60.rx_mismatch:
+    value:
+      arrays: 32
+      cases:
+        - {name: "77 GHz radar, after calibration (awr2243)", gain_db: "array60.awr2243_mismatch#rx_gain_mismatch_variation_db", phase_deg: "array60.awr2243_mismatch#rx_phase_mismatch_variation_deg"}
+        - {name: "a 60-70 GHz channel's own errors (chauhan2021)", gain_db: "array60.chauhan2021_rx_channel#rms_amplitude_error_db_max", phase_deg: "array60.chauhan2021_rx_channel#phase_error_deg_max"}
+    unit: "阵, 引用（dB, 度）"
+    source: assumed
+    cite: "本库；数取 spec_sources 的 array60.awr2243_mismatch（TI 数据手册，76–81 GHz）与 array60.chauhan2021_rx_channel（60–70 GHz 的一条接收通道）；57–71 GHz 的通道间失配 spec_sources#66 没有查到"
+    note: "接收阵列各链的幅相失配（示例 03 §8）：每条链一个固定的增益误差（dB）与相位误差，各自取零均值高斯，引用的数当作 rms；一阵一抽，arrays 个阵各配一帧（与 §2 同一批帧）。两个数都不是 57–71 GHz 阵列的通道间失配：awr2243 是 77 GHz 芯片校准后的变化量，chauhan2021 是一条 60–70 GHz 通道自己的移相误差（相位那一项是最大值，当 rms 用偏保守）；iwr6843aop 的勘误（只在视轴校准时测角误差约 8°）是系统级的结果，没有失配本身的数，只在文字里引用。换了会动什么：相位误差的 rms 每 ×2，测角的偏差 ×2；幅度误差不让估计偏（误差为实数时导数的那一项是纯虚数），只按幅度平方稍改噪声的权；失配进的是偏差，不随帧平均掉，一阵测得的角度整体偏一个固定量。"
