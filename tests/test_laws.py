@@ -254,9 +254,9 @@ def test_law7_what_is_said_is_checked_item_by_item_against_the_entries(t):
     """Section 11: every item names its entry, and a 'fits' is computed from the entry, not written down."""
     from jcas60 import bf
     checks = t["bf"]
-    assert len(checks) == 20 and all(c["key"] in BF_KEYS for c in checks)
+    assert len(checks) == 21 and all(c["key"] in BF_KEYS for c in checks)
     from collections import Counter
-    assert Counter(c["verdict"] for c in checks) == {bf.FITS: 13, bf.OPEN: 4, bf.DIFFERS: 3}       # nothing is without an entry any more
+    assert Counter(c["verdict"] for c in checks) == {bf.FITS: 14, bf.OPEN: 4, bf.DIFFERS: 3}       # nothing is without an entry any more
     by = {(c["row"], c["item"]): c for c in checks}
     # the bistatic type has an entry since spec_sources#57, and row C's packets are not what it describes: said so
     for item in ("the PPDU, read on the L-CEF", "the PPDU, with the TRN field", "the exchange"):
@@ -265,6 +265,12 @@ def test_law7_what_is_said_is_checked_item_by_item_against_the_entries(t):
     # the Golay pair is the entry's because the field is built from the key the entry names; the rotation fits
     # whichever chip the count starts on because the packet ahead of the TRN field is a multiple of four chips
     assert by[("B, C", "the TRN field's Golay pair")]["verdict"] == bf.FITS and "dmg.golay_sequences" in S.raw("edmg.trn_field#stream1_golay")
+    # the table's TRN rows are on TRN_BL = 256 since 2026-12-05: the pair is the long one's entry (stream 1), and the
+    # length is one the entry lists -- said together with what its source says of it: only TRN_BL = 128 is mandatory
+    pair, length = by[("B, C", "the TRN field's Golay pair")], by[("B, C", "the TRN field's sequence length")]
+    assert "edmg.golay_sequences_long" in pair["here"] and S.num("edmg.golay_sequences_long#stream").value == 1
+    assert length["verdict"] == bf.FITS and "TRN_BL = 256" in length["here"] and "need not have" in length["here"] and "only the first is mandatory" in length["entry"]
+    assert list(S.raw("edmg.trn_field#trn_seq_length"))[0] == "normal" and S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value == 128
     assert by[("B, C", "the TRN field's rotation")]["verdict"] == bf.FITS and t["setup"].packet_chips.value % 4 == 0
     import dataclasses
     from jcas60.sources import Num

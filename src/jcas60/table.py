@@ -395,7 +395,7 @@ def measured_width_chips(s: Setup, bench: _Bench) -> float:
 def _all_blocks(s: Setup):
     """The TRN field with every block of the subfield correlated, guards included: what the choice of blocks 2-5 avoids."""
     from . import field as F
-    return F.trn(int(s.trn_units.value), tuple(range(1, len(S.raw("edmg.trn_field#basic_subfield")) + 1)))
+    return F.trn(int(s.trn_units.value), tuple(range(1, len(S.raw("edmg.trn_field#basic_subfield")) + 1)), s.trn_seq_length)
 
 
 def trn_sweep(s: Setup, reading: R.Reading, snr_a_db: float) -> list:
@@ -407,7 +407,7 @@ def trn_sweep(s: Setup, reading: R.Reading, snr_a_db: float) -> list:
     per_packet = S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
     out = []
     for units in range(1, 9):
-        f = F.trn(units, blocks)
+        f = F.trn(units, blocks, s.trn_seq_length)
         snr = base.snr_cell_db.value + db(f.n_correlated / s.field.n_correlated)
         t_packet = (s.packet_chips.value + f.chips.size) / s.chip_rate_hz.value
         out.append((units, f.n_correlated, snr, snr - snr_a_db, t_packet, (t_packet + per_packet) * s.n_packets.value * s.frames_per_s.value))
@@ -526,7 +526,7 @@ def render(t: dict | None = None) -> str:
       f"roll-off {s.rolloff.show('g')} (assumed.ay_sc_pulse, mmw60_trx)")
     w(f"  range sidelobes: A {a['range_sidelobe_db'].value:.1f} dB ({a['range_window']} window); ay, between the chips, the pulse's own: "
       + ", ".join(f"{lvl:.1f} dB at {off:g} chips" for off, lvl in t["pulse_sidelobes"]) + " (waveform simulation; no range window is applied)")
-    w(f"  the TRN rows (B and C sensed on an EDMG TRN-R field of {s.trn_units.show('g')} units = {s.trn_field.chips.size} chips behind the same packet) have these same figures: the field changes the gain, "
+    w(f"  the TRN rows (B and C sensed on an EDMG TRN-R field of {s.trn_units.show('g')} units, TRN_BL = {s.trn_bl.value:g}, = {s.trn_field.chips.size} chips behind the same packet) have these same figures: the field changes the gain, "
       f"not the pulse or the burst; their clean range is by {rows[5]['range_max_why']} ({rows[5]['range_max_m'].value:.2f} m)")
     w(f"  bistatic (C): legs {s.bi_r_tx_m.value:g} m and {s.bi_r_rx_m.value:g} m, baseline {s.bi_baseline_m.value:g} m, bistatic angle "
       f"{2 * math.degrees(math.acos(B.geometry(s, 'bistatic').cos_half_beta)):.0f} deg; resolutions are along the bisector (jcas60.bistatic_geometry)")
@@ -668,7 +668,7 @@ def render(t: dict | None = None) -> str:
     w("== 8. sensitivity: row B under the communication limit, closed form, one choice changed at a time ==")
     for what, d, snr, note in t["sensitivity"]:
         w(f"  {what:92s} {d:+6.2f} dB -> SNR(cell) {snr:6.2f} dB   {note}")
-    w(f"  the TRN field's length, closed form, communication limit (the table uses {s.trn_units.value:g} units: the fewest that reach row A's SNR):")
+    w(f"  the TRN field's length, closed form, communication limit (TRN_BL = {s.trn_bl.value:g}; the table uses {s.trn_units.value:g} units: the fewest that reach row A's SNR):")
     w(f"      {'TRN units':>10s} {'correlated chips':>17s} {'SNR(cell) [dB]':>15s} {'over row A [dB]':>16s} {'packet [us]':>12s} {'air time [%]':>13s}")
     for units, chips, snr, over, t_pkt, share in t["trn_sweep"]:
         w(f"      {units:10d} {chips:17d} {snr:15.2f} {over:+16.2f} {t_pkt * 1e6:12.2f} {share * 100:13.2f}")

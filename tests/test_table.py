@@ -148,11 +148,11 @@ def test_the_numbers_the_conclusions_quote(t):
            "B res cm": rows[1]["range_res_m"].value * 100, "A res cm": rows[0]["range_res_m"].value * 100,
            "B width cm": rows[1]["range_width_m"].value * 100, "B clean": rows[1]["range_max_m"].value,
            "need": t["monostatic"][0]["cost"].need_db.value, "ghost": t["monostatic"][0]["ghost"]["need_sim_db"],
-           "B trn snr": rows[5]["snr_db"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
+           "B trn snr": rows[5]["snr_db"].value, "B trn clean": rows[5]["range_max_m"].value, "B trn range": rows[5]["range_pd_m"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
     want = {"A snr": 43.34, "B comm snr": 30.74, "B radar snr": 28.74, "B comm range": 14.63, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 7.43, "B clean": 10.90, "need": 42.98, "ghost": 48.5, "B trn snr": 43.75, "B trn radar snr": 41.75, "air trn": 4.51, "comp 40": -1.60, "image 40": -13.2, "need adc": 39.9, "need pn": 43.0, "air": 1.16, "air A": 19.20}
+            "B width cm": 7.43, "B clean": 10.90, "need": 42.98, "ghost": 48.5, "B trn snr": 43.75, "B trn clean": 21.80, "B trn range": 30.12, "B trn radar snr": 41.75, "air trn": 4.51, "comp 40": -1.60, "image 40": -13.2, "need adc": 39.9, "need pn": 43.0, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0
@@ -197,16 +197,25 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
     from jcas60 import sources as S
     s = t["setup"]
     f = s.trn_field
-    per_unit, n = F.trn_r_subfields_per_unit(), int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)
-    assert (per_unit, n) == (10, 128) and f.chips.size == int(s.trn_units.value) * per_unit * 6 * n == 30720
-    assert f.n_correlated == int(s.trn_units.value) * per_unit * 4 * n == 20480 and len(f.windows) == 40
+    # the table's TRN rows are on the long sequence since 2026-12-05 (jcas60.trn_sensing#seq_length): 2 units of TRN_BL = 256
+    per_unit, n = F.trn_r_subfields_per_unit(), int(s.trn_bl.value)
+    assert s.trn_seq_length == S.raw("jcas60.trn_sensing#seq_length") == "long" and s.trn_bl.tag == "spec" and int(s.trn_units.value) == 2
+    assert (per_unit, n) == (10, 256) and f.chips.size == int(s.trn_units.value) * per_unit * 6 * n == 30720
+    assert f.n_correlated == int(s.trn_units.value) * per_unit * 4 * n == 20480 and len(f.windows) == 20
+    assert f.zero_sidelobe_chips == n and t["rows"][5]["range_max_m"].value == pytest.approx(21.80, abs=0.006)     # the clean zone is one block
     assert s.trn_packet_chips.value == s.packet_chips.value + f.chips.size and s.trn_packet_chips.value % 4 == 0   # the rotation carries on
     # a delayed copy, any delay up to one block either way: the correlation over blocks 2-5 is the delay's and nothing else
-    for d in (0, 1, 57, 127, -1, -100):
+    for d in (0, 1, 57, 127, 255, -1, -100, -250):
         got = sum(np.vdot(ref, f.chips[w0 + n * 6 - d: w0 + n * 6 - d + len(ref)]) for w0, ref in f.windows[:-1])
         assert abs(got) < 1e-9 if d else abs(got - (len(f.windows) - 1) * 4 * n) < 1e-9
-    assert t["golay_trn"][0][1] == t["rounding_dbc"]["trn"] < -200 and -38 < t["golay_trn_all_blocks"] < -34   # all six blocks leave sidelobes
-    assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] < -80 and t["golay_trn"][1][2] > -0.01
+    # all six blocks leave the neighbours' cross-correlations: 76 of 1536 at 173 chips from the target (-26.1 dBc on the
+    # chips, -26.4 through the pulse).  The 128-chip pair is no better (44 of 768 at 91 chips, -24.8 dBc); the -36.4 dBc
+    # this line held until 2026-12-05 was what fell inside a 128-chip zone with the target at 59 chips
+    assert t["golay_trn"][0][1] == t["rounding_dbc"]["trn"] < -200 and t["golay_trn_all_blocks"] == pytest.approx(-26.4, abs=0.06)
+    ga, gb = F.tabulated("ga256"), F.tabulated("gb256")
+    worst = max(abs(float(np.dot(gb[n - d:], ga[:d]) + np.dot(ga[n - d:], gb[:d]))) for d in range(1, n))
+    assert worst == 76.0
+    assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] == pytest.approx(-80.2, abs=0.06) and t["golay_trn"][1][2] > -0.01
     # the number of units is the fewest that reach row A under the communication limit
     a = t["rows"][0]["snr_db"].value
     sweep = {u: snr for u, _, snr, *_ in t["trn_sweep"]}

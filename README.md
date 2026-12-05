@@ -7,7 +7,7 @@
 ```
 pip install -e ".[test]"
 python examples/00_comparison_table.py     # 对照表，约 70 s
-python examples/01_receiver_and_window.py  # 表引出的十一个问题：限幅器、增益档、窗外的目标、快目标、粗 ADC、泄漏的时延、同一个本振、双站的频偏、距离窗、第二个目标、为感知设计的 TRN 波形，再加 #59 之后的三节（实测曲线拟合的膝部、TRN_BL = 256、按条目帧序的双站），约 170 s
+python examples/01_receiver_and_window.py  # 表引出的十一个问题：限幅器、增益档、窗外的目标、快目标、粗 ADC、泄漏的时延、同一个本振、双站的频偏、距离窗、第二个目标、为感知设计的 TRN 波形，再加 #59 之后的三节（实测曲线拟合的膝部、TRN 子字段的两种长度、按条目帧序的双站），约 170 s
 python examples/02_transmit_array.py       # 里程碑 1 第一步：N 个发射单元（λ/2 封装天线的 3.5 dBi）——EIRP 与回退、波束与方向数、扫一遍的空口时间、波束偏斜、单站的泄漏、单元增益的灵敏度，约 45 s
 python examples/03_receive_array.py        # 里程碑 1 第二步：N 条接收链——三种花法在两种法规读法下的 SNR、合成与测角、泄漏进每条链、对泄漏置零（一条与两条泄漏路径、置零后的测角、训练格里的目标）、链间失配与测角、单元增益的灵敏度，约 210 s
 pytest && ruff check src tests tools examples
@@ -20,6 +20,7 @@ pytest && ruff check src tests tools examples
 | 距离分辨率 c/2B | 3.75 cm | 8.52 cm | 8.52 cm |
 | EIRP（各按各的上限；ay 按通信限值） | 14 dBm | 22 dBm（单天线到不了 40 dBm） | 22 dBm |
 | SNR | 43.3 dB | 30.7 dB | 43.8 dB |
+| 干净的距离窗 | 15.0 m（IF 带宽） | 10.9 m | 21.8 m（TRN_BL = 256） |
 | 占用的空口时间（30 帧/s） | 19.2 % | 1.16 % | 4.51 % |
 | 接收 ADC | 10 MS/s × 12 bit | 3.52 GS/s × 2 路 | 同左 |
 | 单站需要的收发隔离（灵敏度压低 1 dB） | —（泄漏在高通之外） | 43.0 dB（泄漏上的本振相噪定的；按压缩 41.9 dB），查到 40 / 20 dB | 同左 |
