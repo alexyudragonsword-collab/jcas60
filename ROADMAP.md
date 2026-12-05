@@ -17,6 +17,7 @@
 - L-STF 与 TRN 的组成它也没有公开出处（只有码片数）；有了、经 spec_sources 进来之后它再加，本库再 vendor。
 
 ### fmcw_radar —— pin 在 `317beae`（0.2.36）；#42、#44 已验收
+- **#50 等答复：36 dB 接收增益档的报告三份（基准、×10 本振、开着泄漏），10 dBi 子阵口径。** 口径 4（增益档 40 → 36 dB，NF 12.2 dB 与带内 P1dB −30 dBm 读同一张图）A、B 要一起动，A 行的数不重算，所以表留在 40 dB 档等它；预期在 LOG（2026-12-05，G1–G6）。**重新 pin 时要带上的**：它 0.2.37 把默认天线换成了 3.5 dBi（默认 SNR 43.34 → 36.84 dB），原来的 10 dBi 留作 `configs/radar_60g_sensing_subarray.yaml`；本库表里的单天线行留在 10 dBi，`tools/upstream_report.py` 的 `UPSTREAM` 与 `VARIANTS` 要改指子阵那一支（它的 `radar_60g_x10lo.yaml`、`radar_60g_sensing_leakage.yaml` 在新 pin 上是 3.5 dBi 的，不能再读）。在 #50 出之前不要为别的事重新 pin fmcw_radar。
 - **A 行的泄漏只有 20 dB 隔离那一档**（示例 00 §5）：它的来源表里没有加隔离结构的 40 dB 那一条，报告按 20 dB 出（带高通余 6.42 dB）。B 行两档都有。要补得它先有那条来源（spec_sources 的 `isolation.*` 里有 40 dB，它读的是自己的表）；不急——带高通时 20 dB 已经够，结论不靠这一档。
 - 它的泄漏路径时延 0.2 ns 是占位（报告里标 assumed），本库的是 0.1 ns，也是假设（“没有做的”第 3 条）。两边谁有了出处，另一边跟。
 
