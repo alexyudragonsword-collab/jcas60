@@ -81,9 +81,9 @@ B  ay L-CEF, monostatic            3520 [derived/assumed] MS/s    2 (I and Q)   
 C  ay L-CEF, bistatic              3520 [derived/assumed] MS/s    2 (I and Q)     9.09 [derived/assumed]   ENOB of mmw60_trx's converter model at this rate
   A: its leakage budget is not in its default report (the model is off in that config); fmcw_radar reports it for the same radar with the model on (configs/radar_60g_sensing_leakage.yaml; the nine inputs equal the default's):
       conducted 4 dBm, isolation 20 [spec] dB, leakage -16 dBm at the receiver, path delay 0.2 ns [assumed]: it beats at 8 kHz
-      with its IF high-pass  meets the out of band compression point (margin +4.0 dB), ADC headroom +36.1 dB, SNR down 0.018 dB; isolation for 1 dB of SNR: 13.58 dB (+6.42 dB against the 20 dB) -- leakage allowed -9.58 dBm
-      without the high-pass  meets the in band compression point (margin -18.0 dB), ADC headroom -3.2 dB, SNR down 7.189 dB; isolation for 1 dB of SNR: 35.58 dB (-15.58 dB against the 20 dB) -- leakage allowed -31.58 dBm
-      beside row B (communication limit): isolation 43.24 dB at 12 dBm conducted -- leakage allowed -31.24 dBm.  Without its filter the FMCW receiver allows -0.34 dB against that; the filter is worth 22.0 dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo
+      with its IF high-pass  meets the out of band compression point (margin +4.0 dB), ADC headroom +36.2 dB, SNR down 0.021 dB; isolation for 1 dB of SNR: 12.39 dB (+7.61 dB against the 20 dB) -- leakage allowed -8.39 dBm
+      without the high-pass  meets the in band compression point (margin -18.0 dB), ADC headroom -4.1 dB, SNR down 6.612 dB; isolation for 1 dB of SNR: 34.39 dB (-14.39 dB against the 20 dB) -- leakage allowed -30.39 dBm
+      beside row B (communication limit): isolation 43.24 dB at 12 dBm conducted -- leakage allowed -31.24 dBm.  Without its filter the FMCW receiver allows +0.86 dB against that; the filter is worth 22.0 dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo
   B, communication limit (conducted 12 dBm): isolation needed for the leakage to cost at most 1 dB of sensitivity
       in-band compression    43.2 dB [derived/assumed]  (closed form; simulated 43.5 dB: the leakage at -31.2 dBm, +2.8 dB from the in-band P1dB; 46.0 dB puts it at P1dB itself)
       ADC quantisation       39.9 dB [derived/assumed]  (ENOB 9.09 at 3.52 GS/s, 12 dB under full scale)
@@ -368,7 +368,7 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   tgad_em.pn_params#f_pole_hz                                                     1e+06 [spec]
   tgad_em.pn_params#f_zero_hz                                                     1e+08 [spec]
   tgad_em.pn_params#psd0_dbchz                                                      -90 [spec]
-  row A: fmcw_radar@d1c48bd `python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
+  row A: fmcw_radar@317beae `python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
 
 == 11. the ay sensing frame against spec_sources' 802.11bf entries, item by item (law 7; the entries are from the task groups' public documents) ==
   B     who transmits and who receives         fits                     here: one device transmits the packet and correlates its own echo

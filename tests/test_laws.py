@@ -161,14 +161,23 @@ def test_law3_no_row_runs_at_another_rows_limit(t):
 
 def test_law3_the_vendored_check_reproduces_fmcw_radars_own_report():
     """fmcw_radar's check, as vendored and fed from spec_sources by this library's shim, on fmcw_radar's own default
-    frame: every tier and the verdict equal its report."""
+    frame: every tier and the verdict equal its report.  Since fmcw_radar 0.2.35 the report also says, tier by tier,
+    whether the chirp's measured occupied band (47 CFR 2.1049) lies inside: handed the band the report measured, the
+    vendored check says the same; handed none, it leaves those fields empty and the verdict is the same one."""
     c, rad = A.get("compliance"), A.get("radar")
     lo, hi = c["sweep_ghz"]
-    res = regulatory.radar_check((lo * 1e9, hi * 1e9), int(rad["n_chirps"]), rad["chirp_us"] * 1e-6, (rad["chirp_us"] + rad["idle_us"]) * 1e-6,
-                                 c["frame_period_s"], frontend.shared().tx_power_dbm, frontend.shared().tx_gain_dbi).as_dict()
+    frame = ((lo * 1e9, hi * 1e9), int(rad["n_chirps"]), rad["chirp_us"] * 1e-6, (rad["chirp_us"] + rad["idle_us"]) * 1e-6,
+             c["frame_period_s"], frontend.shared().tx_power_dbm, frontend.shared().tx_gain_dbi)
+    res = regulatory.radar_check(*frame, occupied_band_hz=tuple(g * 1e9 for g in c["occupied_ghz"])).as_dict()
     from upstream_report import differences                     # equal to a relative 1e-9: the frame's length is summed differently
-    keys = ("governing", "eirp_cap_dbm", "eirp_dbm", "conducted_dbm", "tx_backoff_db", "min_frame_period_s", "frame_on_s", "verdict", "tiers")
+    keys = ("governing", "eirp_cap_dbm", "eirp_dbm", "conducted_dbm", "tx_backoff_db", "min_frame_period_s", "frame_on_s", "verdict", "occupied_ghz", "tiers")
     assert differences({k: res[k] for k in keys}, {k: c[k] for k in keys}) == []
+    assert any(t["in_band_measured"] for t in res["tiers"]) and not all(t["in_band_measured"] for t in res["tiers"])
+    bare = regulatory.radar_check(*frame).as_dict()
+    assert bare["occupied_ghz"] is None and all(t["in_band_measured"] is None and t["bandwidth_ok_measured"] is None for t in bare["tiers"])
+    measured = ("in_band_measured", "bandwidth_ok_measured")
+    assert bare["verdict"] == res["verdict"] and bare["governing"] == res["governing"]
+    assert [{k: v for k, v in t.items() if k not in measured} for t in bare["tiers"]] == [{k: v for k, v in t.items() if k not in measured} for t in res["tiers"]]
 
 
 # ----------------------------------------------------------------------------- law 4: two roads, and their difference is reported

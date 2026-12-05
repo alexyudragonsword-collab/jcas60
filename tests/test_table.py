@@ -122,10 +122,11 @@ def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
         assert c["leak_allowed_dbm"].value == al["conducted_dbm"].value - c["need_db"].value and c["leak_allowed_dbm"].tag == "derived"
     hpf, bare = al["cases"]
     assert (hpf["p1db_kind"], bare["p1db_kind"]) == ("out of band", "in band")
-    assert hpf["need_db"].value == pytest.approx(13.58, abs=0.006) and bare["need_db"].value == pytest.approx(35.58, abs=0.006)
-    # the same front end without a filter allows the same leakage whichever waveform: within half a dB of row B's
+    assert hpf["need_db"].value == pytest.approx(12.39, abs=0.006) and bare["need_db"].value == pytest.approx(34.39, abs=0.006)
+    # the same front end without a filter allows about the same leakage whichever waveform.  Row A's knee is 1.618
+    # since fmcw_radar 0.2.36, row B's still 2 until the next commit: 0.86 dB apart for now, not half a dB
     b = t["monostatic"][0]["cost"]
-    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_db.value)) < 0.5
+    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_db.value)) < 1.0
     assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(22.0, abs=0.05)
 
 
