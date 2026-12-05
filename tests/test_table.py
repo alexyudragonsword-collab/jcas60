@@ -123,10 +123,11 @@ def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
     hpf, bare = al["cases"]
     assert (hpf["p1db_kind"], bare["p1db_kind"]) == ("out of band", "in band")
     assert hpf["need_db"].value == pytest.approx(12.39, abs=0.006) and bare["need_db"].value == pytest.approx(34.39, abs=0.006)
-    # the same front end without a filter allows about the same leakage whichever waveform.  Row A's knee is 1.618
-    # since fmcw_radar 0.2.36, row B's still 2 until the next commit: 0.86 dB apart for now, not half a dB
+    # the same front end without a filter, the same knee: compression allows the same leakage whichever waveform,
+    # within half a dB (row B's whole need is the LO phase noise's since the knee is 1.618; compare like with like)
     b = t["monostatic"][0]["cost"]
-    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_db.value)) < 1.0
+    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_compression_db.value)) < 0.5
+    assert b.binding == "LO phase noise on the leakage" and b.need_compression_db.value < b.need_db.value == b.need_pn_db.value
     assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(22.0, abs=0.05)
 
 
@@ -151,7 +152,7 @@ def test_the_numbers_the_conclusions_quote(t):
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
     want = {"A snr": 43.34, "B comm snr": 30.74, "B radar snr": 28.74, "B comm range": 14.63, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 7.43, "B clean": 10.90, "need": 43.2, "ghost": 48.7, "B trn snr": 43.75, "B trn radar snr": 41.75, "air trn": 4.51, "comp 40": -2.17, "image 40": -11.8, "need adc": 39.9, "need pn": 43.0, "air": 1.16, "air A": 19.20}
+            "B width cm": 7.43, "B clean": 10.90, "need": 42.98, "ghost": 48.5, "B trn snr": 43.75, "B trn radar snr": 41.75, "air trn": 4.51, "comp 40": -1.60, "image 40": -13.2, "need adc": 39.9, "need pn": 43.0, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0

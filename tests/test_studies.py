@@ -1,4 +1,4 @@
-"""The studies beside the table (ROADMAP items 1-3; example 01): what each concluded, held."""
+"""The studies beside the table (example 01): what each concluded, held."""
 from __future__ import annotations
 
 import math
@@ -25,7 +25,7 @@ def test_example_01_prints_the_expected_output(st):
 # ----------------------------------------------------------------------------- 1. the limiter
 def test_the_limiter_in_continuous_time_is_where_the_table_put_it(st):
     """Law 4 at every rate; and the answer to 'what is it in continuous time': converged by 4 samples a chip, 0.04 dB
-    from the table's two."""
+    from the table's two (41.94 against 41.90 dB at the table's knee, 1.618; 43.28 / 43.24 dB at the placeholder)."""
     by = {r["analog"]: r for r in st["limiter"]["by_rate"]}
     assert set(by) == {2, 4, 8}
     assert abs(by[4]["need_closed_db"] - by[8]["need_closed_db"]) < 0.01 and abs(by[4]["inverse_envelope_mean"] - by[8]["inverse_envelope_mean"]) < 1e-3
@@ -33,7 +33,7 @@ def test_the_limiter_in_continuous_time_is_where_the_table_put_it(st):
     assert by[2]["inverse_envelope_mean"] < by[8]["inverse_envelope_mean"]        # the ADC-rate samples sit where the envelope is high
     for r in by.values():
         assert abs(r["need_sim_db"] - r["need_closed_db"]) < 0.3 and r["image_sim_dbc"] < r["image_bound_dbc"]
-    assert by[8]["need_closed_db"] == pytest.approx(43.28, abs=0.006)
+    assert by[8]["need_closed_db"] == pytest.approx(41.94, abs=0.006) and by[2]["need_closed_db"] == pytest.approx(41.90, abs=0.006)
 
 
 def test_the_knee_moves_the_sensitivity_criterion_and_hardly_the_ghost(st):
@@ -64,8 +64,9 @@ def test_the_gain_setting_with_the_leakage_there_both_roads(st):
         # riding on the leakage, the phase-noise residue and the ADC's noise lose less to the limiter than the thermal noise does
         assert r["need_db"] == max(r["need_compression_db"], r["need_pn_db"], r["need_adc_db"])
     best = rows[gs["best"][1]]
-    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(25.57, abs=0.006)
-    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(6.00, abs=0.006)
+    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(25.99, abs=0.006)        # 25.57 at the placeholder knee
+    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(5.58, abs=0.006)
+    assert rows[2]["have"][1]["snr_closed_db"] == pytest.approx(24.91, abs=0.006)                # the table's own setting: 1.08 dB under the best
     # the thresholds flatter a noisy setting: 30 dB of gain passes all three at 40 dB of isolation and still is not the best
     assert rows[0]["need_db"] < 40.0 < rows[1]["need_db"] and rows[0]["have"][1]["snr_closed_db"] < best["have"][1]["snr_closed_db"]
     assert rows[2]["binding"] == "LO phase noise on the leakage"                   # at its own noise figure the 40 dB setting is bound by the phase noise
@@ -166,7 +167,10 @@ def test_every_row_on_the_x10_lo(st):
     assert ax["lo_rms_rad"] < a["lo_rms_rad"] and "x10" in ax["lo_source"]
     model, x10 = lo["rows"]
     assert model["need_pn_db"] == pytest.approx(43.0, abs=0.06) and x10["need_pn_db"] == pytest.approx(39.0, abs=0.06)
-    assert model["binding"] == x10["binding"] == "in-band compression" and x10["need_db"] == model["need_db"]   # the shortfall does not move
+    # since the knee is 1.618 the model LO's phase noise is what binds row B; on the x10 LO the compression is, and the
+    # shortfall against 40 dB would move from 2.98 to 1.90 dB (with the placeholder knee compression bound both: no move)
+    assert (model["binding"], x10["binding"]) == ("LO phase noise on the leakage", "in-band compression")
+    assert model["need_db"] == model["need_pn_db"] == pytest.approx(42.98, abs=0.006) and x10["need_db"] == pytest.approx(41.90, abs=0.006) and x10["need_db"] > x10["need_pn_db"]
     for r in (model, x10):
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                   # law 4, monostatic
         for c in r["bistatic"]:
@@ -305,7 +309,8 @@ def test_the_designed_pattern_is_built_on_the_perfect_sequence():
 # ----------------------------------------------------------------------------- 12. the knee from measured curves
 def test_both_measured_curves_bend_more_gently_than_the_placeholder(st):
     """spec_sources#59: two 60 GHz compression curves.  The Rapp model fits each within its reading error, and both
-    knees are under fmcw_radar's placeholder of 2; one point 3 dB over P1dB (the other road) says the same."""
+    knees are under the placeholder of 2 the table had until 2026-12-05; one point 3 dB over P1dB (the other road)
+    says the same."""
     kn = st["knee"]
     amp, rx = kn["rows"]
     assert (amp["points"], rx["points"]) == (16, 11) and kn["placeholder"]["p"] == 2.0
@@ -317,25 +322,35 @@ def test_both_measured_curves_bend_more_gently_than_the_placeholder(st):
         assert r["free"]["rms_db"] <= r["fixed"]["rms_db"] + 1e-9 and r["compression_over_db"] < kn["placeholder"]["compression_over_db"]
     assert (amp["compression_over_db"], rx["compression_over_db"]) == (pytest.approx(1.69, abs=0.006), pytest.approx(2.22, abs=0.006))
     assert kn["placeholder"]["compression_over_db"] == pytest.approx(2.61, abs=0.006)
+    assert kn["table"]["compression_over_db"] == pytest.approx(2.33, abs=0.006) and kn["table"]["compression_over_db"] < kn["placeholder"]["compression_over_db"]
 
 
 def test_law4_a_gentler_knee_hands_the_binding_criterion_to_the_phase_noise(st):
+    """The placeholder's row is bound by compression; the table's own knee and both curves' leave the LO's phase noise
+    binding.  The table's row is the receiver curve's knee at the ADC's rate (41.90 dB); the curve's own row is the
+    same knee at 4 samples a chip (41.93 dB) -- 0.03 dB of rate, section 1."""
     kn = st["knee"]
-    ph = kn["placeholder"]
+    ph, tb = kn["placeholder"], kn["table"]
     assert ph["binding"] == "in-band compression" and ph["need_db"] == pytest.approx(43.24, abs=0.006)
+    assert tb["binding"] == "LO phase noise on the leakage" and tb["need_compression_db"] == pytest.approx(41.90, abs=0.006)
+    assert tb["need_db"] == tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(42.98, abs=0.006)
     for r, want in zip(kn["rows"], (35.45, 41.93)):
         q = r["roads"]
         assert q["need_closed_db"] == pytest.approx(want, abs=0.006) and abs(q["need_sim_db"] - q["need_closed_db"]) < 0.3      # law 4
-        assert r["binding"] == "LO phase noise on the leakage" and r["need_db"] == ph["need_pn_db"] == pytest.approx(42.98, abs=0.006)
+        assert r["binding"] == "LO phase noise on the leakage" and r["need_db"] == ph["need_pn_db"]
         assert q["ghost_sim_db"] < q["ghost_closed_db"] and q["ghost_sim_db"] > kn["isolation_best_db"]     # the bound; and 40 dB still shows the ghost
-    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(6.76, abs=0.006)
+    assert abs(kn["rows"][1]["roads"]["need_closed_db"] - tb["need_compression_db"]) < 0.05
+    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(7.02, abs=0.006)
 
 
-def test_the_table_keeps_the_knee_fmcw_radar_has(st):
-    """Law 2: the fitted knees are a study.  Row A's leakage was computed by fmcw_radar with its own knee; the table's
-    rows keep the same one."""
+def test_the_tables_knee_is_the_measured_receivers_the_one_fmcw_radar_reads(st):
+    """Law 2: rows A and B stand on one knee.  fmcw_radar 0.2.36 reads rx60.rx_moody2023_rapp_p#p_free_gain; so does
+    the table, by reference, and the placeholder both had before stays in the entry as a row to compare with."""
     from jcas60 import sources as S
-    assert st["setup"].rx_rapp_p.value == S.num("jcas60.rx_rapp_p").value == 2.0
+    p = st["setup"].rx_rapp_p
+    assert str(S.raw("jcas60.rx_rapp_p#knee")) == p.ref == "rx60.rx_moody2023_rapp_p#p_free_gain"
+    assert p.value == 1.618 and p.tag == "derived" and S.num("jcas60.rx_rapp_p#placeholder").value == 2.0
+    assert st["knee"]["table"]["p"] == p.value and [float(x) for x in S.raw("jcas60.rx_rapp_p#others")] == [1.0, 2.0, 3.0]
 
 
 # ----------------------------------------------------------------------------- 13. the long TRN subfield

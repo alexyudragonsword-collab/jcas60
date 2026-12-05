@@ -217,7 +217,7 @@ def compression_sweep(s: Setup, bench: _Bench, link: B.Link) -> dict:
             "level_snr_closed_dbm": B.strong_level_for_snr_loss(env, s, loss),
             "level_snr_sim_dbm": _crossing(x, np.array([r["snr_sim_db"] for r in rows]), -loss),
             "snr_limit_closed_db": B.compression(env, p1 + 60.0, s)["snr"],
-            "level_snr_closed_by_p": [(p, B.strong_level_for_snr_loss(env, s, loss, p)) for p in (1.0, 3.0)]}
+            "level_snr_closed_by_p": [(float(p), B.strong_level_for_snr_loss(env, s, loss, float(p))) for p in S.raw("jcas60.rx_rapp_p#others")]}
 
 
 def monostatic_block(s: Setup, bench: _Bench, reading: R.Reading, sweep: dict) -> dict:
@@ -597,8 +597,10 @@ def render(t: dict | None = None) -> str:
         w(f"      {c['name']:22s} meets the {c['p1db_kind']} compression point (margin {c['p1db_margin_db'].value:+.1f} dB), ADC headroom {c['adc_headroom_db'].value:+.1f} dB, SNR down {c['snr_loss_db'].value:.3f} dB; "
           f"isolation for {al['criterion_db'].value:g} dB of SNR: {c['need_db'].value:.2f} dB ({c['spare_db'].value:+.2f} dB against the {al['isolation_db'].value:g} dB) -- leakage allowed {c['leak_allowed_dbm'].value:.2f} dBm")
     b0 = t["monostatic"][0]["cost"]
-    w(f"      beside row B ({t['monostatic'][0]['reading']}): isolation {b0.need_db.value:.2f} dB at {b0.conducted_dbm.value:g} dBm conducted -- leakage allowed {b0.conducted_dbm.value - b0.need_db.value:.2f} dBm.  "
-      f"Without its filter the FMCW receiver allows {al['cases'][1]['leak_allowed_dbm'].value - (b0.conducted_dbm.value - b0.need_db.value):+.2f} dB against that; "
+    b_comp = b0.conducted_dbm.value - b0.need_compression_db.value
+    w(f"      beside row B ({t['monostatic'][0]['reading']}): isolation {b0.need_db.value:.2f} dB at {b0.conducted_dbm.value:g} dBm conducted, set by the {b0.binding} -- leakage allowed "
+      f"{b0.conducted_dbm.value - b0.need_db.value:.2f} dBm; by compression alone {b0.need_compression_db.value:.2f} dB -- {b_comp:.2f} dBm.  "
+      f"Without its filter the FMCW receiver, bound by compression, allows {al['cases'][1]['leak_allowed_dbm'].value - b_comp:+.2f} dB against the latter (the same knee in both); "
       f"the filter is worth {al['cases'][0]['leak_allowed_dbm'].value - al['cases'][1]['leak_allowed_dbm'].value:.1f} dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo")
     for blk in t["monostatic"]:
         c = blk["cost"]

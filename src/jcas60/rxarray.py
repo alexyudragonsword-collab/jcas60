@@ -741,7 +741,8 @@ def render(t: dict | None = None) -> str:
     k = t["leakage"]
     w(f"== 3. the leakage in every chain (one transmit element, N = {k['n']}; each chain at {k['isolation_db']:g} dB of isolation, {k['isolation_label']}: leakage {k['leak_dbm']:g} dBm; "
       f"limiter, LO phase noise and ADC on; {k['frames']} frames) ==")
-    w(f"  each chain compresses on its own: the isolation needed is one antenna's, {k['need_db']:.2f} dB ({k['binding']}); the array does not relax it")
+    w(f"  each chain has its own limiter and ADC: alone it needs one antenna's isolation, {k['need_db']:.2f} dB ({k['binding']}); "
+      f"by compression alone {k['need_compression_db']:.2f} dB, and that part no combiner relaxes")
     w(f"  one chain: without leakage {k['one_chain_no_leak_db']:.2f} dB; with it, closed {k['one_chain_closed_db']:.2f} dB, simulated {k['one_chain_sim_db']:.2f} dB "
       f"(echo {k['echo_db']:+.2f} dB, phase noise {k['pn_over_thermal_db']:+.2f} dB and ADC {k['adc_over_thermal_db']:+.2f} dB against the thermal floor)")
     w(f"  the same chain with the target {k['up_db']:g} dB stronger: closed {k['one_chain_loud_closed_db']:.2f} dB, simulated {k['one_chain_loud_sim_db']:.2f} dB "

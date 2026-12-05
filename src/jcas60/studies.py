@@ -599,10 +599,11 @@ def _fit_knee(pin, gain, ip1db: float, free_p1db: bool) -> dict:
 
 
 def measured_knee(s, bench) -> dict:
-    """ROADMAP item 1's last part: the knee had no source.  Two measured 60 GHz compression curves (spec_sources#59;
+    """The knee had no source.  Two measured 60 GHz compression curves (spec_sources#59;
     read off the papers' figures) fitted with the same Rapp model, and what each fitted knee makes of the comparison
     table's compression criterion and of the ghost.  Only the shape is taken from them: the 1 dB point stays the
-    radar chip's, and the table's own knee stays what fmcw_radar's is (law 2)."""
+    radar chip's.  The table's own knee is the receiver curve's since fmcw_radar 0.2.36 reads it too (law 2: rows A
+    and B on one number); the placeholder both had before, p = 2, stays as a row to compare with."""
     over = S.num(KEY + "#knee_point_over_p1db_db").value
     rate = int(S.num(KEY + "#knee_rate").value)
     p1 = s.fe.p1db_inband_dbm.value
@@ -623,17 +624,20 @@ def measured_knee(s, bench) -> dict:
         rows.append({"key": key, "what": what, "points": int(pin.size), "ip1db_dbm": ip1db, "fixed": fixed, "free": free,
                      "compression_over_db": at, "p_one_point": float(one), "roads": roads,
                      "binding": max(needs, key=needs.get), "need_db": max(needs.values())})
-    placeholder = {"p": s.rx_rapp_p.value, "need_compression_db": cost.need_compression_db.value, "need_pn_db": cost.need_pn_db.value,
-                   "need_adc_db": cost.need_adc_db.value, "need_db": cost.need_db.value, "binding": cost.binding,
-                   "compression_over_db": float(-_rapp_gain_db(over, 0.0, s.rx_rapp_p.value)[0])}
+    def own(sg, c):
+        return {"p": sg.rx_rapp_p.value, "ref": sg.rx_rapp_p.ref, "need_compression_db": c.need_compression_db.value, "need_pn_db": c.need_pn_db.value,
+                "need_adc_db": c.need_adc_db.value, "need_db": c.need_db.value, "binding": c.binding,
+                "compression_over_db": float(-_rapp_gain_db(over, 0.0, sg.rx_rapp_p.value)[0])}
+    former = dataclasses.replace(s, rx_rapp_p=S.num("jcas60.rx_rapp_p#placeholder"))
     iso = S.num(CHIP2 + "#tx_rx_isolation_db_typ")
-    return {"rows": rows, "placeholder": placeholder, "over_db": over, "rate": rate, "isolation_best_db": s.fe.isolation_db[-1][1].value,
+    return {"rows": rows, "table": own(s, cost), "placeholder": own(former, B.monostatic_cost(former, eirp, bench.sim.unit_envelope(s.leak_delay_s.value))),
+            "over_db": over, "rate": rate, "isolation_best_db": s.fe.isolation_db[-1][1].value,
             "chip2": {"isolation_db": iso.value, "p1db_typ_dbm": S.num(CHIP2 + "#rx_p1db_dbm_typ").value, "spare_db": iso.value - cost.need_db.value}}
 
 
 # ----------------------------------------------------------------------------- 13. the long TRN subfield
 def long_trn(s, bench) -> dict:
-    """ROADMAP item 2's other way to a longer clean window: TRN_SEQ_LENGTH = long, every block a Golay sequence of
+    """The other way to a longer clean window: TRN_SEQ_LENGTH = long, every block a Golay sequence of
     256 chips (spec_sources#59 brought the pair).  Half as many units keep the field's length, so the air time and the
     correlated chips stay what the table's TRN rows have."""
     blocks = tuple(int(b) for b in S.raw("jcas60.trn_sensing#correlated_blocks"))
@@ -674,7 +678,7 @@ def long_trn(s, bench) -> dict:
 
 # ----------------------------------------------------------------------------- 14. the bistatic exchange as the entry has it
 def bistatic_exchange(s) -> dict:
-    """ROADMAP item 13: row C sends its packets one way.  The entry's exchange (spec_sources#59): BRP frames, whose SC
+    """Row C sends its packets one way.  The entry's exchange (spec_sources#59): BRP frames, whose SC
     packet carries at least 18 SC blocks of data, SIFS between the frames of one station, a reply from the other after
     at most BRPIFS.  Closed form only -- it is arithmetic on the packet lengths -- for two ways of laying a frame of
     the table's 64 packets on it."""
@@ -731,7 +735,7 @@ def render(t: dict | None = None) -> str:
     w(WORDING)
     w("")
     lim = t["limiter"]
-    w("== 1. the limiter in continuous time, and its knee (row B, L-CEF, communication limit; ROADMAP item 1) ==")
+    w("== 1. the limiter in continuous time, and its knee (row B, L-CEF, communication limit) ==")
     w(f"{'samples a chip ahead of the ADC':>32s} {'mean 1/envelope':>16s} {'isolation for 1 dB: closed':>28s} {'simulated':>10s} "
       f"{'hard-limit SNR loss':>20s} {'image at ' + format(lim['by_rate'][0]['isolation_db'], 'g') + ' dB: bound':>24s} {'simulated':>10s}")
     for r in lim["by_rate"]:
@@ -747,7 +751,7 @@ def render(t: dict | None = None) -> str:
           f"{_f(r['ghost_closed_db']):>55s} dB {_f(r['ghost_sim_db']):>7s} dB")
     w("")
     gs = t["gains"]
-    w(f"== 2. the receiver's gain setting as a variable ({FIG}; row B, L-CEF, communication limit; ROADMAP item 2) ==")
+    w(f"== 2. the receiver's gain setting as a variable ({FIG}; row B, L-CEF, communication limit) ==")
     w(f"  the table's rows use the data sheet's typical noise figure ({gs['table_nf_db']:g} dB) with the {gs['table_gain_db']:g} dB setting's compression point; "
       "here each setting has the noise figure of the same figure")
     head = "".join(f" {'SNR with ' + format(h['isolation_db'], 'g') + ' dB isolation: closed / simulated':>50s}" for h in gs["rows"][0]["have"])
@@ -771,7 +775,7 @@ def render(t: dict | None = None) -> str:
       "ADC's noise where nothing dithers it (example 00, section 5) and the simulation's peak search reads high at that SNR; neither figure is a design point")
     w("")
     bw = t["beyond"]
-    w("== 3. a target beyond the clean window (one packet, no noise, a target of the strength that reads 0 dB inside the window; ROADMAP items 3 and 15) ==")
+    w("== 3. a target beyond the clean window (one packet, no noise, a target of the strength that reads 0 dB inside the window) ==")
     for f in bw["fields"]:
         w(f"  {f['name']}: clean window {f['window_chips']} chips = {f['window_m']:.2f} m of range, read to {f['read_to_chips']} chips")
         w(f"{'target at [chips]':>20s} {'range [m]':>10s} {'strongest in the window: chips road':>38s} {'at lag':>8s} {'simulation':>12s} {'at lag':>8s}")
@@ -788,7 +792,7 @@ def render(t: dict | None = None) -> str:
           f"difference {r['snr_sim_db'] - r['snr_closed_db']:+.2f} dB")
     w("")
     ft = t["fast"]
-    w(f"== 4. what a fast target loses inside one packet (one packet, no noise, the target on a chip; unambiguous velocity {ft['v_unambiguous_mps']:.1f} m/s; ROADMAP item 4) ==")
+    w(f"== 4. what a fast target loses inside one packet (one packet, no noise, the target on a chip; unambiguous velocity {ft['v_unambiguous_mps']:.1f} m/s) ==")
     for f in ft["fields"]:
         w(f"  {f['name']}: the correlated chips span {f['span_s'] * 1e6:.2f} us")
         w(f"{'radial velocity [m/s]':>26s} {'closed form':>14s} {'simulated':>12s}")
@@ -798,7 +802,7 @@ def render(t: dict | None = None) -> str:
     w("")
     ad = t["adc"]
     w(f"== 5. the ADC that nothing dithers ({ad['isolation_db']:g} dB of isolation: leakage {ad['leak_dbm']:g} dBm; linear receiver; the target moved over delays "
-      f"{ad['step_chips']:g} chip apart; ROADMAP item 5) ==")
+      f"{ad['step_chips']:g} chip apart) ==")
     w(f"{'dither [LSB rms]':>18s} {'delays':>7s} {'error the same in every packet':>32s} {'floor rise: closed':>20s} {'simulated':>10s} "
       f"{'zero-Doppler ridge under the target: median (min ... max)':>60s} {'the peak moves: rms (min ... max)':>36s} {'SNR change':>12s}")
     for c in ad["cases"]:
@@ -809,7 +813,7 @@ def render(t: dict | None = None) -> str:
       "quantiser's 1/12 LSB^2 and the dither as noise")
     w("")
     lk = t["leak"]
-    w(f"== 6. the leakage's delay, and a near reflector (shared LO; floor rise at {lk['isolation_db']:g} dB of isolation, leakage {lk['leak_dbm']:g} dBm; ROADMAP item 6) ==")
+    w(f"== 6. the leakage's delay, and a near reflector (shared LO; floor rise at {lk['isolation_db']:g} dB of isolation, leakage {lk['leak_dbm']:g} dBm) ==")
     w(f"{'leakage delay [ns]':>20s} {'phase-noise residue':>22s} {'isolation for 1 dB':>20s} {'floor rise: closed':>20s} {'simulated':>10s}")
     for r in lk["rows"]:
         w(f"{r['delay_s'] * 1e9:20.2f} {r['residual_dbc']:18.1f} dBc {r['need_pn_db']:17.1f} dB {r['rise_closed_db']:17.2f} dB {r['rise_sim_db']:7.2f} dB")
@@ -821,7 +825,7 @@ def render(t: dict | None = None) -> str:
     w(f"      floor rise with it: closed {rf['rise_closed_db']:.2f} dB / simulated {rf['rise_sim_db']:.2f} dB (without it: {rf['rise_alone_closed_db']:.2f} dB)")
     w("")
     lo = t["lo"]
-    w("== 7. every row on one LO: mmw60_trx's x10 LO in the place of each row's own (the table keeps fmcw_radar's default config; ROADMAP item 6) ==")
+    w("== 7. every row on one LO: mmw60_trx's x10 LO in the place of each row's own (the table keeps fmcw_radar's default config) ==")
     for k, label in (("default", "A   fmcw_radar's default config"), ("x10lo", "A'  its radar_60g_x10lo.yaml")):
         r = lo["row_a"][k]
         w(f"  {label:32s} SNR(cell) {r['snr_cell_db']:.2f} dB; LO {r['lo_rms_rad']:.3f} rad rms; phase-noise floor of the map: mean {r['pn_mean_cell_dbc']:.1f} dBc, "
@@ -840,7 +844,7 @@ def render(t: dict | None = None) -> str:
           f"(L-CEF, {c0['span_s'] * 1e6:.2f} us) and {c1['rise_whole_field_closed_db']:.2f} dB (TRN field, {c1['span_s'] * 1e6:.2f} us)")
     w("")
     sy = t["sync"]
-    w("== 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path; ROADMAP item 7) ==")
+    w("== 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==")
     for f in sy["fields"]:
         w(f"  {f['name']}:")
         w(f"{'offset':>16s} {'as a velocity':>16s} {'turns across the field':>24s} {'the target loses: closed':>26s} {'simulated':>12s}")
@@ -850,7 +854,7 @@ def render(t: dict | None = None) -> str:
       "the offset added to the target's own Doppler")
     w("")
     rw = t["window"]
-    w(f"== 9. a range window: row A's ({rw['window']}) across the occupied band, after the matched filter (ROADMAP item 10) ==")
+    w(f"== 9. a range window: row A's ({rw['window']}) across the occupied band, after the matched filter ==")
     w(f"{'window':>10s} {'-3 dB width: closed':>22s} {'simulated':>12s} {'in range':>10s} {'highest sidelobe: closed':>26s} {'simulated':>10s} {'SNR lost at the peak':>22s} {'on the lag grid: closed':>25s} {'simulated':>10s}")
     for c in rw["cases"]:
         w(f"{c['window']:>10s} {c['closed']['width_chips']:16.3f} chips {c['sim']['width_chips']:6.3f} chips {c['sim']['width_chips'] * rw['chip_m'] * 100:7.2f} cm "
@@ -866,7 +870,7 @@ def render(t: dict | None = None) -> str:
         w(f"{mk['offset_chips']:16.1f} " + " ".join(f"{c['masks'][k]['closed_db']:19.1f} / {c['masks'][k]['sim_db']:6.1f} dB" for c in rw["cases"]))
     w("")
     st2 = t["second"]
-    w(f"== 10. what a strong target leaves in Doppler, and a static reflector (one frame, no noise; a Doppler bin is {st2['bin_mps']:.2f} m/s; ROADMAP item 9) ==")
+    w(f"== 10. what a strong target leaves in Doppler, and a static reflector (one frame, no noise; a Doppler bin is {st2['bin_mps']:.2f} m/s) ==")
     w(f"{'the strong one':>16s} {'off its bin':>12s} " + " ".join(f"{'beyond ' + str(r['beyond_bins']) + ' bins: closed / sim':>34s}" for r in st2["doppler"][0]["rows"]))
     for d in st2["doppler"]:
         w(f"{d['what'] + ' ' + format(d['velocity_mps'], 'g') + ' m/s':>16s} {d['off_bin']:+12.2f} " + " ".join(f"{r['closed_db']:23.1f} / {r['sim_db']:6.1f} dB" for r in d["rows"]))
@@ -878,7 +882,7 @@ def render(t: dict | None = None) -> str:
     w("")
     dw = t["designed"]
     cd = dw["conditions"]
-    w("== 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions; ROADMAP item 12) ==")
+    w("== 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions) ==")
     w(f"  one period: {' '.join(dw['pattern'])} ({dw['period_chips']} chips); {dw['guard_blocks']} guard blocks at each end, every block between them correlated")
     w(f"{'':>36s} {'correlated chips':>18s} {'clean zone':>22s} {'SNR(cell)':>11s} {'on the grid: closed':>21s} {'simulated':>10s} {'range at Pd 0.9 by SNR':>24s} "
       f"{'sidelobes at rest':>19s} {'at 2 m/s':>10s} {'in-packet loss at v_max':>25s}")
@@ -900,32 +904,36 @@ def render(t: dict | None = None) -> str:
       "noise-like about 21 dB down from there to 768, and folds at 1024 chips")
     w("")
     kn = t["knee"]
-    ph = kn["placeholder"]
-    w("== 12. the limiter's knee from measured curves (ROADMAP item 1; spec_sources#59: two 60 GHz compression curves read off the papers' figures, fitted with the same Rapp model) ==")
+    ph, tb = kn["placeholder"], kn["table"]
+    w("== 12. the limiter's knee from measured curves (spec_sources#59: two 60 GHz compression curves read off the papers' figures, fitted with the same Rapp model) ==")
     w(f"{'curve':>36s} {'points':>7s} {'its P1dB':>10s} {'p, P1dB as published':>22s} {'residual rms / worst':>22s} {'p, P1dB fitted too':>20s} {'P1dB':>10s} {'rms':>9s} "
       f"{'compression ' + format(kn['over_db'], 'g') + ' dB over P1dB':>30s} {'p from that point':>19s}")
     for r in kn["rows"]:
         w(f"{r['key']:>36s} {r['points']:7d} {r['ip1db_dbm']:6.1f} dBm {r['fixed']['p']:22.3f} {r['fixed']['rms_db']:11.3f} / {r['fixed']['worst_db']:.3f} dB {r['free']['p']:20.3f} "
           f"{r['free']['ip1db_dbm']:6.2f} dBm {r['free']['rms_db']:6.3f} dB {r['compression_over_db']:27.2f} dB {r['p_one_point']:19.3f}")
-    w(f"  the table's knee is p = {ph['p']:g}, fmcw_radar's placeholder: {ph['compression_over_db']:.2f} dB of compression at that point.  Both measured curves bend more gently")
+    w(f"  the table's knee is p = {tb['p']:g} ({tb['ref']}: the receiver's curve, its small-signal gain fitted with it; fmcw_radar reads the same entry since 0.2.36): "
+      f"{tb['compression_over_db']:.2f} dB of compression at that point")
+    w(f"  until 2026-12-05 it was the placeholder p = {ph['p']:g} (fmcw_radar's too): {ph['compression_over_db']:.2f} dB at that point.  Both measured curves bend more gently than that")
     w(f"  what each knee makes of row B (communication limit; the radar chip's own P1dB kept, only the shape exchanged; {kn['rate']} samples a chip):")
     w(f"{'knee':>36s} {'compression needs: closed':>27s} {'simulated':>10s} {'phase noise':>12s} {'ADC':>9s} {'isolation needed':>18s} {'what binds':>30s} "
       f"{'against ' + format(kn['isolation_best_db'], 'g') + ' dB':>15s} {'ghost under the floor: bound':>30s} {'simulated':>10s}")
-    w(f"{'p = ' + format(ph['p'], 'g') + ' (the table)':>36s} {ph['need_compression_db']:24.2f} dB {'':>10s} {ph['need_pn_db']:9.2f} dB {ph['need_adc_db']:6.2f} dB {ph['need_db']:15.2f} dB "
-      f"{ph['binding']:>30s} {ph['need_db'] - kn['isolation_best_db']:+12.2f} dB")
+    for q, name in ((tb, "the table"), (ph, "the placeholder")):
+        w(f"{'p = ' + format(q['p'], 'g') + ' (' + name + ')':>36s} {q['need_compression_db']:24.2f} dB {'':>10s} {q['need_pn_db']:9.2f} dB {q['need_adc_db']:6.2f} dB {q['need_db']:15.2f} dB "
+          f"{q['binding']:>30s} {q['need_db'] - kn['isolation_best_db']:+12.2f} dB")
     for r in kn["rows"]:
         q = r["roads"]
         w(f"{'p = ' + format(r['fixed']['p'], '.3f') + ' (' + r['what'] + ')':>36s} {q['need_closed_db']:24.2f} dB {_f(q['need_sim_db']):>7s} dB {ph['need_pn_db']:9.2f} dB {ph['need_adc_db']:6.2f} dB "
           f"{r['need_db']:15.2f} dB {r['binding']:>30s} {r['need_db'] - kn['isolation_best_db']:+12.2f} dB {_f(q['ghost_closed_db']):>27s} dB {_f(q['ghost_sim_db']):>7s} dB")
     w("  the ghost's closed form is the small-signal image, an upper bound once the leakage is deep in the limiter (the table's section 5); the simulated figure is the reading")
     w("  a gentler knee lets the compression criterion go and leaves the LO's phase noise on the leakage as what binds: the isolation needed hardly moves, the reason does")
+    w("  the table's row is at the ADC's rate, the curves' rows at the rate named above: the same knee read twice differs by what the rate does (section 1)")
     w("  not known from these curves: AM/PM (neither paper gives it), memory, and whether the radar chip's receiver bends like either device")
     c2 = kn["chip2"]
     w(f"  another radar chip's datasheet ({CHIP2}): TX-to-RX isolation {c2['isolation_db']:g} dB typ at the die, package excluded -- {c2['spare_db']:+.2f} dB against the table's need; "
       f"its receiver's P1dB is {c2['p1db_typ_dbm']:g} dBm typ, one number, no curve")
     w("")
     lt = t["long_trn"]
-    w(f"== 13. the long TRN subfield: TRN_BL = {lt['pair']['length']} (ROADMAP item 2; the pair is spec_sources#59's edmg.golay_sequences_long) ==")
+    w(f"== 13. the long TRN subfield: TRN_BL = {lt['pair']['length']} (the pair is spec_sources#59's edmg.golay_sequences_long) ==")
     w(f"  Ga{lt['pair']['length']} / Gb{lt['pair']['length']}: the entry's D and W through the recursion give the tabulated sequences: {'yes' if lt['pair']['recursion_equals_table'] else 'NO'}; "
       f"aperiodic autocorrelations summed: {lt['pair']['acf_peak']:g} at zero shift, {lt['pair']['acf_worst_sidelobe']:g} at the worst other")
     w(f"{'':>28s} {'field':>12s} {'correlated chips':>18s} {'clean zone':>22s} {'SNR(cell)':>11s} {'on the grid: closed':>21s} {'simulated':>10s} {'range at Pd 0.9 by SNR':>24s} "
@@ -941,7 +949,7 @@ def render(t: dict | None = None) -> str:
     w("")
     ex = t["exchange"]
     xa, xb, xt = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["table"]
-    w("== 14. the bistatic exchange as the entry has it (ROADMAP item 13; ieee80211bf.dmg_bistatic_ppdu after spec_sources#59; closed form only: arithmetic on packet lengths) ==")
+    w("== 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59; closed form only: arithmetic on packet lengths) ==")
     w(f"  a BRP frame ({ex['frame_type']}; {ex['body_octets']} octets of body known) in an SC packet carries at least {ex['data_blocks']} SC blocks: {ex['data_chips']:g} chips, {ex['data_s'] * 1e6:.2f} us of data field")
     w(f"  the sounding packet {ex['sounding_now_s'] * 1e6:.2f} -> {ex['sounding_s'] * 1e6:.2f} us; the BRP frame that comes back {ex['reply_s'] * 1e6:.2f} us; "
       f"SIFS {ex['sifs_s'] * 1e6:g} us between one station's frames, at most BRPIFS {ex['brpifs_s'] * 1e6:g} us before the other's")

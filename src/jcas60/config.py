@@ -130,7 +130,7 @@ def setup() -> Setup:
         adc_osr=S.num("jcas60.adc#samples_per_chip"), desense_allowed_db=S.num("jcas60.adc#desense_allowed_db", "dB"),
         adc_enob_ref=S.num("assumed.converter_enob_ref", "bit"), adc_enob_per_octave=S.num("assumed.converter_bits_per_octave"),
         adc_enob_ref_hz=1e9, adc_backoff_db=S.num("assumed.converter_backoff_db", "dB"),
-        rx_rapp_p=S.num("jcas60.rx_rapp_p"), leak_delay_s=S.num("jcas60.leakage_delay_s", "s"),
+        rx_rapp_p=S.num(str(S.raw("jcas60.rx_rapp_p#knee"))), leak_delay_s=S.num("jcas60.leakage_delay_s", "s"),
         pd=S.num("jcas60.detection#pd"),
         bi_r_tx_m=S.num("jcas60.bistatic_geometry#r_tx_m", "m"), bi_r_rx_m=S.num("jcas60.bistatic_geometry#r_rx_m", "m"),
         bi_baseline_m=S.num("jcas60.bistatic_geometry#baseline_m", "m"),
