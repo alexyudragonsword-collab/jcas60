@@ -157,3 +157,22 @@ def designed(field_chips: int) -> Field:
         raise ValueError("the guard blocks do not leave a whole number of periods to correlate")
     wins = tuple((b * n, chips[b * n: (b + len(items)) * n]) for b in starts)
     return Field(chips=chips, n0=0, windows=wins, zero_sidelobe_chips=int(S.num("jcas60.sensing_waveform#clean_blocks").value) * n)
+
+
+def behind_data(field: Field, blocks: int, rng) -> Field:
+    """``field`` with an SC data field of ``blocks`` blocks ahead of it, as in a packet whose TRN field follows its
+    data (``dmg.phy_params``: every block is a guard interval of Ga64 and the block's data symbols; one more guard
+    interval closes the field).  The data symbols are random pi/2-BPSK from ``rng`` -- this library builds no frame
+    bits.  The correlation windows are the field's own, moved back by the data's length; the rotation runs on
+    unbroken, which wants the data a multiple of four chips long (a check holds it)."""
+    block, gi, sym = (int(S.num(f"dmg.phy_params#{k}").value) for k in ("sc_block_chips", "sc_gi_chips", "sc_data_symbols"))
+    guard = tabulated(f"ga{gi}")
+    if gi + sym != block or guard.size != gi:
+        raise ValueError("dmg.phy_params: an SC block is no longer a guard interval and its data symbols")
+    data = np.concatenate([np.concatenate([guard, rng.choice([-1.0, 1.0], size=sym)]) for _ in range(int(blocks))] + [guard])
+    if data.size % 4:
+        raise ValueError("the data field is not a multiple of four chips: the field behind it would start on another turn of the rotation")
+    chips = np.concatenate([P.rotate(data), field.chips])
+    chips.setflags(write=False)
+    return Field(chips=chips, n0=field.n0 + data.size, windows=tuple((start + data.size, ref) for start, ref in field.windows),
+                 zero_sidelobe_chips=field.zero_sidelobe_chips)

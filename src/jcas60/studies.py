@@ -368,6 +368,7 @@ def _bistatic_pn(sv, bench, field, sim, frames: int | None = None) -> dict:
 
 
 def _bistatic_pn_read(sv, bench, field, sim) -> dict:
+    sv = sv.bistatic                                              # the exchange's packets and spacing; ``sim`` is built on it
     eirp = R.readings(sv)[0].eirp_dbm
     link = B.link(sv, "bistatic", eirp, field=field)
     direct = T.strong_path_dbm(sv, "bistatic", eirp)
@@ -402,31 +403,54 @@ def same_lo(s, bench) -> dict:
         rows.append({"lo": name, "at_1mhz_dbchz": float(sv.fe.pn_dbchz(1e6)), "at_100mhz_dbchz": float(sv.fe.pn_dbchz(1e8)),
                      "residual_dbc": cost.pn_residual_dbc.value, "need_pn_db": cost.need_pn_db.value, "need_db": cost.need_db.value, "binding": cost.binding,
                      "rise_closed_db": B.floor_rise_db(level + cost.pn_residual_dbc.value, link.noise_chip_dbm.value), "rise_sim_db": pn["floor_dbm"] - lin["floor_dbm"],
-                     "bistatic": [{"field": fname, **_bistatic_pn(sv, bench, field, W.Simulator(sv, field), frames)}
+                     "bistatic": [{"field": fname, **_bistatic_pn(sv, bench, field, W.Simulator(sv.bistatic, field), frames)}
                                   for fname, field, frames in (("L-CEF", sv.field, None), ("TRN field", sv.trn_field, 1))]})
     return {"row_a": a, "isolation_db": iso, "rows": rows}
 
 
 # ----------------------------------------------------------------------------- 8. the bistatic rows' synchronisation
+def _sync_rows(s, bench, sim, field, eirp) -> dict:
+    """One field's rows on ``sim``'s packet spacing (``s`` is the bistatic view)."""
+    link = B.link(s, "bistatic", eirp, field=field)
+    direct = T.strong_path_dbm(s, "bistatic", eirp)
+    g, tgt, st = bench.paths("bistatic", link, direct.value)
+    near = int(round(g.delay_s * sim.fs))
+
+    def maps(cfo):
+        """The map with the target and the direct path, and the direct path's alone: the receiver is linear here and
+        the packets' phases are the same draws, so the difference is the target's own."""
+        opt = bench.options("bistatic", noise=False, cfo_hz=cfo)
+        return sim.frame([tgt, st], opt, 0).rd, sim.frame([st], opt, 0).rd
+    both, alone = maps(0.0)
+    first = sim.read(sim.frame([tgt, st], bench.options("bistatic", noise=False), 0), near, (0,))
+    i, j = first["doppler_index"], first["lag"] - sim.lag_lo
+    cell = (slice(i - 1, i + 2), slice(j - 1, j + 2))
+    clean = float((np.abs(both - alone)[cell] ** 2).max())
+    rate = tgt.path_rate_mps                                    # the target's own Doppler is in the same sum: the offset adds to it
+    rows = [{"cfo_hz": 0.0, "direct_at_target_dbc": db(float(abs(alone[i, j]) ** 2) / clean + 1e-300)}]
+    for c in S.raw(KEY + "#cfo_hz"):
+        both, alone = maps(float(c))
+        rows.append({"cfo_hz": float(c), "turns": float(c) * field.chips.size / s.chip_rate_hz.value,
+                     "loss_closed_db": B.inpacket_loss_db(s, field, rate) - B.inpacket_loss_db(s, field, rate - float(c) * s.wavelength_m),
+                     "loss_sim_db": -db(float((np.abs(both - alone)[cell] ** 2).max()) / clean),
+                     "direct_at_target_dbc": db(float(abs(alone[i, j]) ** 2) / clean + 1e-300)})
+    return {"rows": rows[1:], "direct_clean_dbc": rows[0]["direct_at_target_dbc"], "target_bins": abs(sim.doppler_bin(rate) - int(s.n_packets.value) // 2),
+            "direct_over_target_db": direct.value - link.p_rx_dbm.value}
+
+
 def bistatic_sync(s, bench) -> dict:
-    eirp = R.readings(s)[0].eirp_dbm
+    """What the carrier offset left between the two devices does: to the target (its loss inside a packet, both
+    roads), and to the direct path, whose range sidelobes it raises on the zero-Doppler row -- which the target's
+    cell is inside the main lobe of on the exchange's short burst, and was not on a burst spread out like row B's."""
+    sb = s.bistatic
+    eirp = R.readings(sb)[0].eirp_dbm
     out = []
     for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field)):
-        sim = bench.sim_for(field)
-        link = B.link(s, "bistatic", eirp, field=field)
-        direct = T.strong_path_dbm(s, "bistatic", eirp)
-        g, tgt, st = bench.paths("bistatic", link, direct.value)
-        near = int(round(g.delay_s * sim.fs))
-
-        def peak(cfo, sim=sim, tgt=tgt, st=st, near=near):
-            return sim.read(sim.frame([tgt, st], bench.options("bistatic", noise=False, cfo_hz=cfo), 0), near, (0,))["peak_mw"]
-        clean = peak(0.0)
-        rate = tgt.path_rate_mps                                    # the target's own Doppler is in the same sum: the offset adds to it
-        rows = [{"cfo_hz": float(c), "turns": float(c) * field.chips.size / s.chip_rate_hz.value,
-                 "loss_closed_db": B.inpacket_loss_db(s, field, rate) - B.inpacket_loss_db(s, field, rate - float(c) * s.wavelength_m),
-                 "loss_sim_db": -db(peak(float(c)) / clean)}
-                for c in S.raw(KEY + "#cfo_hz")]
-        out.append({"name": name, "rows": rows})
+        on = _sync_rows(sb, bench, bench.sim_for(field, "bistatic"), field, eirp)
+        spread = _sync_rows(sb, bench, bench.sim_for(field), field, eirp)      # the same packets' field, a packet every 100 us
+        for r, r0 in zip(on["rows"], spread["rows"]):
+            r["direct_at_target_spread_dbc"] = r0["direct_at_target_dbc"]
+        out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"]}})
     return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0}
 
 
@@ -693,37 +717,63 @@ def trn_lengths(s, bench) -> dict:
 
 
 # ----------------------------------------------------------------------------- 14. the bistatic exchange as the entry has it
-def bistatic_exchange(s) -> dict:
-    """Row C sends its packets one way.  The entry's exchange (spec_sources#59): BRP frames, whose SC
-    packet carries at least 18 SC blocks of data, SIFS between the frames of one station, a reply from the other after
-    at most BRPIFS.  Closed form only -- it is arithmetic on the packet lengths -- for two ways of laying a frame of
-    the table's 64 packets on it."""
+def _data_ahead(s, bench) -> dict:
+    """Does the BRP frame's data field, which stands right ahead of the TRN field, reach a correlation window?  One
+    packet, no noise, one path of unit level: the correlator's output with the data field ahead less the output
+    without it, over the lags the map is read on, against the path's peak."""
+    rng = np.random.default_rng(int(s.sim["seed"]))
+    blocks = int(s.bi_exchange.data_chips.value - S.num("dmg.phy_params#sc_gi_chips").value) // int(S.num("dmg.phy_params#sc_block_chips").value)
+    # the table's simulator (the field alone) against one whose buffer also holds the data field; both put the chips at
+    # the same power, so the difference is the data field and what the longer buffer does to the pulse (rounding)
+    bare, full = bench.sim_for(s.trn_field, "bistatic"), W.Simulator(s, F.behind_data(s.trn_field, blocks, rng))
+    read = (bare.lags >= 0) & (bare.lags <= (s.trn_field.zero_sidelobe_chips - int(s.sim["exclude_range_lags"])) * bare.osr)
+    opt = W.Options(noise=False, n_packets=1)
+    peak, rows = None, []
+    for d in S.raw("jcas60.bistatic_exchange#data_check_delays_chips"):
+        path = [W.Path(0.0, int(d) / s.chip_rate_hz.value, 0.0)]
+        c0, c1 = bare.frame(path, opt).cir[0], full.frame(path, opt).cir[0]
+        peak = float(np.abs(c0).max()) if peak is None else peak     # the first delay is inside the window: its peak is the reference
+        rows.append({"delay_chips": int(d), "inside": bool(int(d) <= s.trn_field.zero_sidelobe_chips),
+                     "added_dbc": db(float(np.abs(c1 - c0)[read].max() / peak) ** 2 + 1e-300),
+                     "bare_dbc": db(float(np.abs(c0)[read].max() / peak) ** 2 + 1e-300), "with_data_dbc": db(float(np.abs(c1)[read].max() / peak) ** 2 + 1e-300)})
+    return {"blocks": blocks, "data_chips": int(full.field.n0), "guard_chips": int(s.trn_field.windows[0][0]), "rows": rows}
+
+
+def bistatic_exchange(s, bench) -> dict:
+    """Row C is laid on the entry's measurement exchange (spec_sources#59; ``jcas60.bistatic_exchange``): BRP frames,
+    whose SC packet carries at least 18 SC blocks of data, SIFS between the frames of one station, a frame back from
+    the other after at most BRPIFS -- one exchange a frame.  Beside it, by arithmetic on the packet lengths: one
+    exchange a packet, and the one-way burst the table had before.  Then two things the exchange brings: the data
+    field ahead of the TRN field (waveform simulation), and the frame that comes back (a link budget)."""
+    sb, x = s.bistatic, s.bistatic.bi_exchange
     rc, n, frames = s.chip_rate_hz.value, int(s.n_packets.value), s.frames_per_s.value
-    sifs, brpifs = s.sifs_s.value, S.num("dmg.phy_timing#brpifs_s").value
-    if (S.raw(BI + "#same_sta_spacing"), S.raw(BI + "#reply_spacing")) != ("SIFS", "BRPIFS"):
-        raise ValueError("the bistatic entry's spacings are not SIFS within a station and BRPIFS before the reply")
-    blocks = int(S.num(BI + "#min_data_sc_blocks").value)
-    data = blocks * S.num("dmg.phy_params#sc_block_chips").value + S.num("dmg.phy_params#sc_gi_chips").value
-    if str(S.raw("dmg.sc_ppdu_chips#data_chips")).replace(" ", "") != "N_BLKS*512+64":
-        raise ValueError("dmg.sc_ppdu_chips: the data field is no longer N_BLKS blocks and one guard interval")
-    sound = (s.trn_packet_chips.value + data) / rc                # a BRP frame with the TRN field behind it
-    reply = (s.packet_chips.value + data) / rc                    # the BRP frame that comes back: no TRN field
-    here = R.air_time(s, R.readings(s)[0], s.trn_field).fraction.value
-    lam = s.wavelength_m
+    sifs, brpifs = s.sifs_s.value, x.reply_after_s.value
+    sound, reply = sb.packet_seconds(sb.trn_field).value, sb.packet_s.value
+    comm, radar = R.readings(sb, sb.trn_field)
+    scale = s.wavelength_m / B.geometry(s, "bistatic").cos_half_beta  # along the bisector, as the table's rows have it
 
     def doppler(pri):
-        return {"interval_s": pri, "velocity_max_mps": lam / (4.0 * pri), "velocity_res_mps": lam / (2.0 * n * pri)}
-    # (a) one exchange a frame: the packets back to back at SIFS, one reply after BRPIFS (at most) -- or after SIFS (at least)
-    burst = n * sound + (n - 1) * sifs
-    a = {"frame_s": burst + brpifs + reply, "air": (burst + brpifs + reply) * frames, "air_min": (burst + sifs + reply) * frames, **doppler(sound + sifs)}
-    # (b) one exchange a packet, at the table's packet interval: sounding, BRPIFS, reply
+        return {"interval_s": pri, "velocity_max_mps": scale / (4.0 * pri), "velocity_res_mps": scale / (2.0 * n * pri),
+                "target_bins": s.velocity_mps.value / (scale / (2.0 * n * pri))}
+    # the table's: one exchange a frame -- the packets back to back at SIFS, one frame back after BRPIFS (at most) or SIFS (at least)
+    whole = R.exchange_seconds(sb).value
+    a = {"frame_s": whole, "air": R.air_time(sb, comm, sb.trn_field).fraction.value, "air_min": (whole - brpifs + sifs) * frames, **doppler(sb.interval_s.value)}
+    # beside it: one exchange a packet, at the monostatic rows' packet interval -- sounding, BRPIFS, the frame back
     each = sound + brpifs + reply
     b = {"exchange_s": each, "fits_the_interval": bool(each + sifs <= s.interval_s.value), "air": each * n * frames,
          "air_emitted": (sound + reply) * n * frames, **doppler(s.interval_s.value)}
+    # and what the table had before: the monostatic rows' packets sent one way (no data field, nothing back)
+    was = {"air": R.air_time(s, R.readings(s)[0], s.trn_field).fraction.value, "air_l_cef": R.air_time(s, R.readings(s)[0]).fraction.value,
+           "packet_s": s.packet_seconds(s.trn_field).value, **doppler(s.interval_s.value)}
+    # the frame that comes back crosses the baseline the direct path crosses, the other way: the same level
+    need = S.num(f"dmg.rx_sensitivity_dbm#dbm@mcs={S.raw('jcas60.bistatic_exchange#reply_mcs')}")
+    back = [{"reading": r.name, "level_dbm": T.strong_path_dbm(sb, "bistatic", r.eirp_dbm).value,
+             "margin_db": T.strong_path_dbm(sb, "bistatic", r.eirp_dbm).value - need.value} for r in (comm, radar)]
     body = S.raw(BI + "#body_octets")
-    return {"data_blocks": blocks, "data_chips": data, "data_s": data / rc, "sounding_s": sound, "sounding_now_s": s.packet_seconds(s.trn_field).value,
-            "reply_s": reply, "sifs_s": sifs, "brpifs_s": brpifs, "air_now": here, "one_exchange_a_frame": a, "one_exchange_a_packet": b,
-            "table": doppler(s.interval_s.value), "body_octets": int(sum(body.values())), "frame_type": str(S.raw(BI + "#frame_type"))}
+    return {"layout": x.layout, "data_blocks": int(S.num(BI + "#min_data_sc_blocks").value), "data_chips": x.data_chips.value, "data_s": x.data_chips.value / rc,
+            "sounding_s": sound, "reply_s": reply, "sifs_s": sifs, "brpifs_s": brpifs, "one_exchange_a_frame": a, "one_exchange_a_packet": b, "one_way": was,
+            "table": doppler(sb.interval_s.value), "body_octets": int(sum(body.values())), "frame_type": str(S.raw(BI + "#frame_type")),
+            "data_ahead": _data_ahead(sb, bench), "reply": {"mcs": S.raw("jcas60.bistatic_exchange#reply_mcs"), "sensitivity_dbm": need.value, "readings": back}}
 
 
 # ----------------------------------------------------------------------------- all of them
@@ -734,7 +784,7 @@ def build() -> dict:
     return {"setup": s, "limiter": limiter(s, bench), "gains": gain_settings(s, bench), "beyond": beyond_window(s, bench),
             "fast": fast_targets(s, bench), "adc": undithered_adc(s, bench), "leak": leakage_paths(s, bench),
             "lo": same_lo(s, bench), "sync": bistatic_sync(s, bench), "window": range_window(s, bench), "second": second_target(s, bench),
-            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s)}
+            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s, bench)}
 
 
 def _f(v, fmt="{:.2f}") -> str:
@@ -864,11 +914,20 @@ def render(t: dict | None = None) -> str:
     w("== 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==")
     for f in sy["fields"]:
         w(f"  {f['name']}:")
-        w(f"{'offset':>16s} {'as a velocity':>16s} {'turns across the field':>24s} {'the target loses: closed':>26s} {'simulated':>12s}")
+        w(f"{'offset':>16s} {'as a velocity':>16s} {'turns across the field':>24s} {'the target loses: closed':>26s} {'simulated':>12s} "
+          f"{'the direct path at the target cell':>36s} {'with a packet every ' + format(s.interval_s.value * 1e6, 'g') + ' us':>30s}")
+        dbc = lambda v: "nothing (rounding)" if v < -200.0 else f"{v:.1f} dBc"      # noqa: E731
+        w(f"{0:12.0f} kHz {0:12.1f} m/s {0:24.3f} {'':>26s} {'':>12s} {dbc(f['direct_clean_dbc']):>36s} {dbc(f['spread']['direct_clean_dbc']):>30s}")
         for r in f["rows"]:
-            w(f"{r['cfo_hz'] / 1e3:12.0f} kHz {r['cfo_hz'] * sy['equivalent_mps_per_hz']:12.1f} m/s {r['turns']:24.3f} {r['loss_closed_db']:23.4f} dB {r['loss_sim_db']:9.4f} dB")
+            w(f"{r['cfo_hz'] / 1e3:12.0f} kHz {r['cfo_hz'] * sy['equivalent_mps_per_hz']:12.1f} m/s {r['turns']:24.3f} {r['loss_closed_db']:23.4f} dB {r['loss_sim_db']:9.4f} dB "
+              f"{dbc(r['direct_at_target_dbc']):>36s} {dbc(r['direct_at_target_spread_dbc']):>30s}")
+    f0 = sy["fields"][0]
     w("  between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, "
       "the offset added to the target's own Doppler")
+    w(f"  the direct path ({f0['direct_over_target_db']:.1f} dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  "
+      f"A path that stands still fills the Doppler cells 0 and +-1 under the {s.doppler_window} window and no other.  On the exchange's burst the target is {f0['target_bins']:.2f} cells from zero, so its peak is in cell 1; "
+      f"with a packet every {s.interval_s.value * 1e6:g} us it was {f0['spread']['target_bins']:.2f} cells off, clear of all three.  "
+      "The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)")
     w("")
     rw = t["window"]
     w(f"== 9. a range window: row A's ({rw['window']}) across the occupied band, after the matched filter ==")
@@ -969,17 +1028,29 @@ def render(t: dict | None = None) -> str:
       "and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)")
     w("")
     ex = t["exchange"]
-    xa, xb, xt = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["table"]
-    w("== 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59; closed form only: arithmetic on packet lengths) ==")
+    xa, xb, xw = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["one_way"]
+    w("== 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59): row C's layout, and two beside it ==")
     w(f"  a BRP frame ({ex['frame_type']}; {ex['body_octets']} octets of body known) in an SC packet carries at least {ex['data_blocks']} SC blocks: {ex['data_chips']:g} chips, {ex['data_s'] * 1e6:.2f} us of data field")
-    w(f"  the sounding packet {ex['sounding_now_s'] * 1e6:.2f} -> {ex['sounding_s'] * 1e6:.2f} us; the BRP frame that comes back {ex['reply_s'] * 1e6:.2f} us; "
+    w(f"  the sounding packet is {ex['sounding_s'] * 1e6:.2f} us (it was {xw['packet_s'] * 1e6:.2f} without the data field); the BRP frame that comes back {ex['reply_s'] * 1e6:.2f} us; "
       f"SIFS {ex['sifs_s'] * 1e6:g} us between one station's frames, at most BRPIFS {ex['brpifs_s'] * 1e6:g} us before the other's")
-    w(f"{'':>52s} {'air time':>12s} {'packet interval':>17s} {'unambiguous to +-':>22s} {'velocity resolution':>21s}")
-    w(f"{'row C as the table has it (one way, no data field)':>52s} {ex['air_now'] * 100:10.2f} % {xt['interval_s'] * 1e6:14.2f} us {xt['velocity_max_mps']:18.2f} m/s {xt['velocity_res_mps']:17.2f} m/s")
-    w(f"{'one exchange a frame: 64 frames at SIFS, one reply':>52s} {xa['air'] * 100:10.2f} % {xa['interval_s'] * 1e6:14.2f} us {xa['velocity_max_mps']:18.2f} m/s {xa['velocity_res_mps']:17.2f} m/s")
-    w(f"{'one exchange a packet, at the table interval':>52s} {xb['air'] * 100:10.2f} % {xb['interval_s'] * 1e6:14.2f} us {xb['velocity_max_mps']:18.2f} m/s {xb['velocity_res_mps']:17.2f} m/s")
-    w(f"  one exchange a frame: {xa['air_min'] * 100:.2f} % if the reply comes after SIFS; the packets cannot be spread out, so the Doppler axis is the packet's own length")
-    w(f"  one exchange a packet: sounding, BRPIFS and reply take {xb['exchange_s'] * 1e6:.2f} us of the {xt['interval_s'] * 1e6:g} us ({'fits' if xb['fits_the_interval'] else 'DOES NOT FIT'}); "
+    w(f"{'':>58s} {'air time':>12s} {'packet interval':>17s} {'unambiguous to +-':>22s} {'velocity resolution':>21s} {'the target sits at':>20s}")
+    for name, r in ((f"row C in the table: {ex['layout']}", xa), ("beside: one exchange a packet, at row B's interval", xb), ("beside: one way, no data field (the table until now)", xw)):
+        w(f"{name:>58s} {r['air'] * 100:10.2f} % {r['interval_s'] * 1e6:14.2f} us {r['velocity_max_mps']:18.2f} m/s {r['velocity_res_mps']:17.2f} m/s {r['target_bins']:15.2f} bins")
+    w(f"  row C: {s.n_packets.value:g} frames at SIFS and one frame back hold the medium {xa['frame_s'] * 1e3:.3f} ms; {xa['air_min'] * 100:.2f} % if the frame back comes after SIFS.  "
+      "The packets cannot be spread out, so the Doppler axis is the packet's own length: a shorter burst, a coarser velocity cell")
+    w(f"  one exchange a packet: sounding, BRPIFS and the frame back take {xb['exchange_s'] * 1e6:.2f} us of the {xb['interval_s'] * 1e6:g} us ({'fits' if xb['fits_the_interval'] else 'DOES NOT FIT'}); "
       f"{xb['air_emitted'] * 100:.2f} % is emitted, the rest of the {xb['air'] * 100:.2f} % is the medium held through BRPIFS")
-    w("  not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply")
+    w(f"  one way: {xw['air'] * 100:.2f} % on the TRN field, {xw['air_l_cef'] * 100:.2f} % read on the L-CEF with no TRN field behind the packet; an exchange has no such packet")
+    da = ex["data_ahead"]
+    w(f"  the data field ahead of the TRN field ({da['blocks']} blocks of random pi/2-BPSK symbols, Ga64 guard intervals: {da['data_chips']} chips; one packet, no noise; the first window opens {da['guard_chips']} chips into the field):")
+    w(f"      {'path delay [chips]':>20s} {'':>24s} {'what the data field adds [dBc]':>32s} {'highest reading without it':>28s} {'with it':>10s}")
+    for r in da["rows"]:
+        w(f"      {r['delay_chips']:20d} {'inside the clean zone' if r['inside'] else 'past it':>24s} {r['added_dbc']:32.1f} {r['bare_dbc']:28.1f} {r['with_data_dbc']:10.1f}")
+    w("      inside the clean zone the data never reaches a window: what is left is the tail of its last pulses.  Past it the guard block no longer holds the data off, "
+      "but the reading there is the pair's own ghost (section 3); the data adds little to it")
+    rp = ex["reply"]
+    w("  the frame that comes back crosses the baseline the direct path crosses: " + "; ".join(f"{r['level_dbm']:.1f} dBm ({r['reading']}), {r['margin_db']:+.1f} dB" for r in rp["readings"])
+      + f" against the sensitivity of MCS {rp['mcs']} ({rp['sensitivity_dbm']:g} dBm, dmg.rx_sensitivity_dbm); the sounding frames' data field has the same margin the other way")
+    w("  not built: the frames' bits, the session's set-up (its first BRP packet is in control mode), what the frame back reports.  "
+      "Not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply")
     return "\n".join(L) + "\n"

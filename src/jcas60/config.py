@@ -9,14 +9,25 @@ else; the example builds it once.
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 
 from . import field as F
 from . import sources as S
 from .frontend import FrontEnd, shared
 from .physconst import C0
 from .sources import Num, derive
+
+
+@dataclass(frozen=True)
+class Exchange:
+    """The entry's bistatic measurement exchange as the bistatic rows lay a frame on it (``jcas60.bistatic_exchange``):
+    the initiator's packets are BRP frames with the TRN field behind them, back to back at SIFS; after ``reply_after_s``
+    the other device returns one BRP frame, which has no TRN field."""
+    layout: str                    # "one exchange a frame"
+    data_chips: Num                # the BRP frame's data field: the entry's least number of SC blocks and one guard interval
+    reply_after_s: Num             # the spacing before the other device's frame (BRPIFS: the entry's upper limit)
 
 
 @dataclass(frozen=True)
@@ -60,8 +71,10 @@ class Setup:
     bi_r_tx_m: Num
     bi_r_rx_m: Num
     bi_baseline_m: Num
+    bi_exchange: Exchange
     # simulation
     sim: dict
+    on_exchange: bool = False      # True on the view the bistatic rows are computed on (``bistatic``)
 
     @property
     def wavelength_m(self) -> float:
@@ -82,9 +95,30 @@ class Setup:
         return derive(self.packet_chips.value / self.chip_rate_hz.value, "packet chips / chip rate",
                       self.packet_chips, self.chip_rate_hz, unit="s")
 
+    @cached_property
+    def bistatic(self) -> Setup:
+        """This setup as the bistatic rows run it: the same numbers and the same front-end instance, the packets and
+        their spacing the exchange's.  ``packet_chips`` is then what stands ahead of the TRN field -- preamble, headers
+        and the BRP frame's data field, which is also the whole of the frame that comes back -- ``trn_packet_chips``
+        the sounding packet, and the packets follow one another at SIFS: the interval is the packet's length and one
+        SIFS, not ``jcas60.sensing_burst``'s."""
+        if self.on_exchange:
+            return self
+        x = self.bi_exchange
+        ahead = derive(self.packet_chips.value + x.data_chips.value, "preamble and headers + the BRP frame's data field", self.packet_chips, x.data_chips, unit="chips")
+        sound = derive(self.trn_packet_chips.value + x.data_chips.value, "preamble and headers + the BRP frame's data field + TRN field",
+                       self.trn_packet_chips, x.data_chips, unit="chips")
+        interval = derive(sound.value / self.chip_rate_hz.value + self.sifs_s.value, "sounding packet + SIFS", sound, self.chip_rate_hz, self.sifs_s, unit="s")
+        return dataclasses.replace(self, on_exchange=True, packet_chips=ahead, trn_packet_chips=sound, interval_s=interval)
+
+    def of(self, kind: str) -> Setup:
+        """The setup a row of this kind is computed on: itself for the monostatic rows, ``bistatic`` for the others."""
+        return self.bistatic if kind == "bistatic" else self
+
     def packet_seconds(self, field: F.Field) -> Num:
-        """The sensing packet's duration when ``field`` is the one sensed on (the TRN field rides behind the packet)."""
-        chips = self.trn_packet_chips if field is self.trn_field else self.packet_chips
+        """The sensing packet's duration when ``field`` is the one sensed on (the TRN field rides behind the packet).
+        On the exchange every sounding packet carries the TRN field, whichever field is read."""
+        chips = self.trn_packet_chips if field is self.trn_field or self.on_exchange else self.packet_chips
         return derive(chips.value / self.chip_rate_hz.value, "packet chips / chip rate", chips, self.chip_rate_hz, unit="s")
 
     @property
@@ -99,6 +133,22 @@ class Setup:
         v = self.adc_enob_ref.value - self.adc_enob_per_octave.value * math.log2(self.adc_fs_hz.value / self.adc_enob_ref_hz)
         return derive(v, "enob_ref - bits_per_octave log2(fs / 1 GS/s)", self.adc_enob_ref, self.adc_enob_per_octave,
                       self.adc_fs_hz, unit="bit")
+
+
+def _exchange() -> Exchange:
+    """The bistatic exchange, every number by the reference ``jcas60.bistatic_exchange`` names."""
+    key = "jcas60.bistatic_exchange"
+    layout = str(S.raw(key + "#layout"))
+    if layout != "one exchange a frame":
+        raise ValueError(f"{key}#layout: only 'one exchange a frame' is built as rows (example 01 prices the other)")
+    bi = "ieee80211bf.dmg_bistatic_ppdu"
+    if (S.raw(bi + "#same_sta_spacing"), S.raw(bi + "#reply_spacing")) != ("SIFS", "BRPIFS"):
+        raise ValueError("the bistatic entry's spacings are not SIFS within a station and BRPIFS before the reply")
+    if str(S.raw("dmg.sc_ppdu_chips#data_chips")).replace(" ", "") != "N_BLKS*512+64":
+        raise ValueError("dmg.sc_ppdu_chips: the data field is no longer N_BLKS blocks and one guard interval")
+    blocks, block, gi = S.num(str(S.raw(key + "#data_blocks"))), S.num("dmg.phy_params#sc_block_chips"), S.num("dmg.phy_params#sc_gi_chips")
+    data = derive(blocks.value * block.value + gi.value, "SC blocks x chips a block + one guard interval", blocks, block, gi, unit="chips")
+    return Exchange(layout, data, S.num(str(S.raw(key + "#reply_after")), "s"))
 
 
 @lru_cache(maxsize=1)
@@ -122,7 +172,7 @@ def setup() -> Setup:
     trn = F.trn(int(units.value), tuple(int(b) for b in S.raw("jcas60.trn_sensing#correlated_blocks")), seq)
     trn_packet = derive(packet.value + trn.chips.size, "packet + TRN units x subfields per unit x 6 TRN_BL", packet, units, trn_bl, unit="chips")
     return Setup(
-        fe=shared(),
+        fe=shared(), bi_exchange=_exchange(),
         range_m=S.num("jcas60.target#range_m", "m"), velocity_mps=S.num("jcas60.target#velocity_mps", "m/s"),
         rcs_dbsm=S.num("target_rcs.deep2019_pedestrian_77g#co_pol_min_dbsm", "dBsm"), oxygen_db_per_km=oxygen,
         carrier_hz=carrier, chip_rate_hz=S.num("edmg.sc_params#chip_rate_hz", "Hz"),

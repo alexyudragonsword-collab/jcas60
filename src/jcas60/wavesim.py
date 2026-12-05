@@ -77,6 +77,7 @@ class Frame:
     lag0: int                  # index of lag 0 in ``cir``'s second axis
     rd: np.ndarray = field(default=None)   # (Doppler bins centred, lags) complex
     quant: dict = field(default=None)      # with the ADC on: its error over the field, split (see ``Simulator.frame``)
+    mover_bin: float | None = None         # the (centred, fractional) Doppler bin the first moving path's rate puts it in
 
     @property
     def power(self) -> np.ndarray:
@@ -245,6 +246,9 @@ class Simulator:
             ref = cir[:, opt.reference_lag - self.lag_lo]
             cir = cir * np.exp(-1j * np.angle(ref))[:, None]
         out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo)
+        moving = [p for p in paths if p.path_rate_mps]
+        if moving and m > 1:
+            out.mover_bin = self.doppler_bin(moving[0].path_rate_mps, m)
         if errors:
             # the quantiser's error over the field: the part that is the same in every packet (it follows the static
             # path's waveform when the thermal noise is too small to dither it) and the part that is not
@@ -257,6 +261,12 @@ class Simulator:
         return out
 
     # ------------------------------------------------------------------ reading a map
+    def doppler_bin(self, path_rate_mps: float, m: int | None = None) -> float:
+        """The centred Doppler bin (fractional) of a path whose length grows at ``path_rate_mps``: receding is under the
+        middle bin.  Not folded: a rate past the unambiguous one gives a bin outside the map."""
+        m = int(m or self.s.n_packets.value)
+        return m // 2 - path_rate_mps / self.s.wavelength_m * m * self.s.interval_s.value
+
     def velocity_axis(self, g: Geometry, m: int | None = None) -> np.ndarray:
         """Velocity of each (centred) Doppler bin, receding positive (bistatic: along the bisector)."""
         m = int(m or self.s.n_packets.value)
@@ -285,7 +295,13 @@ class Simulator:
             off = np.abs(np.arange(m) - m // 2)                            # Doppler bins from zero (the map is centred)
             rows[off <= ex_d] = False                                      # the floor is read well away from the ridge ...
             search[off <= int(s.sim["ridge_doppler_bins"])] = False        # ... the peak only off the window's main lobe around it:
-            # a slow target a few bins out is still a peak (the bistatic row's sits at 4.5 bins)
+            # a slow target a few bins out is still a peak (row B's sits at 5.2 bins)
+            if fr.mover_bin is not None and abs(fr.mover_bin - m // 2) <= int(s.sim["ridge_doppler_bins"]):
+                # ... unless the target is itself inside that main lobe (the bistatic rows on the entry's exchange: the
+                # packets follow at 28.8 us and 2 m/s is 1.3 bins from zero).  Doppler cannot tell it from the ridge
+                # there; the peak is then looked for within one bin of where the path's rate puts it, and what the
+                # static path leaves at the target's delay is read on its own (``table.row_ay``)
+                search = np.abs(np.arange(m) - fr.mover_bin) <= 1.0
         win = np.where(search[:, None], p[:, j0 - 2 * self.osr: j0 + 2 * self.osr + 1], 0.0)
         i, dj = np.unravel_index(int(np.argmax(win)), win.shape)
         j = j0 - 2 * self.osr + int(dj)

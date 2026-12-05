@@ -69,6 +69,8 @@ def radar_check(band_hz, n_bursts: int, burst_s: float, pri_s: float, frame_peri
 
 
 def radar(s: Setup, field=None) -> Reading:
+    """The radar reading of one device's sensing burst.  On the bistatic view that is the initiator's: its sounding
+    packets at the exchange's spacing (``s.interval_s``); the frame that comes back is the other device's emission."""
     res = radar_check(s.band_hz, int(s.n_packets.value), s.packet_seconds(field or s.field).value, s.interval_s.value, 1.0 / s.frames_per_s.value,
                       s.fe.tx_power_dbm, s.fe.tx_gain_dbi)
     g = res.tier
@@ -107,12 +109,28 @@ def comm_rate_mbps() -> Num:
     raise ValueError("mmw60_trx's comparison table no longer has the ay_sc row in the form read here")
 
 
+def exchange_seconds(s: Setup) -> Num:
+    """How long one bistatic measurement exchange holds the medium (``s`` is the bistatic view): the sounding packets
+    back to back at SIFS, the spacing before the other device's frame, that frame -- which is the packet without its
+    TRN field -- and the SIFS ``jcas60.packet_overhead`` counts after anything that was on the air."""
+    if not s.on_exchange:
+        raise ValueError("exchange_seconds wants the bistatic view of the setup")
+    n, x = s.n_packets.value, s.bi_exchange
+    sound = s.packet_seconds(s.trn_field)
+    t = n * sound.value + (n - 1) * s.sifs_s.value + x.reply_after_s.value + s.packet_s.value + S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
+    return derive(t, "n sounding packets at SIFS + the spacing before the reply + the reply + SIFS", sound, s.n_packets, s.sifs_s, x.reply_after_s, s.packet_s, unit="s")
+
+
 def air_time(s: Setup, reading: Reading, field=None) -> AirTime:
     rate = comm_rate_mbps()
-    packet = s.packet_seconds(field or s.field)
-    per_packet = packet.value + S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
-    frac = derive(per_packet * s.n_packets.value * s.frames_per_s.value, "(packet + SIFS) x packets x frames per second",
-                  packet, s.sifs_s, s.n_packets, s.frames_per_s)
+    if s.on_exchange:
+        whole = exchange_seconds(s)
+        frac = derive(whole.value * s.frames_per_s.value, "one exchange x frames per second", whole, s.frames_per_s)
+    else:
+        packet = s.packet_seconds(field or s.field)
+        per_packet = packet.value + S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
+        frac = derive(per_packet * s.n_packets.value * s.frames_per_s.value, "(packet + SIFS) x packets x frames per second",
+                      packet, s.sifs_s, s.n_packets, s.frames_per_s)
     upper = None
     if reading.off_time_required_s is not None:
         upper = derive(reading.off_time_required_s.value / reading.off_time_window_s.value, "off-time required / window",

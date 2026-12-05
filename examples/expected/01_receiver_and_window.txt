@@ -114,16 +114,19 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==
   L-CEF:
-          offset    as a velocity   turns across the field   the target loses: closed    simulated
-           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0000 dB
-          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0105 dB
-        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.3489 dB
+          offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
+           0 kHz          0.0 m/s                    0.000                                                                    -64.7 dBc             nothing (rounding)
+           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0001 dB                            -50.3 dBc             nothing (rounding)
+          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0097 dB                            -28.9 dBc             nothing (rounding)
+        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.3197 dB                              1.0 dBc             nothing (rounding)
   TRN field:
-          offset    as a velocity   turns across the field   the target loses: closed    simulated
-           5 kHz         12.4 m/s                    0.087                  0.0784 dB    0.0783 dB
-          50 kHz        123.9 m/s                    0.873                 16.0685 dB   16.0673 dB
-        2420 kHz       5997.8 m/s                   42.240                 33.6646 dB   33.6086 dB
+          offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
+           0 kHz          0.0 m/s                    0.000                                                                    -64.7 dBc             nothing (rounding)
+           5 kHz         12.4 m/s                    0.087                  0.0784 dB    0.0782 dB                            -50.4 dBc             nothing (rounding)
+          50 kHz        123.9 m/s                    0.873                 16.0685 dB   16.0665 dB                            -45.9 dBc             nothing (rounding)
+        2420 kHz       5997.8 m/s                   42.240                 33.6646 dB   33.5935 dB                            -26.2 dBc             nothing (rounding)
   between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, the offset added to the target's own Doppler
+  the direct path (35.0 dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  A path that stands still fills the Doppler cells 0 and +-1 under the hann window and no other.  On the exchange's burst the target is 1.29 cells from zero, so its peak is in cell 1; with a packet every 100 us it was 4.47 cells off, clear of all three.  The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)
 
 == 9. a range window: row A's (hann) across the occupied band, after the matched filter ==
     window    -3 dB width: closed    simulated   in range   highest sidelobe: closed  simulated   SNR lost at the peak   on the lag grid: closed  simulated
@@ -207,13 +210,22 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
                  826      70.35                                -0.2 dB      -0.2 dB                 58
   the worst a target anywhere past that window does: -0.2 dB, from 826 chips; its subfield is 768 chips, where a target folds back whole.  The same field length, air time and SNR either way; the longer sequence has twice the clean zone, the ghost twice as far, and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)
 
-== 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59; closed form only: arithmetic on packet lengths) ==
+== 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59): row C's layout, and two beside it ==
   a BRP frame (Action No Ack (Unprotected DMG category); 33 octets of body known) in an SC packet carries at least 18 SC blocks: 9280 chips, 5.27 us of data field
-  the sounding packet 20.51 -> 25.78 us; the BRP frame that comes back 8.33 us; SIFS 3 us between one station's frames, at most BRPIFS 44 us before the other's
-                                                         air time   packet interval      unambiguous to +-   velocity resolution
-  row C as the table has it (one way, no data field)       4.51 %         100.00 us              12.39 m/s              0.39 m/s
-  one exchange a frame: 64 frames at SIFS, one reply       5.67 %          28.78 us              43.06 m/s              1.35 m/s
-        one exchange a packet, at the table interval      15.00 %         100.00 us              12.39 m/s              0.39 m/s
-  one exchange a frame: 5.55 % if the reply comes after SIFS; the packets cannot be spread out, so the Doppler axis is the packet's own length
-  one exchange a packet: sounding, BRPIFS and reply take 78.11 us of the 100 us (fits); 6.55 % is emitted, the rest of the 15.00 % is the medium held through BRPIFS
-  not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply
+  the sounding packet is 25.78 us (it was 20.51 without the data field); the BRP frame that comes back 8.33 us; SIFS 3 us between one station's frames, at most BRPIFS 44 us before the other's
+                                                               air time   packet interval      unambiguous to +-   velocity resolution   the target sits at
+                  row C in the table: one exchange a frame       5.68 %          28.78 us              49.72 m/s              1.55 m/s            1.29 bins
+        beside: one exchange a packet, at row B's interval      15.00 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
+      beside: one way, no data field (the table until now)       4.51 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
+  row C: 64 frames at SIFS and one frame back hold the medium 1.894 ms; 5.56 % if the frame back comes after SIFS.  The packets cannot be spread out, so the Doppler axis is the packet's own length: a shorter burst, a coarser velocity cell
+  one exchange a packet: sounding, BRPIFS and the frame back take 78.11 us of the 100 us (fits); 6.55 % is emitted, the rest of the 15.00 % is the medium held through BRPIFS
+  one way: 4.51 % on the TRN field, 1.16 % read on the L-CEF with no TRN field behind the packet; an exchange has no such packet
+  the data field ahead of the TRN field (18 blocks of random pi/2-BPSK symbols, Ga64 guard intervals: 9280 chips; one packet, no noise; the first window opens 256 chips into the field):
+        path delay [chips]                            what the data field adds [dBc]   highest reading without it    with it
+                        58    inside the clean zone                           -118.1                          0.0       -0.0
+                       248    inside the clean zone                           -118.1                          0.0       -0.0
+                       320                  past it                            -60.7                        -28.4      -28.6
+                       512                  past it                            -54.4                         -6.2       -6.2
+      inside the clean zone the data never reaches a window: what is left is the tail of its last pulses.  Past it the guard block no longer holds the data off, but the reading there is the pair's own ghost (section 3); the data adds little to it
+  the frame that comes back crosses the baseline the direct path crosses: -50.1 dBm (communication limit), +17.9 dB; -52.1 dBm (radar limit), +15.9 dB against the sensitivity of MCS 1 (-68 dBm, dmg.rx_sensitivity_dbm); the sounding frames' data field has the same margin the other way
+  not built: the frames' bits, the session's set-up (its first BRP packet is in control mode), what the frame back reports.  Not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply
