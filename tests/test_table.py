@@ -242,7 +242,40 @@ def test_the_two_correlators_agree():
 
 
 def test_the_reader_finds_a_slow_target_next_to_the_ridge(t):
-    """The bistatic target sits 4.5 Doppler bins from the static direct path; the peak is read on its own bin, not
-    on the next one out (which reads 0.32 dB low)."""
+    """On the exchange's burst the bistatic target sits 1.29 Doppler bins from the static direct path -- inside the two
+    bins the reader keeps clear of the ridge.  The peak is then searched within one bin of the target's expected
+    Doppler (a row whose target is farther out, like B's at 5.2 bins, is read as before: the fingerprint holds that)."""
+    s = t["setup"]
+    assert int(s.sim["ridge_doppler_bins"]) == 2
     for r in (t["rows"][3], t["rows"][4], t["rows"][7], t["rows"][8]):
         assert abs(r["paths_delta_db"].value) < 0.2, (r["name"], r["limit"], r["paths_delta_db"].value)
+        assert r["doppler_bins_from_zero"] == pytest.approx(1.287, abs=1e-3) and r["two_paths"]["cfar_target"]
+        assert abs(r["two_paths"]["velocity_read_mps"] - s.velocity_mps.value) < 0.1 and abs(r["two_paths"]["range_read_m"] - 5.0) < 0.01
+        # the direct path alone, on the zero-Doppler row at the target's delay: the pair's zero zone keeps it down
+        assert -62 < r["static_ridge_at_target_dbc"] < -55
+    for r in (t["rows"][1], t["rows"][2], t["rows"][5], t["rows"][6]):
+        assert r["doppler_bins_from_zero"] == pytest.approx(5.165, abs=1e-3)
+
+
+def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
+    """Row C since 2026-12-05: BRP frames (preamble and headers, the entry's least data field, the TRN field) a SIFS
+    apart; both of C's fields are read from these packets, so its L-CEF rows pay the TRN rows' air time.  The SNR of
+    a cell does not move with the layout (the same chips, the same number of packets); the lag grid's straddle does
+    not either -- what moves the on-grid SNR is the Doppler straddle, 1.37 -> 0.71 dB."""
+    s = t["setup"]
+    sb, rows = s.bistatic, t["rows"]
+    assert sb.trn_packet_chips.value == 5376 + (18 * 512 + 64) + 30720 == 45376 and sb.packet_chips.value == 5376 + 9280
+    assert sb.interval_s.value == pytest.approx(45376 / 1.76e9 + 3e-6) == pytest.approx(28.78e-6, rel=1e-4) and s.interval_s.value == 1e-4
+    for lcef, trn in ((rows[3], rows[7]), (rows[4], rows[8])):
+        assert lcef["air_fraction"].value == trn["air_fraction"].value == pytest.approx(0.0568, abs=5e-5)
+        assert lcef["packet_s"].value == trn["packet_s"].value == pytest.approx(25.78e-6, rel=1e-3)
+        assert lcef["velocity_res_mps"].value == trn["velocity_res_mps"].value == pytest.approx(1.554, abs=1e-3)
+        assert lcef["velocity_max_mps"].value == pytest.approx(49.72, abs=0.01)
+        assert lcef["two_paths"]["straddle_db"].value == trn["two_paths"]["straddle_db"].value == pytest.approx(0.71, abs=0.006)
+    assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0451, abs=5e-5)
+    assert rows[1]["velocity_res_mps"].value == pytest.approx(0.387, abs=1e-3)
+    got = [round(rows[k]["two_paths"]["closed_grid_db"].value, 2) for k in (3, 4, 7, 8)]
+    assert got == [30.04, 28.04, 43.05, 41.05]
+    # under the radar reading the device that sounds is on for 1.84 ms a frame: more off-time than the spread-out burst left
+    assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(31.16e-3, abs=1e-5)
+    assert rows[4]["tier"] == rows[2]["tier"] and rows[4]["cap_dbm"].value == rows[2]["cap_dbm"].value == 20.0

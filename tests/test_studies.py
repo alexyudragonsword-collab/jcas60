@@ -242,6 +242,30 @@ def test_the_leftover_carrier_offset_is_the_fast_targets_loss(st):
     assert st["sync"]["equivalent_mps_per_hz"] * 5000 == pytest.approx(12.4, abs=0.05)
 
 
+def test_on_the_exchanges_burst_the_direct_paths_sidelobes_land_on_the_target(st):
+    """Not in the expectation of 2026-12-05.  Row C's packets follow one another at 28.78 us, so the burst is 1.84 ms
+    and the target at 2 m/s is 1.29 Doppler cells from zero: its peak is in cell 1, one of the three cells (0, +-1) a
+    path that stands still fills under the Hann window.  Without an offset the pair's zero zone still keeps the
+    direct path out of the target's delay (-64.7 dBc of the target); a carrier offset left between the devices breaks
+    the pair inside a packet and the direct path -- 35 dB over the target -- comes up there.  Spread out at a packet
+    every 100 us the target was in cell 4, where a static path leaves nothing at all."""
+    lcef, trn = st["sync"]["fields"]
+    for f in (lcef, trn):
+        assert f["target_bins"] == pytest.approx(1.287, abs=1e-3) and f["spread"]["target_bins"] == pytest.approx(4.473, abs=1e-3)
+        assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01) and f["direct_clean_dbc"] == pytest.approx(-64.7, abs=0.1)
+        # nothing at all is reported as the simulator's rounding bound, referred to the target: what an exact
+        # cancellation leaves (-245 ... -328 dBc here) is the processor's, and two CI runners had it differ in the
+        # sixth digit
+        far = f["spread"]["rounding_dbc"]
+        assert far < -180 and f["spread"]["direct_clean_dbc"] == far and all(r["direct_at_target_spread_dbc"] == far for r in f["rows"])
+        assert all(r["direct_at_target_dbc"] > f["rounding_dbc"] + 100 for r in f["rows"])
+        up = [f["direct_clean_dbc"]] + [r["direct_at_target_dbc"] for r in f["rows"]]
+        assert up == sorted(up)                                                      # the larger the offset, the higher the sidelobes
+    got = {(f["name"], round(r["cfo_hz"])): r["direct_at_target_dbc"] for f in (lcef, trn) for r in f["rows"]}
+    want = {("L-CEF", 5000): -50.3, ("L-CEF", 50000): -28.9, ("L-CEF", 2420000): 1.0, ("TRN field", 5000): -50.4, ("TRN field", 50000): -45.9, ("TRN field", 2420000): -26.2}
+    assert got == pytest.approx(want, abs=0.1)
+
+
 # ----------------------------------------------------------------------------- 9. a range window
 def test_the_range_window_trades_sidelobes_for_width_on_both_roads(st):
     rw = st["window"]
@@ -434,16 +458,71 @@ def test_the_field_beside_the_table_must_be_of_the_tables_length(monkeypatch):
 
 
 # ----------------------------------------------------------------------------- 14. the bistatic exchange
-def test_the_entrys_exchange_costs_air_time_or_velocity_resolution(st):
-    """Closed form only.  One exchange a frame keeps the air time near the table's but fixes the packet interval at
-    the packet's length; one exchange a packet keeps the Doppler axis and holds the medium three times as long."""
+def test_row_c_is_one_exchange_a_frame_and_two_layouts_stand_beside_it(st):
+    """The table's row C is laid on the entry's exchange since 2026-12-05: 64 BRP frames at SIFS and one frame back.
+    That fixes the packet interval at the packet's length (a velocity cell 3.5 times coarser) for 5.68 % of the time;
+    one exchange a packet keeps the Doppler axis and holds the medium 15 %; the one-way burst the table had until
+    then (4.51 %) is not an exchange."""
+    from jcas60 import regulatory, table
     ex = st["exchange"]
-    a, b, tb = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["table"]
-    assert (ex["data_blocks"], ex["data_chips"], ex["body_octets"]) == (18, 9280.0, 33)
-    assert ex["sounding_s"] - ex["sounding_now_s"] == pytest.approx(ex["data_s"]) == pytest.approx(5.2727e-6, rel=1e-4)
+    a, b, w = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["one_way"]
+    assert ex["layout"] == "one exchange a frame" and (ex["data_blocks"], ex["data_chips"], ex["body_octets"]) == (18, 9280.0, 33)
+    assert ex["sounding_s"] - w["packet_s"] == pytest.approx(ex["data_s"]) == pytest.approx(5.2727e-6, rel=1e-4)
     assert (ex["sifs_s"], ex["brpifs_s"]) == (3e-6, 4.4e-5)
-    assert ex["air_now"] == pytest.approx(0.0451, abs=5e-5) and a["air"] == pytest.approx(0.0567, abs=5e-5) and b["air"] == pytest.approx(0.1500, abs=5e-5)
-    assert a["air_min"] < a["air"] and a["frame_s"] == pytest.approx(64 * ex["sounding_s"] + 63 * ex["sifs_s"] + ex["brpifs_s"] + ex["reply_s"])
-    assert a["interval_s"] == pytest.approx(ex["sounding_s"] + ex["sifs_s"]) and a["velocity_res_mps"] / tb["velocity_res_mps"] == pytest.approx(tb["interval_s"] / a["interval_s"])
-    assert a["velocity_res_mps"] == pytest.approx(1.345, abs=1e-3) and a["velocity_max_mps"] == pytest.approx(43.06, abs=0.01)
-    assert b["fits_the_interval"] and b["velocity_res_mps"] == tb["velocity_res_mps"] and b["air_emitted"] == pytest.approx(0.0655, abs=5e-5)
+    assert a["air"] == pytest.approx(0.0568, abs=5e-5) and b["air"] == pytest.approx(0.1500, abs=5e-5)
+    assert w["air"] == pytest.approx(0.0451, abs=5e-5) and w["air_l_cef"] == pytest.approx(0.0116, abs=5e-5)
+    # the exchange on the medium: the soundings a SIFS apart, BRPIFS, the frame back, and the SIFS after anything on the air
+    assert a["frame_s"] == pytest.approx(64 * ex["sounding_s"] + 63 * ex["sifs_s"] + ex["brpifs_s"] + ex["reply_s"] + ex["sifs_s"]) == pytest.approx(1.8944e-3, rel=1e-4)
+    assert a["air"] == pytest.approx(a["frame_s"] * 30.0) and a["air_min"] == pytest.approx((a["frame_s"] - 4.1e-5) * 30.0) and a["air_min"] < a["air"]
+    assert a["interval_s"] == pytest.approx(ex["sounding_s"] + ex["sifs_s"]) and a["velocity_res_mps"] / w["velocity_res_mps"] == pytest.approx(w["interval_s"] / a["interval_s"])
+    assert a["velocity_res_mps"] == pytest.approx(1.554, abs=1e-3) and a["velocity_max_mps"] == pytest.approx(49.72, abs=0.01)
+    assert a["target_bins"] == pytest.approx(1.287, abs=1e-3) and w["target_bins"] == b["target_bins"] == pytest.approx(4.473, abs=1e-3)
+    assert b["fits_the_interval"] and b["velocity_res_mps"] == w["velocity_res_mps"] and b["air_emitted"] == pytest.approx(0.0655, abs=5e-5)
+    # ... and it is the table's row, not a figure beside it
+    t = table.build()
+    s = t["setup"]
+    for r in (t["rows"][3], t["rows"][4], t["rows"][7], t["rows"][8]):
+        assert r["air_fraction"].value == a["air"] and r["velocity_res_mps"].value == pytest.approx(a["velocity_res_mps"]) and r["packet_s"].value == pytest.approx(ex["sounding_s"])
+    assert regulatory.exchange_seconds(s.bistatic).value == a["frame_s"]
+    with pytest.raises(ValueError, match="bistatic view"):
+        regulatory.exchange_seconds(s)
+
+
+def test_the_data_field_ahead_of_the_trn_field_stays_out_of_the_windows(st):
+    """A BRP frame's data field stands right ahead of the TRN field.  Inside the clean zone the guard block holds it
+    off every window (what is left, -118 dBc, is the tail of its pulses and the longer buffer's rounding); past the
+    zone it comes in, 48 dB under the pair's own ghost."""
+    da = st["exchange"]["data_ahead"]
+    rows = {r["delay_chips"]: r for r in da["rows"]}
+    assert (da["blocks"], da["data_chips"], da["guard_chips"]) == (18, 9280, 256) and list(rows) == [58, 248, 320, 512]
+    assert [r["inside"] for r in rows.values()] == [True, True, False, False]
+    for d in (58, 248):
+        assert rows[d]["added_dbc"] < -110 and abs(rows[d]["with_data_dbc"]) < 1e-3 and abs(rows[d]["bare_dbc"]) < 1e-9
+    assert rows[512]["bare_dbc"] == pytest.approx(-6.2, abs=0.1) and rows[512]["added_dbc"] == pytest.approx(-54.4, abs=0.5)
+    assert rows[512]["with_data_dbc"] == pytest.approx(rows[512]["bare_dbc"], abs=0.05)
+    assert rows[320]["added_dbc"] < rows[320]["bare_dbc"] - 30
+
+
+def test_the_data_field_is_built_from_the_entrys_blocks():
+    import numpy as np
+
+    from jcas60 import config
+    from jcas60 import field as F
+    s = config.setup()
+    f = F.behind_data(s.trn_field, 18, np.random.default_rng(1))
+    assert f.n0 == 18 * 512 + 64 == 9280 and f.chips.size == 9280 + s.trn_field.chips.size and f.zero_sidelobe_chips == s.trn_field.zero_sidelobe_chips
+    assert np.array_equal(f.chips[f.n0:], s.trn_field.chips) and np.allclose(np.abs(f.chips), 1.0)
+    turn = np.exp(1j * np.pi * np.arange(64) / 2)                                  # the rotation counts from the packet: a block is a multiple of four chips
+    for k in range(19):                                                            # every block opens with Ga64, and one more closes the field
+        assert np.allclose(f.chips[k * 512: k * 512 + 64], F.tabulated("ga64") * turn)
+    assert [(a - f.n0, np.array_equal(r, q)) for (a, r), (_, q) in zip(f.windows, s.trn_field.windows)] == [(a0, True) for a0, _ in s.trn_field.windows]
+    for start, ref in f.windows:
+        assert np.array_equal(f.chips[start: start + len(ref)], ref)
+
+
+def test_the_frame_that_comes_back_has_margin():
+    """The frame back crosses the baseline the direct path crosses, at the same EIRP: 17.9 dB over the sensitivity the
+    entry gives for MCS 1 (15.9 dB at the radar reading's EIRP)."""
+    ex = studies.build()["exchange"]["reply"]
+    assert ex["mcs"] == 1 and ex["sensitivity_dbm"] == -68.0
+    assert [(r["reading"], round(r["level_dbm"], 1), round(r["margin_db"], 1)) for r in ex["readings"]] == [("communication limit", -50.1, 17.9), ("radar limit", -52.1, 15.9)]

@@ -190,6 +190,7 @@ def on_grid(s: Setup, g: Geometry, lags_per_chip: int) -> tuple[float, int, int]
 
 
 def link(s: Setup, kind: str, eirp: Num, range_m: float | None = None, field=None) -> Link:
+    s = s.of(kind)                                                # the bistatic rows' packets follow the exchange's spacing
     g = geometry(s, kind, range_m)
     field = s.field if field is None else field
     fe = s.fe

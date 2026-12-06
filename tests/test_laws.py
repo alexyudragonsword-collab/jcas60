@@ -101,6 +101,12 @@ def test_law1_no_stray_numbers_in_the_code():
 def test_law2_one_front_end_instance_serves_every_row(t):
     fe = frontend.shared()
     assert t["setup"].fe is fe and config.setup().fe is fe
+    # row C runs on a view of the setup -- the exchange's packets and spacing -- with this same instance and the same
+    # fields; nothing else differs but the three numbers of the packet layout
+    import dataclasses
+    s, b = t["setup"], t["setup"].bistatic
+    assert b.fe is fe and b.field is s.field and b.trn_field is s.trn_field and b.bistatic is b and s.of("bistatic") is b and s.of("monostatic") is s
+    assert {f.name for f in dataclasses.fields(s) if getattr(s, f.name) is not getattr(b, f.name)} == {"packet_chips", "trn_packet_chips", "interval_s", "on_exchange"}
     for r in t["rows"][1:]:
         assert r["eirp_dbm"].value == fe.eirp_dbm(r["cap_dbm"]).value
         assert r["backoff_db"].value == fe.backoff_db(r["cap_dbm"]).value
@@ -254,13 +260,20 @@ def test_law7_what_is_said_is_checked_item_by_item_against_the_entries(t):
     """Section 11: every item names its entry, and a 'fits' is computed from the entry, not written down."""
     from jcas60 import bf
     checks = t["bf"]
-    assert len(checks) == 21 and all(c["key"] in BF_KEYS for c in checks)
+    assert len(checks) == 24 and all(c["key"] in BF_KEYS for c in checks)
     from collections import Counter
-    assert Counter(c["verdict"] for c in checks) == {bf.FITS: 14, bf.OPEN: 4, bf.DIFFERS: 3}       # nothing is without an entry any more
+    assert Counter(c["verdict"] for c in checks) == {bf.FITS: 18, bf.OPEN: 6}       # nothing is without an entry, nothing fails to fit
     by = {(c["row"], c["item"]): c for c in checks}
-    # the bistatic type has an entry since spec_sources#57, and row C's packets are not what it describes: said so
-    for item in ("the PPDU, read on the L-CEF", "the PPDU, with the TRN field", "the exchange"):
-        assert by[("C", item)]["verdict"] == bf.DIFFERS and by[("C", item)]["key"] == "ieee80211bf.dmg_bistatic_ppdu"
+    # row C is laid on the bistatic type's exchange since 2026-12-05 (jcas60.bistatic_exchange): its packet, data field
+    # and spacings fit the entry -- each computed from it, see the three broken frames below; what the receiver reads
+    # the channel on and what the frame that comes back carries stay open, and are said to be
+    for item in ("the PPDU", "the data field", "the exchange"):
+        assert by[("C", item)]["verdict"] == bf.FITS and by[("C", item)]["key"] == "ieee80211bf.dmg_bistatic_ppdu"
+    for item in ("the field the channel is read on", "what the frame back carries"):
+        assert by[("C", item)]["verdict"] == bf.OPEN
+    assert "not built" in by[("C", "what the frame back carries")]["here"] and "not built" in by[("C", "the data field")]["here"]
+    assert by[("C", "exchanges per frame")]["here"].startswith("1 (one exchange a frame)") and "inside one exchange" in by[("C", "exchanges per frame")]["here"]
+    assert {c["row"] for c in checks if c["item"] in ("packets of one frame, start to start", "packets per frame")} == {"B"}
     assert by[("B", "receiving while transmitting")]["verdict"] == bf.OPEN and by[("B", "the data field")]["verdict"] == bf.OPEN
     # the Golay pair is the entry's because the field is built from the key the entry names; the rotation fits
     # whichever chip the count starts on because the packet ahead of the TRN field is a multiple of four chips
@@ -271,7 +284,7 @@ def test_law7_what_is_said_is_checked_item_by_item_against_the_entries(t):
     assert "edmg.golay_sequences_long" in pair["here"] and S.num("edmg.golay_sequences_long#stream").value == 1
     assert length["verdict"] == bf.FITS and "TRN_BL = 256" in length["here"] and "need not have" in length["here"] and "only the first is mandatory" in length["entry"]
     assert list(S.raw("edmg.trn_field#trn_seq_length"))[0] == "normal" and S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value == 128
-    assert by[("B, C", "the TRN field's rotation")]["verdict"] == bf.FITS and t["setup"].packet_chips.value % 4 == 0
+    assert by[("B, C", "the TRN field's rotation")]["verdict"] == bf.FITS and t["setup"].packet_chips.value % 4 == 0 and t["setup"].bistatic.packet_chips.value % 4 == 0
     import dataclasses
     from jcas60.sources import Num
     s = t["setup"]
@@ -284,6 +297,13 @@ def test_law7_what_is_said_is_checked_item_by_item_against_the_entries(t):
     # a frame that does not fit is reported as such: a packet every 300 us cannot be written in one octet of microseconds
     slow = dataclasses.replace(s, interval_s=Num(3e-4, "assumed", "test", "s"))
     assert {c["item"]: c["verdict"] for c in bf.checks(slow)}["packets of one frame, start to start"] == bf.DIFFERS
+    # ... and so is an exchange that is not the entry's: a frame back later than BRPIFS, a data field under the least
+    x = s.bi_exchange
+    late = dataclasses.replace(s, bi_exchange=dataclasses.replace(x, reply_after_s=Num(5e-5, "assumed", "test", "s")))
+    short = dataclasses.replace(s, bi_exchange=dataclasses.replace(x, data_chips=Num(x.data_chips.value - 512, "assumed", "test", "chips")))
+    assert {c["item"]: c["verdict"] for c in bf.checks(late)}["the exchange"] == bf.DIFFERS
+    assert {c["item"]: c["verdict"] for c in bf.checks(short)}["the data field"] == bf.DIFFERS
+    assert "no frame of the procedure is built here" in text and "its frames' bits are not" in text
 
 
 # ----------------------------------------------------------------------------- the field itself

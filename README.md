@@ -7,7 +7,7 @@
 ```
 pip install -e ".[test]"
 python examples/00_comparison_table.py     # 对照表，约 70 s
-python examples/01_receiver_and_window.py  # 表引出的十一个问题：限幅器、增益档、窗外的目标、快目标、粗 ADC、泄漏的时延、同一个本振、双站的频偏、距离窗、第二个目标、为感知设计的 TRN 波形，再加 #59 之后的三节（实测曲线拟合的膝部、TRN 子字段的两种长度、按条目帧序的双站），约 170 s
+python examples/01_receiver_and_window.py  # 表引出的十一个问题：限幅器、增益档、窗外的目标、快目标、粗 ADC、泄漏的时延、同一个本振、双站的频偏、距离窗、第二个目标、为感知设计的 TRN 波形，再加 #59 之后的三节（实测曲线拟合的膝部、TRN 子字段的两种长度、双站行所排的测量交换与旁边的两种排法），约 170 s
 python examples/02_transmit_array.py       # 里程碑 1 第一步：N 个发射单元（λ/2 封装天线的 3.5 dBi）——EIRP 与回退、波束与方向数、扫一遍的空口时间、波束偏斜、单站的泄漏、单元增益的灵敏度，约 45 s
 python examples/03_receive_array.py        # 里程碑 1 第二步：N 条接收链——三种花法在两种法规读法下的 SNR、合成与测角、泄漏进每条链、对泄漏置零（一条与两条泄漏路径、置零后的测角、训练格里的目标）、链间失配与测角、单元增益的灵敏度，约 210 s
 pytest && ruff check src tests tools examples
@@ -26,6 +26,8 @@ pytest && ruff check src tests tools examples
 | 单站需要的收发隔离（灵敏度压低 1 dB） | —（泄漏在高通之外） | 43.0 dB（泄漏上的本振相噪定的；按压缩 41.9 dB），查到 40 / 20 dB | 同左 |
 
 按雷达限值读，ay 的 EIRP 是 20 dBm，SNR 各低 2 dB，空口时间的上界是 50 %；通信设备顺带感知适用哪一款，法规原文没有定论，对照表两种读法都出。
+
+上表是单站（一台设备自发自收）。双站的行（两台设备，一发一收）按 spec_sources 里 802.11bf 条目的一次测量交换排：64 个带 TRN 场的 BRP 帧隔 SIFS 连发、对方回一个，空口时间 5.68 %，SNR 与单站相同，速度分辨 1.55 m/s（单站 0.39 m/s）——包不能拉开，一帧的探测只有 1.84 ms。
 
 - 它是 [mmw60_trx](https://github.com/alexyudragonsword-collab/mmw60_trx)（通信链路）与 [fmcw_radar](https://github.com/alexyudragonsword-collab/fmcw_radar)（FMCW 雷达）的姊妹库；外部的数只从 [spec_sources](https://github.com/alexyudragonsword-collab/spec_sources) 进来，三者按完整 SHA vendor 在 `src/jcas60/vendor/`。
 - 规则在 `AGENTS.md`，没做的在 `ROADMAP.md`，每轮的数字在 `cairn/LOG.md`。

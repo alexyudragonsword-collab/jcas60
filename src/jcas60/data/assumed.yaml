@@ -60,6 +60,13 @@ entries:
     cite: "本库；等于 fmcw_radar 默认配置的慢时间（64 个 chirp、周期 100 µs、每秒 30 帧）"
     note: "一次感知（一帧）发多少个感知包、间隔多少、每秒几帧。取成与 A 行相同，速度分辨率与不模糊速度因此只差波长（60.48 对 60 GHz）。换了会动什么：包数 ×2 则处理增益 +3 dB、速度分辨率细一倍、空口时间 ×2；间隔 ×2 则不模糊速度减半、速度分辨率细一倍；帧率只动空口时间与雷达读法下的关断余量。"
 
+  jcas60.bistatic_exchange:
+    value: {layout: "one exchange a frame", data_blocks: "ieee80211bf.dmg_bistatic_ppdu#min_data_sc_blocks", reply_after: "dmg.phy_timing#brpifs_s", sounding_mode: SC, reply_mcs: 1, beside: "one exchange a packet", data_check_delays_chips: [58, 248, 320, 512]}
+    unit: "排法, 引用, 引用, PHY 模式, MCS, 排法, 码片"
+    source: assumed
+    cite: "本库（用户 2026-12-05 定的口径：C 行按条目的帧序，一帧一次交换）；帧序、数据域的下限与两种间隔是 ieee80211bf.dmg_bistatic_ppdu，BRPIFS 与 SIFS 是 dmg.phy_timing"
+    note: "双站（C 行）的一帧怎么排在条目的测量交换上。layout：一帧就是一次交换——发起方连发 jcas60.sensing_burst 的 n_packets 个带 TRN 场的 BRP 帧，同一方的帧之间隔 SIFS，然后响应方回一个 BRP 帧。data_blocks：BRP 帧的数据域取条目的下限（帧体很短，不够补零）；帧里的比特本库不建。reply_after：回包之前的间隔取条目的上限 BRPIFS（下限是 SIFS）。sounding_mode：探测包都按 SC 模式算；条目说整个过程的第一个 BRP 包用控制模式（MCS 0），那是会话开头的一次，不在稳态的帧里。reply_mcs：对回程的灵敏度取哪个 MCS（公开材料里只有“应当用 MCS 1”）。beside：示例 01 §14 旁边放的另一种排法。data_check_delays_chips：示例 01 §14 查“TRN 场前面的数据域进不进相关窗”时放路径的几个时延（目标自己的、干净区边上、过了干净区的两个）。换了会动什么：包间隔不再是 jcas60.sensing_burst 的 100 µs，而是探测包的长度加一个 SIFS（28.78 µs）——速度分辨粗 3.5 倍、不模糊速度宽 3.5 倍、慢速目标离零多普勒只有 1.3 格；空口时间 4.51 → 5.68 %。改成每包一次交换则多普勒轴不变、占着信道 15 %。数据域取大则包更长、间隔更长；reply_after 取 SIFS 则空口少 0.12 个百分点。SNR 不随它变（相关的码片数与包数相同）。"
+
   jcas60.packet_overhead:
     value: {sifs_per_packet: 1}
     unit: "个 SIFS"

@@ -19,12 +19,13 @@ tags: [spec] the source's own text, [survey] not verified, [assumed] this librar
 row                                             bandwidth                   c/2B                   -3 dB width as processed              clean range            velocity res.              unambiguous v
 A  FMCW (fmcw_radar default)           4.00 [assumed] GHz 3.75 [derived/assumed] cm            5.34 [derived/assumed] cm, hann 14.99 [derived/assumed] m 0.390 [derived/assumed] m/s +-12.49 [derived/assumed] m/s
 B  ay L-CEF, monostatic                   1.76 [spec] GHz      8.52 [derived] cm 7.43 [derived/assumed] cm, none (the pulse)        10.90 [derived] m 0.387 [derived/assumed] m/s +-12.39 [derived/assumed] m/s
-C  ay L-CEF, bistatic                     1.76 [spec] GHz 9.83 [derived/assumed] cm 8.58 [derived/assumed] cm, none (the pulse) 13.40 [derived/assumed] m 0.447 [derived/assumed] m/s +-14.31 [derived/assumed] m/s
+C  ay L-CEF, bistatic                     1.76 [spec] GHz 9.83 [derived/assumed] cm 8.58 [derived/assumed] cm, none (the pulse) 13.40 [derived/assumed] m 1.554 [derived/assumed] m/s +-49.72 [derived/assumed] m/s
   clean range: A by the IF band; the ay rows by the 128-chip cyclic prefix (beyond it a window no longer holds a cyclic shift of its sequence; the sequences themselves repeat after 512 chips = 43.6 m)
   ay -3 dB width: closed form 0.8726 chips, waveform simulation 0.8725 chips (7.43 cm monostatic); roll-off 0.25 [assumed] (assumed.ay_sc_pulse, mmw60_trx)
   range sidelobes: A -32.2 dB (hann window); ay, between the chips, the pulse's own: -14.6 dB at 1.5 chips, -21.2 dB at 2.5 chips, -27.8 dB at 3.5 chips (waveform simulation; no range window is applied)
   the TRN rows (B and C sensed on an EDMG TRN-R field of 2 [assumed] units, TRN_BL = 256, = 30720 chips behind the same packet) have these same figures: the field changes the gain, not the pulse or the burst; their clean range is by the 256-chip guard block either side of the correlated blocks (21.80 m)
   bistatic (C): legs 5 m and 5 m, baseline 5 m, bistatic angle 60 deg; resolutions are along the bisector (jcas60.bistatic_geometry)
+  C's packets are the exchange's (one exchange a frame, jcas60.bistatic_exchange): 25.78 us each, one every 28.78 us (B: every 100 us), so its burst lasts 1.84 ms, not 6.40: the target at 2 m/s sits 1.29 Doppler bins from the direct path's ridge (B: 5.16 from the leakage's)
 
 == 2. link: EIRP, processing gain, SNR of the person at 5 m, range at Pd 0.9 ==
 row                                               limit             EIRP [dBm]                          processing gain          window loss           SNR(cell) [dB]       Pd          range at Pd 0.9 (SNR)   within the clean range
@@ -52,13 +53,14 @@ row                                               limit    closed, on the grid  
 A  FMCW (fmcw_radar default)                radar limit                      —                      —      +0.03 dB                                                  fmcw_radar's own two engines (time - statistical), from its example 00 as printed
 B  ay L-CEF, monostatic             communication limit               29.87 dB               29.95 dB      +0.08 dB    0.87 dB         5.005 m, +2.00 m/s  detected  leakage at -28.0 dBm
 B  ay L-CEF, monostatic                     radar limit               27.87 dB               27.96 dB      +0.09 dB    0.87 dB         5.005 m, +2.00 m/s  detected  leakage at -30.0 dBm
-C  ay L-CEF, bistatic               communication limit               29.37 dB               29.44 dB      +0.07 dB    1.37 dB         5.006 m, +2.00 m/s  detected  direct path at -50.1 dBm
-C  ay L-CEF, bistatic                       radar limit               27.37 dB               27.46 dB      +0.09 dB    1.37 dB         5.006 m, +2.00 m/s  detected  direct path at -52.1 dBm
+C  ay L-CEF, bistatic               communication limit               30.04 dB               30.16 dB      +0.12 dB    0.71 dB         5.002 m, +1.98 m/s  detected  direct path at -50.1 dBm
+C  ay L-CEF, bistatic                       radar limit               28.04 dB               28.18 dB      +0.15 dB    0.71 dB         5.002 m, +1.97 m/s  detected  direct path at -52.1 dBm
 B  ay TRN field, monostatic         communication limit               42.88 dB               42.89 dB      +0.01 dB    0.87 dB         5.006 m, +2.01 m/s  detected  leakage at -28.0 dBm
 B  ay TRN field, monostatic                 radar limit               40.88 dB               40.89 dB      +0.01 dB    0.87 dB         5.006 m, +2.01 m/s  detected  leakage at -30.0 dBm
-C  ay TRN field, bistatic           communication limit               42.38 dB               42.39 dB      +0.01 dB    1.37 dB         5.005 m, +2.00 m/s  detected  direct path at -50.1 dBm
-C  ay TRN field, bistatic                   radar limit               40.38 dB               40.40 dB      +0.02 dB    1.37 dB         5.005 m, +2.00 m/s  detected  direct path at -52.1 dBm
+C  ay TRN field, bistatic           communication limit               43.05 dB               43.04 dB      -0.00 dB    0.71 dB         5.001 m, +2.03 m/s  detected  direct path at -50.1 dBm
+C  ay TRN field, bistatic                   radar limit               41.05 dB               41.04 dB      -0.00 dB    0.71 dB         5.001 m, +2.03 m/s  detected  direct path at -52.1 dBm
   simulation: mean of 8 frames; the floor is read off the zero-Doppler ridge of the static path; the ADC and the LO phase noise are off here (section 5 turns them on)
+  C: its target is inside the ridge's main lobe in Doppler (1.29 bins; the reader's exclusion round zero Doppler is 2), so the peak is searched within one bin of the target's expected Doppler.  What the direct path alone leaves on the zero-Doppler row at the target's delay (one frame, no noise, no target): -59.0 dBc (L-CEF), -58.6 dBc (TRN field) of the target's peak: the pair's zero zone, not the Doppler window, keeps them apart
 
 == 4. the limit each row is held to (law 3: each at its own; the ay rows under both readings of the rule) ==
 row                                               limit                     rule           EIRP limit [dBm]          back-off [dB]              off-time required  off-time the frame leaves  tier
@@ -66,13 +68,14 @@ A  FMCW (fmcw_radar default)                radar limit      47 CFR 15.255(c)(2)
 B  ay L-CEF, monostatic             communication limit   47 CFR 15.255(c)(1)(i)          40 [spec] average    0 [derived/assumed]               none in the rule                          —  devices other than field disturbance sensors
 B  ay L-CEF, monostatic                     radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   26.70 ms  57.0-61.56 GHz, with off-time
 C  ay L-CEF, bistatic               communication limit   47 CFR 15.255(c)(1)(i)          40 [spec] average    0 [derived/assumed]               none in the rule                          —  devices other than field disturbance sensors
-C  ay L-CEF, bistatic                       radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   26.70 ms  57.0-61.56 GHz, with off-time
+C  ay L-CEF, bistatic                       radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   31.16 ms  57.0-61.56 GHz, with off-time
 B  ay TRN field, monostatic         communication limit   47 CFR 15.255(c)(1)(i)          40 [spec] average    0 [derived/assumed]               none in the rule                          —  devices other than field disturbance sensors
 B  ay TRN field, monostatic                 radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   26.68 ms  57.0-61.56 GHz, with off-time
 C  ay TRN field, bistatic           communication limit   47 CFR 15.255(c)(1)(i)          40 [spec] average    0 [derived/assumed]               none in the rule                          —  devices other than field disturbance sensors
-C  ay TRN field, bistatic                   radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   26.68 ms  57.0-61.56 GHz, with off-time
+C  ay TRN field, bistatic                   radar limit      47 CFR 15.255(c)(2)             20 [spec] peak    2 [derived/assumed]    16.5 ms in any 33 ms [spec]                   31.16 ms  57.0-61.56 GHz, with off-time
   the front end's full power is 22 [derived/assumed] dBm EIRP: one antenna does not reach the communication limit; the two readings differ by 2 dB of EIRP and by the off-time
   radar reading of the ay rows: fmcw_radar's own check (vendored) on the 2.16 GHz channel 59.4-61.56 GHz, a burst of 64 packets of 3.055 us every 100 us, 30 frames a second
+      C: the device that sounds -- 64 packets of 25.78 us every 28.78 us (1.84 ms a frame); the frame that answers is the other device's emission and is not in this figure
 
 == 5. what the receiver pays ==
 row                                                  ADC rate       channels                       bits   what the bits are
@@ -134,8 +137,8 @@ C  ay L-CEF, bistatic              3520 [derived/assumed] MS/s    2 (I and Q)   
                  -22        -2.84          -2.91       -15.48          -15.54               -0.5            -10.6            -30.7
       with another knee the 1 dB criterion moves (communication limit): p = 1: 37.0 dB; p = 2: 43.2 dB; p = 3: 44.9 dB
   the TRN rows pay the same three: the leakage (or the direct path) is at the same level whatever field is sensed on; the receiver is on for 17.5 us of TRN field a packet instead of 0.73 us of L-CEF
-  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.93 dB / simulated 0.82 dB (SNR -0.96 dB); compression at that level (closed form): SNR -0.000 dB, image bound -64.7 dBc
-  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.61 dB / simulated 0.54 dB (SNR -0.71 dB); compression at that level (closed form): SNR -0.000 dB, image bound -71.2 dBc
+  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.93 dB / simulated 0.82 dB (SNR -0.93 dB); compression at that level (closed form): SNR -0.000 dB, image bound -64.7 dBc
+  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.61 dB / simulated 0.54 dB (SNR -0.67 dB); compression at that level (closed form): SNR -0.000 dB, image bound -71.2 dBc
      C pays elsewhere: the two devices share no clock, so every packet's phase is taken from the direct path (simulated) and its timing and carrier offset from the preamble (not simulated)
 
 == 6. air time: 30 sensing frames a second, against a link at 4620 [derived/assumed] Mb/s (mmw60_trx's comparison table, ay_sc on channel 2) ==
@@ -143,14 +146,15 @@ row                                               limit                        s
 A  FMCW (fmcw_radar default)                radar limit                19.20 % [derived/assumed]                    887 [derived/assumed]
 B  ay L-CEF, monostatic             communication limit                 1.16 % [derived/assumed]                     54 [derived/assumed]
 B  ay L-CEF, monostatic                     radar limit        1.16 % ... 50 % [derived/assumed]            54 ... 2310 [derived/assumed]
-C  ay L-CEF, bistatic               communication limit                 1.16 % [derived/assumed]                     54 [derived/assumed]
-C  ay L-CEF, bistatic                       radar limit        1.16 % ... 50 % [derived/assumed]            54 ... 2310 [derived/assumed]
+C  ay L-CEF, bistatic               communication limit                 5.68 % [derived/assumed]                    263 [derived/assumed]
+C  ay L-CEF, bistatic                       radar limit        5.68 % ... 50 % [derived/assumed]           263 ... 2310 [derived/assumed]
 B  ay TRN field, monostatic         communication limit                 4.51 % [derived/assumed]                    209 [derived/assumed]
 B  ay TRN field, monostatic                 radar limit        4.51 % ... 50 % [derived/assumed]           209 ... 2310 [derived/assumed]
-C  ay TRN field, bistatic           communication limit                 4.51 % [derived/assumed]                    209 [derived/assumed]
-C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [derived/assumed]           209 ... 2310 [derived/assumed]
+C  ay TRN field, bistatic           communication limit                 5.68 % [derived/assumed]                    263 [derived/assumed]
+C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [derived/assumed]           263 ... 2310 [derived/assumed]
   A: the frame's 6.4 ms of chirps, during which this front end cannot communicate (jcas60.fmcw_airtime)
-  ay: 64 packets of 5376 chips (3.055 us; with the TRN field 36096 chips, 20.509 us) plus one SIFS (3 us) each; under the radar reading the upper figure is the off-time taken to bind every emission of the device (jcas60.radar_reading_airtime); C's figure is the transmitting device's
+  ay: 64 packets of 5376 chips (3.055 us; with the TRN field 36096 chips, 20.509 us) plus one SIFS (3 us) each; under the radar reading the upper figure is the off-time taken to bind every emission of the device (jcas60.radar_reading_airtime)
+  C: one measurement exchange a frame (jcas60.bistatic_exchange) -- 64 BRP frames of 45376 chips (5376 of preamble and headers, 9280 of data -- the least the entry allows --, 30720 of TRN field) a SIFS apart, 44 us (BRPIFS), the other device's frame (14656 chips, 8.33 us), one SIFS: 1.894 ms on the medium, both devices'.  The L-CEF rows of C read the L-CEF of these same packets: they pay the same air time as the TRN rows
 
 == 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip) ==
    radial velocity [m/s]     peak sidelobe in the zero zone [dBc]    peak [dB]     carrier turn over one sequence [rad]
@@ -194,6 +198,7 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   jcas60.sensing_packet            {'fields': ['l_stf_chips', 'l_cef_chips', 'l_header_chips', 'edmg_header_a_chips'], 'data_blocks': 0, 'trn_units': 0}  [assumed]
   jcas60.trn_sensing               {'units': 2, 'seq_length': 'long', 'beside': {'units': 4, 'seq_length': 'normal'}, 'correlated_blocks': [2, 3, 4, 5], 'packet': 'TRN-R，数据域为空', 'rotation_origin': '接着包的第一个码片数'}  [assumed]
   jcas60.sensing_burst             {'n_packets': 64, 'interval_s': 0.0001, 'frames_per_s': 30.0}  [assumed]
+  jcas60.bistatic_exchange         {'layout': 'one exchange a frame', 'data_blocks': 'ieee80211bf.dmg_bistatic_ppdu#min_data_sc_blocks', 'reply_after': 'dmg.phy_timing#brpifs_s', 'sounding_mode': 'SC', 'reply_mcs': 1, 'beside': 'one exchange a packet', 'data_check_delays_chips': [58, 248, 320, 512]}  [assumed]
   jcas60.packet_overhead           {'sifs_per_packet': 1}  [assumed]
   jcas60.doppler_window            hann  [assumed]
   jcas60.adc                       {'samples_per_chip': 2, 'desense_allowed_db': 1.0}  [assumed]
@@ -228,8 +233,11 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   dmg.golay_sequences                                                                   [spec]
   dmg.golay_sequences#ga128                                                             [spec]
   dmg.golay_sequences#gb128                                                             [spec]
+  dmg.phy_params#sc_block_chips                                                     512 [spec]
+  dmg.phy_params#sc_gi_chips                                                         64 [spec]
   dmg.phy_timing#brpifs_s                                                       4.4e-05 [spec]
   dmg.phy_timing#sifs_s                                                           3e-06 [spec]
+  dmg.sc_ppdu_chips#data_chips                                                          [spec]
   edmg.golay_sequences_long                                                             [spec]
   edmg.golay_sequences_long#ga256                                                       [spec]
   edmg.golay_sequences_long#gb256                                                       [spec]
@@ -296,9 +304,13 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   ieee80211ay.channel_centres_ghz                                                       [spec]
   ieee80211ay.channel_centres_ghz[2]                                          6.048e+10 [spec]
   ieee80211bf.dmg_bistatic_ppdu#feedback                                                [spec]
+  ieee80211bf.dmg_bistatic_ppdu#first_brp_mcs                                         0 [spec]
   ieee80211bf.dmg_bistatic_ppdu#min_data_sc_blocks                                   18 [spec]
   ieee80211bf.dmg_bistatic_ppdu#phy_modes                                               [spec]
   ieee80211bf.dmg_bistatic_ppdu#ppdu                                                    [spec]
+  ieee80211bf.dmg_bistatic_ppdu#reply_per_exchange                                      [spec]
+  ieee80211bf.dmg_bistatic_ppdu#reply_spacing                                           [spec]
+  ieee80211bf.dmg_bistatic_ppdu#same_sta_spacing                                        [spec]
   ieee80211bf.dmg_bistatic_ppdu#spacing                                                 [spec]
   ieee80211bf.dmg_bistatic_ppdu#sync_field                                              [spec]
   ieee80211bf.dmg_bistatic_ppdu#trn_format_set_by                                       [spec]
@@ -325,6 +337,9 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   jcas60.adc#samples_per_chip                                                         2 [assumed]
   jcas60.antenna_gain_dbi#rx                                                         10 [assumed]
   jcas60.antenna_gain_dbi#tx                                                         10 [assumed]
+  jcas60.bistatic_exchange#data_blocks                                                  [assumed]
+  jcas60.bistatic_exchange#layout                                                       [assumed]
+  jcas60.bistatic_exchange#reply_after                                                  [assumed]
   jcas60.bistatic_geometry#baseline_m                                                 5 [assumed]
   jcas60.bistatic_geometry#r_rx_m                                                     5 [assumed]
   jcas60.bistatic_geometry#r_tx_m                                                     5 [assumed]
@@ -396,7 +411,7 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
                                                                         entry (edmg.trn_field): TRN_SEQ_LENGTH normal / long / short gives TRN_BL 128 / 256 / 64; its source: only the first is mandatory
   B, C  the TRN field's Golay pair             fits                     here: Ga256 / Gb256 read from edmg.golay_sequences_long by key
                                                                         entry (edmg.trn_field): blocks +Ga_N -Gb_N +Ga_N +Gb_N +Ga_N -Gb_N of length TRN_BL*N_CB; first stream: Ga^1_N, Gb^1_N = the DMG Ga_N, Gb_N for N = 64, 128 (dmg.golay_sequences); edmg.golay_sequences_long holds stream 1's Ga256 / Gb256
-  B, C  the TRN field's rotation               fits                     here: a quarter turn a chip; the field starts at chip 5376 = 4 x 1344 of the packet, so counting from the packet's first chip or from the field's gives the same chips
+  B, C  the TRN field's rotation               fits                     here: a quarter turn a chip; the field starts at chip 5376 = 4 x 1344 of the packet (B) and 14656 = 4 x 3664 (C), so counting from the packet's first chip or from the field's gives the same chips
                                                                         entry (edmg.trn_field): rotated pi/2-BPSK; where the count of chips starts: not stated
   B     which TRN packet                       fits                     here: TRN-R (jcas60.trn_sensing)
                                                                         entry (ieee80211bf.dmg_monostatic_ppdu): TRN type of the monostatic PPDU: not specified (TRN-R, TRN-T or TRN-R/T)
@@ -404,22 +419,28 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
                                                                         entry (ieee80211bf.dmg_monostatic_ppdu): PSDU: coordinated monostatic: present, RA = TA; for the monostatic type on its own the entry holds nothing
   C     who transmits and who receives         fits                     here: one device transmits, the other correlates
                                                                         entry (ieee80211bf.dmg_sensing_types): bistatic: transmitter the initiator or the responder, receiver the other of the two
-  C     the PPDU, read on the L-CEF            does not fit             here: the plain SC packet of row B, which has no TRN field
+  C     the PPDU                               fits                     here: an SC packet of 45376 chips: preamble and headers, a data field, a TRN-R field behind it and no Sync field -- the make-up of a BRP-RX PPDU
                                                                         entry (ieee80211bf.dmg_bistatic_ppdu): BRP-RX/TX / BRP-TX / BRP-RX PPDU with a TRN field; Sync field: none
-  C     the PPDU, with the TRN field           does not fit             here: a TRN-R field behind the packet and no Sync field, as a BRP-RX PPDU has -- but no data field, so no BRP frame is in it (a BRP frame's SC packet carries at least 18 SC blocks)
-                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): BRP-RX/TX / BRP-TX / BRP-RX PPDU with a TRN field; Sync field: none
-  C     the exchange                           does not fit             here: 64 packets one way; no BRP frame comes back, no BRPIFS (44 us) and no feedback are in the air time of section 6 (example 01 section 14 prices the exchange)
-                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): one or more BRP frames with TRN field from the initiator, then after BRPIFS a BRP frame from the responder; SIFS between the BRP frames of the same STA; BRPIFS (a maximum, minimum SIFS) before the other STA's BRP frame; feedback: BRP Response frame; may be delayed or aggregated
-  C     the PHY mode                           fits                     here: SC
-                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): control or SC mode
+  C     the field the channel is read on       left open by the entry   here: the TRN rows read the TRN field, the L-CEF rows the L-CEF of the same packets
+                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): the PPDU carries a TRN field; which field the receiver reads the channel on is not a value of the entry
+  C     the data field                         fits                     here: 18 SC blocks, 9280 chips (the least; the frame's bits are not built: the table's simulation leaves the field silent, example 01 section 14 fills it with random symbols)
+                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): a BRP frame's SC packet carries at least 18 SC blocks
+  C     the exchange                           fits                     here: 64 BRP frames with the TRN field 3 us (SIFS) apart, then after 44 us one BRP frame from the other device (14656 chips); all of it is in the air time of section 6
+                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): one or more BRP frames with TRN field from the initiator, then after BRPIFS a BRP frame from the responder; SIFS between the BRP frames of the same STA; BRPIFS (a maximum, minimum SIFS) before the other STA's BRP frame
+  C     what the frame back carries            left open by the entry   here: a BRP frame of the least length comes back in every exchange; what it reports is not built, and whether the least data field holds it cannot be checked
+                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): feedback: BRP Response frame; may be delayed or aggregated; a responder BRP frame in every measurement exchange; its report may refer to the previous exchange; the size of the report is not a value of the entry
+  C     the PHY mode                           fits                     here: SC; that first packet opens the session and is not in the steady frame of section 6
+                                                                        entry (ieee80211bf.dmg_bistatic_ppdu): control or SC mode; the first BRP packet: MCS 0
   C     the TRN field's format                 fits                     here: 2 units of a TRN-R packet, Golay length 256 (jcas60.trn_sensing)
                                                                         entry (ieee80211bf.dmg_bistatic_ppdu): set by the TRN transmitter's TXVECTOR: TRN_SEQ_LENGTH, EDMG_TRN_LEN, RX_TRN_PER_TX_TRN, EDMG_TRN_P, EDMG_TRN_M, EDMG_TRN_N: no value is fixed
-  B, C  packets of one frame, start to start   fits                     here: 100 us
+  B     packets of one frame, start to start   fits                     here: 100 us
                                                                         entry (ieee80211bf.dmg_sensing_scheduling): intraburst interval: 1 octet, in us: at most 255 us
   B, C  frames, start to start                 fits                     here: 33333.33 us (not a whole number of us: 33333 us is 30.0003 frames a second)
                                                                         entry (ieee80211bf.dmg_sensing_scheduling): interburst interval: 2 octets, in us: at most 65535 us
-  B, C  packets per frame                      fits                     here: 64, taking one packet for one measurement exchange
+  B     packets per frame                      fits                     here: 64, taking one packet for one measurement exchange
                                                                         entry (ieee80211bf.dmg_sensing_scheduling): measurement exchanges per burst: 1 octet: at most 255
+  C     exchanges per frame                    fits                     here: 1 (one exchange a frame): no interval between exchanges arises -- the 28.78 us from one of C's packets to the next is inside one exchange
+                                                                        entry (ieee80211bf.dmg_sensing_scheduling): measurement exchanges per burst: at most 255; the intraburst interval runs between the starts of consecutive exchanges
   B, C  bandwidth                              left open by the entry   here: one 2.16 GHz channel
                                                                         entry (ieee80211bf.dmg_sensing_bandwidth): sensing by a non-EDMG DMG STA limited to one 2.16 GHz channel: not stated; multistatic on [4.32, 6.48, 8.64] GHz channels
-  this is not a statement of conformance: no sensing session, measurement exchange or frame of the procedure is built here, and the standard itself was not read
+  this is not a statement of conformance: no sensing session and no frame of the procedure is built here (row C's exchange is laid out in time and priced; its frames' bits are not), and the standard itself was not read

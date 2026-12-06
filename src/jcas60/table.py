@@ -88,9 +88,17 @@ class _Bench:
         self.sim_trn = W.Simulator(s, s.trn_field)
         self.frames = int(s.sim["frames_averaged"])
         self.seed = int(s.sim["seed"])
+        self._bi: dict = {}
 
-    def sim_for(self, field) -> W.Simulator:
-        return self.sim_trn if field is self.s.trn_field else self.sim
+    def sim_for(self, field, kind: str = "monostatic") -> W.Simulator:
+        """The simulator of a row: its field, and for the bistatic rows the exchange's packet spacing (the Doppler
+        axis is the simulator's setup's)."""
+        on_trn = field is self.s.trn_field
+        if kind != "bistatic" or self.s.on_exchange:
+            return self.sim_trn if on_trn else self.sim
+        if on_trn not in self._bi:
+            self._bi[on_trn] = W.Simulator(self.s.bistatic, field)
+        return self._bi[on_trn]
 
     def paths(self, kind: str, link: B.Link, strong_dbm: float, velocity: float | None = None):
         g = B.geometry(self.s, kind)
@@ -121,9 +129,12 @@ def strong_path_dbm(s: Setup, kind: str, eirp: Num, isolation: Num | None = None
 
 
 def row_ay(s: Setup, bench: _Bench, kind: str, reading: R.Reading, pfa: Num, snr_req: Num, field=None) -> dict:
+    """One ay row.  ``reading`` is the row's own (``R.readings`` of ``s.of(kind)``): the bistatic rows are computed on
+    the exchange's packets and spacing throughout."""
+    s = s.of(kind)
     field = s.field if field is None else field
     on_trn = field is s.trn_field
-    fe, sim = s.fe, bench.sim_for(field)
+    fe, sim = s.fe, bench.sim_for(field, kind)
     eirp = reading.eirp_dbm
     link = B.link(s, kind, eirp, field=field)
     g = B.geometry(s, kind)
@@ -148,6 +159,10 @@ def row_ay(s: Setup, bench: _Bench, kind: str, reading: R.Reading, pfa: Num, snr
     r_snr = B.detection_range_m(s, kind, eirp, snr_req, field)
     air = R.air_time(s, reading, field)
     sim_snr = derive(meas["snr_db"], f"waveform simulation, mean of {bench.frames} frames: peak / floor of the range-Doppler map", eirp, s.n_packets, unit="dB")
+    # how far from zero Doppler the target sits, and what the static path alone leaves on the zero-Doppler row at the
+    # target's delay (one frame without noise and without the target): matters when the two are inside one main lobe
+    alone = sim.frame([st], bench.options(kind, noise=False), 0).power
+    ridge_dbc = db(float(alone[alone.shape[0] // 2, j]) + 1e-300) - db(meas["first"]["peak_mw"])
     row = {
         "name": f"{'B' if kind == 'monostatic' else 'C'}  ay {'TRN field' if on_trn else 'L-CEF'}, {kind}", "limit": reading.name, "kind": kind,
         "snr_required_db": snr_req,
@@ -166,6 +181,7 @@ def row_ay(s: Setup, bench: _Bench, kind: str, reading: R.Reading, pfa: Num, snr
         "window_loss_db": link.window_loss_db,
         "snr_db": link.snr_cell_db, "pd": derive(B.pd_at(link.snr_cell_db.value, pfa.value), "Pd(SNR, Pfa), Swerling 0", link.snr_cell_db, pfa), "pfa": pfa,
         "range_pd_m": r_snr,
+        "doppler_bins_from_zero": abs(fr.mover_bin - m // 2), "static_ridge_at_target_dbc": ridge_dbc,
         "two_paths": {"closed_grid_db": link.snr_grid_db, "sim_db": sim_snr, "straddle_db": link.straddle_db,
                       "range_read_m": r_read, "velocity_read_mps": v_read, "cfar_target": bool(det[i, jc]),
                       "strong_dbm": strong, "strong_what": st.name},
@@ -270,15 +286,17 @@ def monostatic_block(s: Setup, bench: _Bench, reading: R.Reading, sweep: dict) -
 
 
 def bistatic_block(s: Setup, bench: _Bench, reading: R.Reading) -> dict:
+    s = s.bistatic
+    sim = bench.sim_for(s.field, "bistatic")
     eirp = reading.eirp_dbm
     link = B.link(s, "bistatic", eirp)
     direct = strong_path_dbm(s, "bistatic", eirp)
     g, tgt, st = bench.paths("bistatic", link, direct.value)
-    near = int(round(g.delay_s * bench.sim.fs))
-    lin = bench.read([tgt, st], bench.options("bistatic"), near)
-    pn = bench.read([tgt, st], bench.options("bistatic", lo="independent"), near)
+    near = int(round(g.delay_s * sim.fs))
+    lin = bench.read([tgt, st], bench.options("bistatic"), near, sim=sim)
+    pn = bench.read([tgt, st], bench.options("bistatic", lo="independent"), near, sim=sim)
     res = B.pn_residual_independent(s, len(s.field.windows[0][1]) / s.chip_rate_hz.value)      # one window: see the function
-    comp = B.compression(bench.sim.unit_envelope(st.delay_s), direct.value, s)
+    comp = B.compression(sim.unit_envelope(st.delay_s), direct.value, s)
     return {"reading": reading.name, "direct_dbm": direct, "comp_snr_closed_db": comp["snr"], "comp_image_closed_dbc": comp["image"] - comp["signal"],
             "enob_needed": derive(B.enob_required(direct.value, link.noise_chip_dbm.value, s), "ENOB for the quantisation noise to cost the allowed desensitisation",
                                   direct, link.noise_chip_dbm, s.adc_backoff_db, s.adc_osr, s.desense_allowed_db, unit="bit"),
@@ -449,14 +467,17 @@ def build() -> dict:
     comm, radar = R.readings(s)
     comm_t, radar_t = R.readings(s, s.trn_field)                 # the same limits; the burst is longer by the TRN field
     need = B.cfar_snr_required(s, a["pfa"])                       # the ay rows' own map's criterion; row A's is its report's
-    rows = [a] + [row_ay(s, bench, kind, rd_, a["pfa"], need) for kind in ("monostatic", "bistatic") for rd_ in (comm, radar)]
-    rows += [row_ay(s, bench, kind, rd_, a["pfa"], need, s.trn_field) for kind in ("monostatic", "bistatic") for rd_ in (comm_t, radar_t)]
+    sb = s.bistatic                                              # row C: the entry's exchange -- other packets, another spacing
+    own = {("monostatic", False): (comm, radar), ("monostatic", True): (comm_t, radar_t),
+           ("bistatic", False): R.readings(sb), ("bistatic", True): R.readings(sb, sb.trn_field)}
+    rows = [a] + [row_ay(s, bench, kind, rd_, a["pfa"], need) for kind in ("monostatic", "bistatic") for rd_ in own[kind, False]]
+    rows += [row_ay(s, bench, kind, rd_, a["pfa"], need, s.trn_field) for kind in ("monostatic", "bistatic") for rd_ in own[kind, True]]
     v_max = rows[1]["velocity_max_mps"].value
     return {
         "setup": s, "rows": rows, "readings": (comm, radar),
         "compression": (sweep := compression_sweep(s, bench, rows[1]["link"])),
         "monostatic": [monostatic_block(s, bench, r, sweep) for r in (comm, radar)],
-        "bistatic": [bistatic_block(s, bench, r) for r in (comm, radar)],
+        "bistatic": [bistatic_block(s, bench, r) for r in own["bistatic", False]],
         "golay": golay_under_doppler(s, bench, (0.0, s.velocity_mps.value, round(v_max, 1), 50.0, 200.0)),
         "golay_trn": golay_under_doppler(s, bench, (0.0, s.velocity_mps.value, round(v_max, 1), 50.0, 200.0), bench.sim_trn, s.trn_field.chips.size),
         "rounding_dbc": {"l_cef": bench.sim.rounding_dbc, "trn": bench.sim_trn.rounding_dbc},
@@ -530,6 +551,10 @@ def render(t: dict | None = None) -> str:
       f"not the pulse or the burst; their clean range is by {rows[5]['range_max_why']} ({rows[5]['range_max_m'].value:.2f} m)")
     w(f"  bistatic (C): legs {s.bi_r_tx_m.value:g} m and {s.bi_r_rx_m.value:g} m, baseline {s.bi_baseline_m.value:g} m, bistatic angle "
       f"{2 * math.degrees(math.acos(B.geometry(s, 'bistatic').cos_half_beta)):.0f} deg; resolutions are along the bisector (jcas60.bistatic_geometry)")
+    sb, c0 = s.bistatic, rows[3]
+    w(f"  C's packets are the exchange's ({sb.bi_exchange.layout}, jcas60.bistatic_exchange): {sb.packet_seconds(sb.trn_field).value * 1e6:.2f} us each, one every {sb.interval_s.value * 1e6:.2f} us "
+      f"(B: every {s.interval_s.value * 1e6:g} us), so its burst lasts {s.n_packets.value * sb.interval_s.value * 1e3:.2f} ms, not {s.n_packets.value * s.interval_s.value * 1e3:.2f}: "
+      f"the target at {s.velocity_mps.value:g} m/s sits {c0['doppler_bins_from_zero']:.2f} Doppler bins from the direct path's ridge (B: {rows[1]['doppler_bins_from_zero']:.2f} from the leakage's)")
     w("")
     w("== 2. link: EIRP, processing gain, SNR of the person at 5 m, range at Pd 0.9 ==")
     w(f"{'row':34s} {'limit':>20s} {'EIRP [dBm]':>22s} {'processing gain':>40s} {'window loss':>20s} {'SNR(cell) [dB]':>24s} {'Pd':>8s} {'range at Pd 0.9 (SNR)':>30s} {'within the clean range':>24s}")
@@ -572,6 +597,9 @@ def render(t: dict | None = None) -> str:
           f"{tp['straddle_db'].value:7.2f} dB {format(tp['range_read_m'], '.3f') + ' m, ' + format(tp['velocity_read_mps'], '+.2f') + ' m/s':>26s} "
           f"{'detected' if tp['cfar_target'] else 'missed':>9s}  {tp['strong_what']} at {tp['strong_dbm'].value:.1f} dBm")
     w(f"  simulation: mean of {s.sim['frames_averaged']} frames; the floor is read off the zero-Doppler ridge of the static path; the ADC and the LO phase noise are off here (section 5 turns them on)")
+    w(f"  C: its target is inside the ridge's main lobe in Doppler ({rows[3]['doppler_bins_from_zero']:.2f} bins; the reader's exclusion round zero Doppler is {int(s.sim['ridge_doppler_bins'])}), so the peak is searched "
+      f"within one bin of the target's expected Doppler.  What the direct path alone leaves on the zero-Doppler row at the target's delay (one frame, no noise, no target): "
+      + ", ".join(f"{r['static_ridge_at_target_dbc']:.1f} dBc ({r['field']})" for r in (rows[3], rows[7])) + " of the target's peak: the pair's zero zone, not the Doppler window, keeps them apart")
     w("")
     w("== 4. the limit each row is held to (law 3: each at its own; the ay rows under both readings of the rule) ==")
     w(f"{'row':34s} {'limit':>20s} {'rule':>24s} {'EIRP limit [dBm]':>26s} {'back-off [dB]':>22s} {'off-time required':>30s} {'off-time the frame leaves':>26s}  tier")
@@ -583,6 +611,8 @@ def render(t: dict | None = None) -> str:
       f"{rows[1]['eirp_dbm'].value - rows[2]['eirp_dbm'].value:g} dB of EIRP and by the off-time")
     w(f"  radar reading of the ay rows: fmcw_radar's own check (vendored) on the {s.channel_width_hz.value / 1e9:g} GHz channel "
       f"{s.band_hz[0] / 1e9:g}-{s.band_hz[1] / 1e9:g} GHz, a burst of {s.n_packets.value:g} packets of {s.packet_s.value * 1e6:.3f} us every {s.interval_s.value * 1e6:g} us, {s.frames_per_s.value:g} frames a second")
+    w(f"      C: the device that sounds -- {s.n_packets.value:g} packets of {sb.packet_seconds(sb.trn_field).value * 1e6:.2f} us every {sb.interval_s.value * 1e6:.2f} us "
+      f"({s.n_packets.value * sb.interval_s.value * 1e3:.2f} ms a frame); the frame that answers is the other device's emission and is not in this figure")
     w("")
     w("== 5. what the receiver pays ==")
     w(f"{'row':34s} {'ADC rate':>26s} {'channels':>14s} {'bits':>26s}   what the bits are")
@@ -649,7 +679,12 @@ def render(t: dict | None = None) -> str:
     w(f"  A: the frame's {A.get('compliance.frame_on_s') * 1e3:g} ms of chirps, during which this front end cannot communicate (jcas60.fmcw_airtime)")
     w(f"  ay: {s.n_packets.value:g} packets of {s.packet_chips.value:g} chips ({s.packet_s.value * 1e6:.3f} us; with the TRN field {s.trn_packet_chips.value:g} chips, {rows[5]['packet_s'].value * 1e6:.3f} us) "
       f"plus one SIFS ({s.sifs_s.value * 1e6:g} us) each; under the radar reading the upper figure is the off-time "
-      "taken to bind every emission of the device (jcas60.radar_reading_airtime); C's figure is the transmitting device's")
+      "taken to bind every emission of the device (jcas60.radar_reading_airtime)")
+    x, ex = sb.bi_exchange, R.exchange_seconds(sb)
+    w(f"  C: one measurement exchange a frame (jcas60.bistatic_exchange) -- {s.n_packets.value:g} BRP frames of {sb.trn_packet_chips.value:g} chips "
+      f"({s.packet_chips.value:g} of preamble and headers, {x.data_chips.value:g} of data -- the least the entry allows --, {s.trn_field.chips.size} of TRN field) a SIFS apart, "
+      f"{x.reply_after_s.value * 1e6:g} us (BRPIFS), the other device's frame ({sb.packet_chips.value:g} chips, {sb.packet_s.value * 1e6:.2f} us), one SIFS: {ex.value * 1e3:.3f} ms on the medium, both devices'.  "
+      "The L-CEF rows of C read the L-CEF of these same packets: they pay the same air time as the TRN rows")
     w("")
     w("== 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip) ==")
     w(f"{'radial velocity [m/s]':>24s} {'peak sidelobe in the zero zone [dBc]':>40s} {'peak [dB]':>12s} {'carrier turn over one sequence [rad]':>40s}")
@@ -687,5 +722,6 @@ def render(t: dict | None = None) -> str:
     for c in t["bf"]:
         w(f"  {c['row']:5s} {c['item']:38s} {c['verdict']:24s} here: {c['here']}")
         w(f"  {'':5s} {'':38s} {'':24s} entry ({c['key']}): {c['entry']}")
-    w("  this is not a statement of conformance: no sensing session, measurement exchange or frame of the procedure is built here, and the standard itself was not read")
+    w("  this is not a statement of conformance: no sensing session and no frame of the procedure is built here (row C's exchange is laid out in time and priced; its frames' bits are not), "
+      "and the standard itself was not read")
     return "\n".join(L) + "\n"
