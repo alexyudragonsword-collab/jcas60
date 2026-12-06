@@ -132,7 +132,7 @@ def test_law2_row_a_ran_on_the_same_numbers():
 def test_law2_front_end_numbers_are_read_in_one_module_only():
     """The front-end references appear in frontend.py and nowhere else in the library's own code."""
     keys = ("rx60.radar_iwr6843#tx_power_dbm", "rx60.radar_iwr6843#nf_db", "jcas60.antenna_gain_dbi", "jcas60.rx_gain_db",
-            "isolation.tx_rx", "tgad_em.pn_params", "rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@")
+            "isolation.tx_rx", "tgad_em.pn_params", "jcas60.lo_phase_noise", "rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@")
     for p in OWN:
         if p.name == "frontend.py":
             continue
@@ -140,8 +140,30 @@ def test_law2_front_end_numbers_are_read_in_one_module_only():
         assert not [k for k in keys if k in text], p.name
 
 
-def test_law2_the_lo_is_named_as_the_one_number_not_shared(t):
-    assert "the one front-end number the rows do not share" in table.render(t)
+def test_law2_every_row_reads_one_lo_file_and_what_row_a_adds_to_it_is_in_the_table(t):
+    """The LO is one file for every row: the ay rows read the vendored profile the entry names, and row A's report
+    names the same file.  What the rows still do not share -- row A's chirp generator lays its quantisation over the
+    file -- is the report's own statement, and the table prints it."""
+    import yaml
+    fe = frontend.shared()
+    path = SRC / "vendor" / S.raw(frontend.LO + "#profile")
+    d = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert fe.pn_profile == (tuple(float(x) for x in d["f_hz"]), tuple(float(x) for x in d["l_dbc_hz"])) and fe.pn_name == path.name
+    assert fe.pn_file.tag == "assumed" and fe.pn_basis is fe.pn_file and fe.pn_file.value == float(fe.pn_dbchz(S.num(frontend.LO + "#quoted_at_hz").value))
+    lo = t["rows"][0]["lo"]
+    assert A.provenance()["config"] == "configs/radar_60g_x10lo.yaml"
+    assert lo["same_file"] and lo["source"].startswith(path.name + ": " + d["source"]) and "chirp generator" in lo["added"]
+    # the config row A stood on before is the same radar on its own ADPLL: the LO is what differs, and nothing the
+    # table reads from the report does
+    own, mine = A.variant("adpll")["report"], A.report()
+    assert own["inputs"] == mine["inputs"] and own["radar"]["lo_source"] != lo["source"] and "ADPLL" in own["radar"]["lo_source"]
+    for section in ("detection", "compliance", "budget", "target", "chirp"):
+        assert own[section] == mine[section], section
+    assert {k: v for k, v in own["radar"].items() if k != "lo_source"} == {k: v for k, v in mine["radar"].items() if k != "lo_source"}
+    assert (own["cfar"]["cfar_loss_db"], own["cfar"]["n_train_eff"]) == (mine["cfar"]["cfar_loss_db"], mine["cfar"]["n_train_eff"])
+    text = table.render(t)
+    assert "one file for every row" in text and "names the same file" in text and "DOES NOT NAME" not in text
+    assert "what the rows still do not share" in text and lo["added"] in text
 
 
 # ----------------------------------------------------------------------------- law 3: each row at its own limit, both in the table

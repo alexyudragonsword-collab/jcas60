@@ -64,12 +64,16 @@ def test_the_gain_setting_with_the_leakage_there_both_roads(st):
         # riding on the leakage, the phase-noise residue and the ADC's noise lose less to the limiter than the thermal noise does
         assert r["need_db"] == max(r["need_compression_db"], r["need_pn_db"], r["need_adc_db"])
     best = rows[gs["best"][1]]
-    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(25.99, abs=0.006)        # 25.57 at the placeholder knee
-    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(5.58, abs=0.006)
-    assert rows[2]["have"][1]["snr_closed_db"] == pytest.approx(24.91, abs=0.006)                # the table's own setting: 1.08 dB under the best
-    # the thresholds flatter a noisy setting: 30 dB of gain passes all three at 40 dB of isolation and still is not the best
-    assert rows[0]["need_db"] < 40.0 < rows[1]["need_db"] and rows[0]["have"][1]["snr_closed_db"] < best["have"][1]["snr_closed_db"]
-    assert rows[2]["binding"] == "LO phase noise on the leakage"                   # at its own noise figure the 40 dB setting is bound by the phase noise
+    # on the table's LO (the x10 file); on the model the ay rows stood on before, 25.99 dB at the same setting
+    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(27.02, abs=0.006)
+    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(4.55, abs=0.006)
+    assert rows[2]["have"][1]["snr_closed_db"] == pytest.approx(26.19, abs=0.006)                # the table's own setting: 0.83 dB under the best
+    # the thresholds flatter a noisy setting: 30 dB of gain passes all three at 40 dB of isolation and still is not
+    # the best.  The 36 dB setting passes all three too (37.9 / 38.8 / 39.7 dB: the ADC's is the tightest); the 40 dB
+    # setting does not, by compression
+    assert rows[0]["need_db"] < rows[1]["need_db"] < 40.0 < rows[2]["need_db"] and rows[0]["have"][1]["snr_closed_db"] < best["have"][1]["snr_closed_db"]
+    assert rows[1]["need_db"] == pytest.approx(39.7, abs=0.06) and rows[1]["binding"] == "ADC quantisation"
+    assert rows[2]["binding"] == "in-band compression"
 
 
 # ----------------------------------------------------------------------------- 3. beyond the window
@@ -160,10 +164,10 @@ def test_the_phase_noise_residue_against_the_leakage_delay_and_a_second_path(st)
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                     # law 4
     need = [r["need_pn_db"] for r in rows]
     assert need == sorted(need) and need[1] - need[0] == pytest.approx(5.5, abs=0.1)
-    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(53.2, abs=0.06)      # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
+    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(48.96, abs=0.06)     # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
     rf = lk["reflector"]
     assert rf["need_pn_min_db"] < rf["need_pn_alone_db"] < rf["need_pn_average_db"] < rf["need_pn_db"] <= rf["need_pn_max_db"]
-    assert rf["need_pn_db"] == pytest.approx(47.0, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(44.6, abs=0.06)
+    assert rf["need_pn_db"] == pytest.approx(43.1, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(40.6, abs=0.06)
     assert abs(rf["rise_sim_db"] - rf["rise_closed_db"]) < 0.3 and rf["rise_closed_db"] > rf["rise_alone_closed_db"] + 1.0
 
 
@@ -180,26 +184,34 @@ def test_two_paths_off_one_lo_reduce_to_one():
 
 
 # ----------------------------------------------------------------------------- 7. one LO for every row
-def test_every_row_on_the_x10_lo(st):
+def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     lo = st["lo"]
-    a, ax = lo["row_a"]["default"], lo["row_a"]["x10lo"]
-    assert ax["snr_cell_db"] == pytest.approx(a["snr_cell_db"], abs=0.01)          # row A is thermal-noise limited at 5 m: its LO does not show
-    assert ax["lo_rms_rad"] < a["lo_rms_rad"] and "x10" in ax["lo_source"]
-    model, x10 = lo["rows"]
+    a, own = lo["row_a"]["table"], lo["row_a"]["adpll"]
+    assert lo["row_a"]["inputs_equal"] and "x10" in a["lo_source"] and "ADPLL" in own["lo_source"]
+    assert a["snr_cell_db"] == pytest.approx(own["snr_cell_db"], abs=0.01)         # row A is thermal-noise limited at 5 m: its LO does not show
+    # the file is quieter than its ADPLL, but not by much: in band the chirp generator's quantisation is the floor
+    assert own["lo_rms_rad"] == pytest.approx(0.319, abs=0.001) and a["lo_rms_rad"] == pytest.approx(0.273, abs=0.001)
+    assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-66.6, abs=0.05), pytest.approx(-81.8, abs=0.05))
+    x10, model = lo["rows"]
+    assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
+    assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.5, abs=0.05), pytest.approx(-93.0, abs=0.05))
     assert model["need_pn_db"] == pytest.approx(43.0, abs=0.06) and x10["need_pn_db"] == pytest.approx(39.0, abs=0.06)
-    # since the knee is 1.618 the model LO's phase noise is what binds row B; on the x10 LO the compression is, and the
-    # shortfall against 40 dB would move from 2.98 to 1.90 dB (with the placeholder knee compression bound both: no move)
-    assert (model["binding"], x10["binding"]) == ("LO phase noise on the leakage", "in-band compression")
+    # on the table's LO row B is bound by compression and is 1.90 dB short of the 40 dB found; on the model the ay
+    # rows stood on until 2026-12-05 the phase noise bound it, 2.98 dB short
+    assert (x10["binding"], model["binding"]) == ("in-band compression", "LO phase noise on the leakage")
     assert model["need_db"] == model["need_pn_db"] == pytest.approx(42.98, abs=0.006) and x10["need_db"] == pytest.approx(41.90, abs=0.006) and x10["need_db"] > x10["need_pn_db"]
-    for r in (model, x10):
+    for r in (x10, model):
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                   # law 4, monostatic
         lcef, trn = r["bistatic"]
         assert abs(lcef["rise_sim_db"] - lcef["rise_closed_db"]) < 0.3, lcef      # ... and bistatic, on the L-CEF
         # on the TRN field the closed form is the residue's mean over every lag, and the floor is read on lags 8-248
         # chips from the direct path, where the residue is thinner (0.09 of the noise close in, 0.37 at 128-192 chips,
-        # 0.34 in the mean: measured 2026-12-05, six seeds).  The simulation reads under the closed form, by 0.26 dB
-        # in the mean of six seeds; law 4's line is 1 dB
+        # 0.34 in the mean: measured 2026-12-05 on the model, six seeds).  The simulation reads under the closed form,
+        # by 0.26 dB in the mean of six seeds there; law 4's line is 1 dB
         assert -0.5 < trn["rise_sim_db"] - trn["rise_closed_db"] < 0.05, trn
+    # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.93 / 1.26 dB on the model
+    lcef, trn = x10["bistatic"]
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.21, abs=0.006), pytest.approx(0.33, abs=0.006))
     # one window of the table's TRN field is four blocks of 256 chips: twice the L-CEF's, and the residue is 1.5 dB more
     lcef, trn = model["bistatic"]
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
@@ -208,21 +220,22 @@ def test_every_row_on_the_x10_lo(st):
     assert trn["rise_whole_field_closed_db"] - trn["rise_sim_db"] > 0.8 and trn["span_s"] > 25 * trn["reference_s"]
 
 
-def test_the_x10_lo_is_the_vendored_profile_and_the_table_does_not_use_it():
+def test_the_tables_lo_is_the_vendored_profile_and_the_model_is_the_row_beside():
     import numpy as np
 
     from jcas60 import config, frontend
     fe = config.setup().fe
-    assert fe.pn_profile is None and fe is frontend.shared()                       # law 2: the table's one instance is untouched
-    x = frontend.with_x10_lo(fe)
-    assert float(x.pn_dbchz(1e6)) == pytest.approx(-98.5, abs=0.1) and float(x.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
-    assert float(x.pn_dbchz(1.0)) == float(x.pn_dbchz(100.0)) and float(fe.pn_dbchz(1e6)) == pytest.approx(-93.0, abs=0.05)
-    assert np.all(np.diff(x.pn_profile[0]) > 0) and dataclass_fields_equal(fe, x)
+    assert fe.pn_profile is not None and fe is frontend.shared()                   # law 2: the table's one instance
+    assert float(fe.pn_dbchz(1e6)) == pytest.approx(-98.5, abs=0.1) and float(fe.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
+    assert float(fe.pn_dbchz(1.0)) == float(fe.pn_dbchz(100.0)) and np.all(np.diff(fe.pn_profile[0]) > 0)      # held flat below the file's first offset
+    m = frontend.with_model_lo(fe)
+    assert m.pn_profile is None and m.pn_basis is fe.pn_psd0_dbchz and float(m.pn_dbchz(1e6)) == pytest.approx(-93.0, abs=0.05)
+    assert dataclass_fields_equal(fe, m) and frontend.shared() is fe               # the instance itself is untouched
 
 
 def dataclass_fields_equal(a, b) -> bool:
     import dataclasses
-    return all(getattr(a, f.name) == getattr(b, f.name) for f in dataclasses.fields(a) if f.name != "pn_profile")
+    return all(getattr(a, f.name) == getattr(b, f.name) for f in dataclasses.fields(a) if not f.name.startswith("pn_") or f.name in ("pn_psd0_dbchz", "pn_f_pole_hz", "pn_f_zero_hz"))
 
 
 # ----------------------------------------------------------------------------- 8. the bistatic rows' synchronisation
@@ -314,7 +327,7 @@ def test_what_a_strong_target_leaves_in_doppler_and_a_static_reflector(st):
     lv = [r["closed_db"] for r in moving["rows"]]
     assert lv == sorted(lv, reverse=True) and lv[0] > -32.0 and lv[1] < -48.0     # the window's sidelobes, falling away
     cl = sec["clutter"]
-    assert abs(cl["rise_sim_db"] - cl["rise_closed_db"]) < 0.2 and cl["rise_closed_db"] == pytest.approx(1.08, abs=0.006)
+    assert abs(cl["rise_sim_db"] - cl["rise_closed_db"]) < 0.2 and cl["rise_closed_db"] == pytest.approx(0.24, abs=0.006)
     assert abs(cl["snr_linear_db"] - cl["snr_alone_db"]) < 0.1                     # an ideal LO: the reflector costs the mover nothing
 
 
@@ -383,22 +396,24 @@ def test_both_measured_curves_bend_more_gently_than_the_placeholder(st):
     assert kn["table"]["compression_over_db"] == pytest.approx(2.33, abs=0.006) and kn["table"]["compression_over_db"] < kn["placeholder"]["compression_over_db"]
 
 
-def test_law4_a_gentler_knee_hands_the_binding_criterion_to_the_phase_noise(st):
-    """The placeholder's row is bound by compression; the table's own knee and both curves' leave the LO's phase noise
-    binding.  The table's row is the receiver curve's knee at the ADC's rate (41.90 dB); the curve's own row is the
-    same knee at 4 samples a chip (41.93 dB) -- 0.03 dB of rate, section 1."""
+def test_law4_on_the_tables_lo_compression_binds_at_the_receivers_knee_and_the_placeholders(st):
+    """On the table's LO the phase noise needs 39.02 dB, so compression binds at the placeholder's knee and at the
+    table's own (the receiver curve's); only the amplifier curve's gentle knee leaves another criterion binding, the
+    ADC's.  (On the model the ay rows stood on until 2026-12-05 the phase noise, 42.98 dB, bound every row but the
+    placeholder's.)  The table's row is the receiver curve's knee at the ADC's rate (41.90 dB); the curve's own row
+    is the same knee at 4 samples a chip (41.93 dB) -- 0.03 dB of rate, section 1."""
     kn = st["knee"]
     ph, tb = kn["placeholder"], kn["table"]
     assert ph["binding"] == "in-band compression" and ph["need_db"] == pytest.approx(43.24, abs=0.006)
-    assert tb["binding"] == "LO phase noise on the leakage" and tb["need_compression_db"] == pytest.approx(41.90, abs=0.006)
-    assert tb["need_db"] == tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(42.98, abs=0.006)
-    for r, want in zip(kn["rows"], (35.45, 41.93)):
+    assert tb["binding"] == "in-band compression" and tb["need_db"] == tb["need_compression_db"] == pytest.approx(41.90, abs=0.006)
+    assert tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(39.02, abs=0.006)
+    for r, want, binding in zip(kn["rows"], (35.45, 41.93), ("ADC quantisation", "in-band compression")):
         q = r["roads"]
         assert q["need_closed_db"] == pytest.approx(want, abs=0.006) and abs(q["need_sim_db"] - q["need_closed_db"]) < 0.3      # law 4
-        assert r["binding"] == "LO phase noise on the leakage" and r["need_db"] == ph["need_pn_db"]
+        assert r["binding"] == binding and r["need_db"] == pytest.approx(max(want, 39.88), abs=0.006)
         assert q["ghost_sim_db"] < q["ghost_closed_db"] and q["ghost_sim_db"] > kn["isolation_best_db"]     # the bound; and 40 dB still shows the ghost
     assert abs(kn["rows"][1]["roads"]["need_closed_db"] - tb["need_compression_db"]) < 0.05
-    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(7.02, abs=0.006)
+    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(8.10, abs=0.006)
 
 
 def test_the_tables_knee_is_the_measured_receivers_the_one_fmcw_radar_reads(st):

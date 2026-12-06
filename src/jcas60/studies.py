@@ -25,9 +25,10 @@ where it draws a conclusion (law 4):
    what a dither buys and costs.
 6. :func:`leakage_paths` -- the leakage's delay as a variable, and a near
    reflector as a second path whose phase-noise residue adds in amplitude.
-7. :func:`same_lo` -- every row on one LO: fmcw_radar's own report of its
-   x10-LO config next to its default's, and the ay rows' phase-noise terms
-   with that LO's profile in the place of the model.
+7. :func:`same_lo` -- every row on one LO (the table's, mmw60_trx's x10 LO
+   file), beside what each stood on before: fmcw_radar's report of its
+   default config (its own ADPLL) next to row A's, and the ay rows'
+   phase-noise terms on the TGad evaluation model.
 8. :func:`bistatic_sync` -- what the two devices' leftover carrier offset
    costs inside a packet, and the direct path's phase noise on the TRN field.
 9. :func:`range_window` -- the range response with the window row A's range
@@ -384,14 +385,17 @@ def _bistatic_pn_read(sv, bench, field, sim) -> dict:
 
 
 def same_lo(s, bench) -> dict:
-    sx = dataclasses.replace(s, fe=FE.with_x10_lo(s.fe))
+    """The table's LO (one file for every row) and, beside it, what each row stood on until 2026-12-05: the ay rows
+    on the TGad evaluation model, row A on fmcw_radar's own ADPLL (its default config's report)."""
+    sm = dataclasses.replace(s, fe=FE.with_model_lo(s.fe))
     eirp = R.readings(s)[0].eirp_dbm
-    rep = {"default": A.report(), "x10lo": A.variant("x10lo")["report"]}
+    rep = {"table": A.report(), "adpll": A.variant("adpll")["report"]}
     a = {k: {"lo_source": r["radar"]["lo_source"], "snr_cell_db": r["detection"]["snr_cell_db"], "lo_rms_rad": r["phase_noise"]["lo_rms_rad"],
              "pn_mean_cell_dbc": r["phase_noise"]["mean_cell_dbc"], "pn_local_cell_dbc": r["phase_noise"]["local_cell_dbc"]} for k, r in rep.items()}
+    a["inputs_equal"] = rep["table"]["inputs"] == rep["adpll"]["inputs"]
     iso = s.fe.isolation_db[-1][1].value
     rows = []
-    for name, sv in (("the model the table's rows use", s), ("mmw60_trx's x10 LO", sx)):
+    for name, sv in (("the table's: mmw60_trx's x10 LO", s), ("beside: the TGad evaluation model", sm)):
         sim = W.Simulator(sv)
         cost = B.monostatic_cost(sv, eirp, sim.unit_envelope(sv.leak_delay_s.value))
         link = B.link(sv, "monostatic", eirp)
@@ -895,11 +899,13 @@ def render(t: dict | None = None) -> str:
     w(f"      floor rise with it: closed {rf['rise_closed_db']:.2f} dB / simulated {rf['rise_sim_db']:.2f} dB (without it: {rf['rise_alone_closed_db']:.2f} dB)")
     w("")
     lo = t["lo"]
-    w("== 7. every row on one LO: mmw60_trx's x10 LO in the place of each row's own (the table keeps fmcw_radar's default config) ==")
-    for k, label in (("default", "A   fmcw_radar's default config"), ("x10lo", "A'  its radar_60g_x10lo.yaml")):
+    w("== 7. every row on one LO (mmw60_trx's x10 LO: the table's), beside what each row stood on before: the TGad evaluation model for the ay rows, its own ADPLL for row A ==")
+    for k, label in (("table", "A   its radar_60g_x10lo.yaml"), ("adpll", "A'  its default config")):
         r = lo["row_a"][k]
         w(f"  {label:32s} SNR(cell) {r['snr_cell_db']:.2f} dB; LO {r['lo_rms_rad']:.3f} rad rms; phase-noise floor of the map: mean {r['pn_mean_cell_dbc']:.1f} dBc, "
           f"at the target {r['pn_local_cell_dbc']:.1f} dBc   ({r['lo_source']})")
+    w(f"  A and A' are one radar: their inputs are {'equal' if lo['row_a']['inputs_equal'] else 'NOT EQUAL'} and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, "
+      "which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)")
     w(f"  the ay rows (communication limit; floor rises at {lo['isolation_db']:g} dB of isolation for B, on the direct path for C):")
     w(f"{'LO':>44s} {'L(1 MHz)':>10s} {'L(100 MHz)':>11s} {'B: residue':>12s} {'isolation for 1 dB':>20s} {'of all three':>14s} {'floor rise closed / sim':>26s} "
       f"{'C, L-CEF: closed / sim':>24s} {'C, TRN field: closed / sim':>28s}")

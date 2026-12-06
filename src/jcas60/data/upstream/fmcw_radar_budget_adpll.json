@@ -1,7 +1,7 @@
 {
  "_provenance": {
-  "command": "python tools/budget_report.py configs/radar_60g_x10lo.yaml --json <out>",
-  "config": "configs/radar_60g_x10lo.yaml",
+  "command": "python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>",
+  "config": "configs/radar_60g_sensing.yaml",
   "repo": "fmcw_radar",
   "sha": "317beae11544c7860039ea5247f69e0af27dda7c"
  },
@@ -188,79 +188,79 @@
    "correlation_length_range": 7.777777777777778,
    "cut_correlation": 0.015117294638725683,
    "false_alarm_cells_per_frame": 10.45096731176793,
-   "ghost_detections_per_frame": 0.5236080538960166,
+   "ghost_detections_per_frame": 0.18384625897914908,
    "ghosts": [
     {
-     "floor_dbc": -43.13500386074707,
-     "in_view": false,
-     "level_dbc": -34.072575267682005,
-     "level_map_dbc": -34.072575267682005,
-     "noise_shift_db": 0.0,
-     "offset_m": -10.305365743749999,
-     "pd": 0.4037414462702014,
-     "pn_floor_dbc": -79.3272306031455,
-     "range_m": -5.305365743749999,
-     "snr_db": 9.062428593065064
-    },
-    {
-     "floor_dbc": -43.115852977303646,
+     "floor_dbc": -43.0649470008137,
      "in_view": true,
-     "level_dbc": -35.18795936921869,
-     "level_map_dbc": -35.18795936921869,
+     "level_dbc": -37.2708083398627,
+     "level_map_dbc": -37.2708083398627,
      "noise_shift_db": 0.0,
      "offset_m": 2.8105542937499997,
-     "pd": 0.24785340907593909,
-     "pn_floor_dbc": -66.45142080821105,
+     "pd": 0.08403315086191858,
+     "pn_floor_dbc": -64.9209148008927,
      "range_m": 7.81055429375,
-     "snr_db": 7.927893608084958
+     "snr_db": 5.794138660951006
     },
     {
-     "floor_dbc": -43.115852977303646,
+     "floor_dbc": -43.09202082559903,
+     "in_view": false,
+     "level_dbc": -37.444495720180136,
+     "level_map_dbc": -37.444495720180136,
+     "noise_shift_db": 0.0,
+     "offset_m": -10.305365743749999,
+     "pd": 0.07767231002590295,
+     "pn_floor_dbc": -78.18297801253479,
+     "range_m": -5.305365743749999,
+     "snr_db": 5.647525105418893
+    },
+    {
+     "floor_dbc": -43.0649470008137,
      "in_view": true,
-     "level_dbc": -35.474895114357196,
-     "level_map_dbc": -35.474895114357196,
+     "level_dbc": -37.47025992368633,
+     "level_map_dbc": -37.47025992368633,
      "noise_shift_db": 0.0,
      "offset_m": -2.8105542937499997,
-     "pd": 0.21647031586900956,
-     "pn_floor_dbc": -66.45142080821105,
+     "pd": 0.07549454038906706,
+     "pn_floor_dbc": -64.9209148008927,
      "range_m": 2.1894457062500003,
-     "snr_db": 7.6409578629464505
+     "snr_db": 5.594687077127375
     },
     {
-     "floor_dbc": -43.11188375084004,
+     "floor_dbc": -43.061890565395515,
      "in_view": true,
-     "level_dbc": -37.9641397016512,
-     "level_map_dbc": -37.9641397016512,
+     "level_dbc": -39.55805449197088,
+     "level_map_dbc": -39.55805449197088,
      "noise_shift_db": 0.0,
-     "offset_m": 4.68425715625,
-     "pd": 0.05928432895106797,
-     "pn_floor_dbc": -65.67013263195824,
-     "range_m": 9.68425715625,
-     "snr_db": 5.147744049188844
+     "offset_m": 8.43166288125,
+     "pd": 0.024318567728163442,
+     "pn_floor_dbc": -64.47575422276151,
+     "range_m": 13.43166288125,
+     "snr_db": 3.5038360734246368
     },
     {
-     "floor_dbc": -43.11288665991887,
+     "floor_dbc": -43.058354710148734,
      "in_view": false,
-     "level_dbc": -37.965441264486294,
-     "level_map_dbc": -37.965441264486294,
+     "level_dbc": -39.728617983848785,
+     "level_map_dbc": -39.728617983848785,
      "noise_shift_db": 0.0,
-     "offset_m": -15.9358428455625,
-     "pd": 0.05927472235551231,
-     "pn_floor_dbc": -65.85473346402141,
-     "range_m": -10.9358428455625,
-     "snr_db": 5.147445395432577
+     "offset_m": -14.052771468749999,
+     "pd": 0.022154180008989978,
+     "pn_floor_dbc": -64.01161930326636,
+     "range_m": -9.052771468749999,
+     "snr_db": 3.3297367262999487
     },
     {
-     "floor_dbc": -43.1216827204336,
+     "floor_dbc": -43.08265866042606,
      "in_view": false,
-     "level_dbc": -38.36148222417893,
-     "level_map_dbc": -38.36148222417893,
+     "level_dbc": -39.7311999141821,
+     "level_map_dbc": -39.7311999141821,
      "noise_shift_db": 0.0,
-     "offset_m": -12.179068606249999,
-     "pd": 0.04802544532255627,
-     "pn_floor_dbc": -67.93367058051668,
-     "range_m": -7.179068606249999,
-     "snr_db": 4.760200496254669
+     "offset_m": -8.43166288125,
+     "pd": 0.022412850965354676,
+     "pn_floor_dbc": -69.16906712421387,
+     "range_m": -3.4316628812500003,
+     "snr_db": 3.3514587462439636
     }
    ],
    "ghosts_vouched": true,
@@ -277,7 +277,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 43.13604765241457,
+   "snr_look_db": 43.09336592954295,
    "snr_pd90_db": 12.239994299053524,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -718,30 +718,32 @@
   "leakage": null,
   "nonlinearity": {
    "engine": "event",
+   "ghost_chirps": 63,
+   "ghost_limit_dbc": -57.195947276548296,
    "ghosts": [
     [
-     -10.305365743749999,
-     -34.072575267682005
+     2.8105542937499997,
+     -37.2708083398627
     ],
     [
-     2.8105542937499997,
-     -35.18795936921869
+     -10.305365743749999,
+     -37.444495720180136
     ],
     [
      -2.8105542937499997,
-     -35.474895114357196
+     -37.47025992368633
     ],
     [
-     4.68425715625,
-     -37.9641397016512
+     8.43166288125,
+     -39.55805449197088
     ],
     [
-     -15.9358428455625,
-     -37.965441264486294
+     -14.052771468749999,
+     -39.728617983848785
     ],
     [
-     -12.179068606249999,
-     -38.36148222417893
+     -8.43166288125,
+     -39.7311999141821
     ]
    ],
    "ghosts_quiet": [
@@ -776,6 +778,8 @@
    "phase_peak_rad": 0.47024647418321186,
    "phase_rms_rad": 0.13257208235169543,
    "ramp": 2,
+   "tdc_jitter_s": 1e-12,
+   "tdc_res_s": 1.22e-11,
    "width_3db_m": 0.05343183795229936,
    "width_rayleigh_m": 0.06105272762834488
   },
@@ -784,63 +788,63 @@
     {
      "map_shift_db": 0.0,
      "offset_m": 0.1,
-     "per_bin_dbc": -71.44222127876871,
-     "per_cell_dbc": -87.74310842805077,
-     "per_cell_map_dbc": -87.74310842805077
+     "per_bin_dbc": -68.45299850644174,
+     "per_cell_dbc": -84.7538856557238,
+     "per_cell_map_dbc": -84.7538856557238
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.25,
-     "per_bin_dbc": -69.29353622152752,
-     "per_cell_dbc": -85.59442337080958,
-     "per_cell_map_dbc": -85.59442337080958
+     "per_bin_dbc": -67.15408977196957,
+     "per_cell_dbc": -83.45497692125163,
+     "per_cell_map_dbc": -83.45497692125163
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.5,
-     "per_bin_dbc": -65.34425462009602,
-     "per_cell_dbc": -81.64514176937809,
-     "per_cell_map_dbc": -81.64514176937809
+     "per_bin_dbc": -64.08063996664417,
+     "per_cell_dbc": -80.38152711592623,
+     "per_cell_map_dbc": -80.38152711592623
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 1.0,
-     "per_bin_dbc": -59.390462054611596,
-     "per_cell_dbc": -75.69134920389365,
-     "per_cell_map_dbc": -75.69134920389365
+     "per_bin_dbc": -58.36143160922149,
+     "per_cell_dbc": -74.66231875850355,
+     "per_cell_map_dbc": -74.66231875850355
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 2.0,
-     "per_bin_dbc": -52.25812962178562,
-     "per_cell_dbc": -68.55901677106768,
-     "per_cell_map_dbc": -68.55901677106768
+     "per_bin_dbc": -50.89288631490899,
+     "per_cell_dbc": -67.19377346419105,
+     "per_cell_map_dbc": -67.19377346419105
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 5.0,
-     "per_bin_dbc": -49.406871328813075,
-     "per_cell_dbc": -65.70775847809513,
-     "per_cell_map_dbc": -65.70775847809513
+     "per_bin_dbc": -47.742437540415196,
+     "per_cell_dbc": -64.04332468969726,
+     "per_cell_map_dbc": -64.04332468969726
     }
    ],
-   "lo_rms_rad": 0.27303785605466313,
-   "local_cell_dbc": -81.7519331761199,
-   "mean_cell_dbc": -66.5600226132622,
+   "lo_rms_rad": 0.3194498511809367,
+   "local_cell_dbc": -80.43002980188781,
+   "mean_cell_dbc": -64.95147076758879,
    "notes": [
-    "The noise is a file's, the chirp is this library's two-point ADPLL's: the generator's TDC and DCO quantisation is added to the file's profile (the cycle-accurate chirp curve carries it, the file does not)."
+    "TDC dead zone: integer-N (FCW 150) with 0.09 TDC bins of RMS dither at its input, under 0.5.  The loop parks inside one bin and cannot see the DCO drift there, so tdc_quant's white t_res^2/12 is not supported: simulate() can read up to ~20 dB more below the loop bandwidth (measured +16.9 dB at 0.08 bin, but +0.3 dB for the stock loop at 0.20 bin -- the size depends on the loop, so compare with simulate()).  A frequency ramp moves the TDC across bins but does not dither it: under 0.5 bin the quantization error then repeats with the ramp, which simulate() notes.  Not applicable in fractional-N.  TDC jitter of ~0.5 bin or more dithers the TDC, and so does TDCConfig.dither_lsb (subtractive, adds no noise): its RMS counts in the figure above, 0.29 bin per LSB, so 2 LSB or more clears this note.  1 LSB is not enough when a DCO period is not a whole number of codes (measured +2.4..+2.9 dB at 5.46 codes per period, 3 LSB within 0.8 dB)."
    ],
    "parked": {
-    "dead_zone_center": null,
-    "dead_zone_idle": null,
-    "dither_bins": null,
-    "fcw_center": null,
-    "fcw_idle": null,
+    "dead_zone_center": true,
+    "dead_zone_idle": true,
+    "dither_bins": 0.08892143880813512,
+    "fcw_center": 150.0,
+    "fcw_idle": 145.0,
     "idle_fraction": 0.0,
     "idle_s": 0.0,
-    "known": false
+    "known": true
    },
-   "residual_rms_rad": 0.06962124653251818
+   "residual_rms_rad": 0.08397490771349646
   },
   "radar": {
    "adc_bits": 12,
@@ -856,7 +860,7 @@
    "lo_fref_mhz": 100.0,
    "lo_loop_bw_mhz": 1.0,
    "lo_mult": 4,
-   "lo_source": "pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())",
+   "lo_source": "vendored ADPLL analyze() at 15 GHz x4, the DCO alone above fref/2 (source: assumed)",
    "max_range_m": 14.9896229,
    "max_velocity_mps": 12.491352416666667,
    "n_chirps": 64,

@@ -2,7 +2,7 @@
 
 Five rows on one target and one set of front-end numbers:
 
-    A        fmcw_radar's default radar, as it reports itself (nothing recomputed);
+    A        fmcw_radar's radar on the table's LO (its radar_60g_x10lo.yaml), as it reports itself (nothing recomputed);
     B        the ay single-carrier Golay training field, monostatic -- under the communication limit and
              under the radar limit (the rule does not say which applies: both are rows);
     C        the same, bistatic -- under both limits.
@@ -22,6 +22,7 @@ from . import ENGINE_BANNER, WORDING, __version__
 from . import bf
 from . import budget as B
 from . import fmcw_row as A
+from . import frontend as FE
 from . import regulatory as R
 from . import sources as S
 from . import wavesim as W
@@ -47,7 +48,8 @@ def row_a() -> dict:
     rate = R.comm_rate_mbps()
     frac = derive(on.value / period.value, "frame_on_s / frame_period_s", on, period)
     return {
-        "name": "A  FMCW (fmcw_radar default)", "limit": "radar limit", "kind": "monostatic",
+        "name": "A  FMCW (fmcw_radar, x10 LO)", "limit": "radar limit", "kind": "monostatic",
+        "lo": row_a_lo(),
         "bandwidth_hz": N(A.get("radar.sweep_ghz") * 1e9, "assumed", "fmcw_radar report: radar.sweep_ghz", "Hz"),
         "range_res_m": A.rep("radar.range_res_rect_m", unit="m"),
         "range_width_m": A.rep("radar.range_res_m", unit="m"), "range_window": A.get("radar.range_window"),
@@ -306,10 +308,22 @@ def bistatic_block(s: Setup, bench: _Bench, reading: R.Reading) -> dict:
             "pn_rise_sim_db": pn["floor_dbm"] - lin["floor_dbm"], "pn_snr_change_db": pn["snr_db"] - lin["snr_db"]}
 
 
+def row_a_lo() -> dict:
+    """Row A's LO as its report states it, held against the table's (law 2): the file's name and what the file says it
+    is must both be in the report's ``radar.lo_source``; what follows them there is what making the chirp adds."""
+    fe = FE.shared()
+    src = str(A.get("radar.lo_source"))
+    head, _, added = src.partition(";")
+    return {"source": src, "same_file": head.startswith(fe.pn_name + ":") and fe.pn_origin in head, "added": added.strip(),
+            "rms_rad": float(A.get("phase_noise.lo_rms_rad")), "quoted_at_hz": S.num(FE.LO + "#quoted_at_hz").value}
+
+
 def a_leakage() -> dict:
     """Row A's leakage, as fmcw_radar reports it for its default radar with the leakage model on and the IF high-pass
     an FMCW radar meets it with (``radar_60g_sensing_leakage.yaml``, fmcw_radar#44: three config fields differ from the
-    default's, the nine inputs do not), and the same without the filter.  Nothing is recomputed; tags are the report's."""
+    default's, the nine inputs do not), and the same without the filter.  Nothing is recomputed; tags are the report's.
+    That config is on fmcw_radar's own ADPLL, not on the table's LO (it has none with both): ``lo_source`` says so and
+    the table prints it.  What is read here -- levels, compression, ADC headroom -- has no LO in it in that report."""
     rep = A.variant("leakage")
     k = rep["report"]["leakage"]
     where = f"fmcw_radar report ({rep['_provenance']['config']}): leakage."
@@ -320,7 +334,8 @@ def a_leakage() -> dict:
             v = v[part]
         return Num(float(v), tag, where + path, unit, "assumed" if tag == "derived" else "")
     cond = Num(float(rep["report"]["compliance"]["conducted_dbm"]), "derived", "fmcw_radar report: compliance.conducted_dbm", "dBm", "assumed")
-    out = {"config": rep["_provenance"]["config"], "inputs_equal_default": rep["report"]["inputs"] == A.report()["inputs"],
+    out = {"config": rep["_provenance"]["config"], "inputs_equal_row_a": rep["report"]["inputs"] == A.report()["inputs"],
+           "lo_source": rep["report"]["radar"]["lo_source"], "on_row_a_lo": rep["report"]["radar"]["lo_source"] == A.get("radar.lo_source"),
            "conducted_dbm": cond, "isolation_db": num("isolation_db", "dB", k["isolation_source"]),
            "path_delay_s": num("path_delay_s", "s", k["path_delay_source"]), "beat_hz": num("beat_hz", "Hz"),
            "level_rx_dbm": num("level_rx_dbm", "dBm"), "criterion_db": num("snr_loss_criterion_db", "dB", "assumed"), "cases": []}
@@ -530,9 +545,11 @@ def render(t: dict | None = None) -> str:
       f"{fe.backoff_db(a['cap_dbm']).value:g} dB")
     for label, iso in fe.isolation_db:
         w(f"  {'TX-RX isolation [dB]':38s} {iso.show('g'):>16s}   {label} ({iso.ref})")
-    w(f"  {'LO phase noise':38s} ay rows: PSD0 {fe.pn_psd0_dbchz.show('g')} dBc/Hz, pole {fe.pn_f_pole_hz.value / 1e6:g} MHz, zero {fe.pn_f_zero_hz.value / 1e6:g} MHz "
-      f"({fe.pn_dbchz(1e6):.1f} dBc/Hz at 1 MHz; {fe.pn_psd0_dbchz.ref.partition('#')[0]}). NOT the same in row A: its LO is fmcw_radar's chirping ADPLL "
-      f"({A.get('radar.lo_dco_ghz'):g} GHz x {A.get('radar.lo_mult')}), the one front-end number the rows do not share")
+    lo = a["lo"]
+    w(f"  {'LO phase noise':38s} one file for every row: mmw60_trx's x10 LO, {fe.pn_name} ({fe.pn_file.show('.1f')} dBc/Hz at {lo['quoted_at_hz'] / 1e6:g} MHz; "
+      f"{fe.pn_file.ref.partition('#')[0]}); row A's report {'names the same file' if lo['same_file'] else 'DOES NOT NAME THAT FILE'}")
+    w(f"  {'':38s} what the rows still do not share: row A's chirp comes out of a modulated synthesiser ({A.get('radar.lo_dco_ghz'):g} GHz x {A.get('radar.lo_mult')}), and its report lays "
+      f"over the file \"{lo['added']}\" -- LO {lo['rms_rad']:.3f} rad rms as it reports; the ay rows' fixed LO has no such term")
     w("")
     w("== 1. resolution and ambiguity ==")
     w(f"{'row':34s} {'bandwidth':>22s} {'c/2B':>22s} {'-3 dB width as processed':>42s} {'clean range':>24s} {'velocity res.':>24s} {'unambiguous v':>26s}")
@@ -591,7 +608,7 @@ def render(t: dict | None = None) -> str:
         tp = r["two_paths"]
         if tp is None:
             w(f"{r['name']:34s} {r['limit']:>20s} {'—':>22s} {'—':>22s} {r['paths_delta_db'].value:+10.2f} dB {'':>10s} {'':>26s} {'':>9s}  "
-              f"fmcw_radar's own two engines (time - statistical), from its example 00 as printed")
+              f"fmcw_radar's own two engines (time - statistical), from its example 00 as printed (its default config: this radar on its own ADPLL; it prints no such line on the table's LO)")
             continue
         w(f"{r['name']:34s} {r['limit']:>20s} {tp['closed_grid_db'].value:19.2f} dB {tp['sim_db'].value:19.2f} dB {r['paths_delta_db'].value:+10.2f} dB "
           f"{tp['straddle_db'].value:7.2f} dB {format(tp['range_read_m'], '.3f') + ' m, ' + format(tp['velocity_read_mps'], '+.2f') + ' m/s':>26s} "
@@ -619,8 +636,9 @@ def render(t: dict | None = None) -> str:
     for r in (rows[0], rows[1], rows[3]):
         w(f"{r['name']:34s} {_n(r['adc_fs_hz'], 'g', 1e-6) + ' MS/s':>26s} {r['adc_channels']:>14s} {_n(r['adc_bits'], '.2f'):>26s}   {r['adc_bits_what']}")
     al = t["a_leakage"]
-    w(f"  A: its leakage budget is {'not in its default report (the model is off in that config)' if a['leakage'] is None else 'in its report'}; fmcw_radar reports it for the same radar with the model on "
-      f"({al['config']}; the nine inputs {'equal' if al['inputs_equal_default'] else 'DO NOT equal'} the default's):")
+    w(f"  A: its leakage budget is {'not in its report (the model is off in that config)' if a['leakage'] is None else 'in its report'}; fmcw_radar reports it for the same radar with the model on "
+      f"({al['config']}; the nine inputs {'equal' if al['inputs_equal_row_a'] else 'DO NOT equal'} row A's; "
+      + ("on row A's LO" if al['on_row_a_lo'] else "on fmcw_radar's own ADPLL, not the table's LO -- it has no config with both; the lines read here are levels, compression and ADC headroom") + "):")
     w(f"      conducted {al['conducted_dbm'].value:g} dBm, isolation {al['isolation_db'].show('g')} dB, leakage {al['level_rx_dbm'].value:g} dBm at the receiver, "
       f"path delay {al['path_delay_s'].value * 1e9:g} ns {al['path_delay_s'].label}: it beats at {al['beat_hz'].value / 1e3:g} kHz")
     for c in al["cases"]:
@@ -628,9 +646,11 @@ def render(t: dict | None = None) -> str:
           f"isolation for {al['criterion_db'].value:g} dB of SNR: {c['need_db'].value:.2f} dB ({c['spare_db'].value:+.2f} dB against the {al['isolation_db'].value:g} dB) -- leakage allowed {c['leak_allowed_dbm'].value:.2f} dBm")
     b0 = t["monostatic"][0]["cost"]
     b_comp = b0.conducted_dbm.value - b0.need_compression_db.value
+    by_comp = b0.need_db.value == b0.need_compression_db.value
     w(f"      beside row B ({t['monostatic'][0]['reading']}): isolation {b0.need_db.value:.2f} dB at {b0.conducted_dbm.value:g} dBm conducted, set by the {b0.binding} -- leakage allowed "
-      f"{b0.conducted_dbm.value - b0.need_db.value:.2f} dBm; by compression alone {b0.need_compression_db.value:.2f} dB -- {b_comp:.2f} dBm.  "
-      f"Without its filter the FMCW receiver, bound by compression, allows {al['cases'][1]['leak_allowed_dbm'].value - b_comp:+.2f} dB against the latter (the same knee in both); "
+      f"{b0.conducted_dbm.value - b0.need_db.value:.2f} dBm" + ("" if by_comp else f"; by compression alone {b0.need_compression_db.value:.2f} dB -- {b_comp:.2f} dBm") + ".  "
+      f"Without its filter the FMCW receiver, bound by compression, allows {al['cases'][1]['leak_allowed_dbm'].value - b_comp:+.2f} dB against "
+      + ("that" if by_comp else "the latter") + " (the same knee in both); "
       f"the filter is worth {al['cases'][0]['leak_allowed_dbm'].value - al['cases'][1]['leak_allowed_dbm'].value:.1f} dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo")
     for blk in t["monostatic"]:
         c = blk["cost"]
@@ -644,7 +664,7 @@ def render(t: dict | None = None) -> str:
         w(f"      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target ({gh['floor_dbc']:.1f} dBc) the isolation is "
           f"{gh['need_closed_db']:.1f} dB by the closed form (an upper bound on the image) / {gh['need_sim_db']:.1f} dB simulated")
         for ck in blk["checks"]:
-            w(f"      have {ck['isolation_db'].show('g')} dB, {ck['label']}: short by {ck['shortfall_db'].value:.1f} dB; leakage {ck['leak_dbm'].value:g} dBm; ENOB needed {ck['enob_needed'].value:.2f}")
+            w(f"      have {ck['isolation_db'].show('g')} dB, {ck['label']}: {'short by' if ck['shortfall_db'].value > 0 else 'enough, by'} {abs(ck['shortfall_db'].value):.1f} dB; leakage {ck['leak_dbm'].value:g} dBm; ENOB needed {ck['enob_needed'].value:.2f}")
             w(f"          both roads, floor rise: ADC closed {ck['adc_rise_closed_db']:.2f} dB / simulated {ck['adc_rise_sim_db']:.2f} dB; LO phase noise closed {ck['pn_rise_closed_db']:.2f} dB / simulated {ck['pn_rise_sim_db']:.2f} dB")
             w(f"          the ADC's error: thermal noise is {ck['noise_lsb']:.2f} LSB rms, {ck['repeating_share'] * 100:.0f} % of the error is the same in every packet (the closed form takes all of it for noise); "
               f"the part that is not gives a floor rise of {ck['adc_rise_varying_db']:.2f} dB, the rest is the zero-Doppler ridge")
