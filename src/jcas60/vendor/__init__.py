@@ -60,7 +60,9 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``d1c48bd972fabc693517a30d976ac85feda3739c`` (0.2.34):
+* ``fmcw_radar/`` -- fmcw_radar @ ``317beae11544c7860039ea5247f69e0af27dda7c`` (0.2.36: its
+  receiver's Rapp knee is spec_sources' fit to a measured receiver, 1.618, and
+  its report gives the chirp's occupied band as 47 CFR 2.1049 measures it):
 
   - ``processing/detection.py``, ``processing/cfar.py``,
     ``processing/windows.py`` (verbatim),
@@ -75,7 +77,9 @@ Pins
   - ``link/compliance.py`` (verbatim since fmcw_radar#42: nothing of
     fmcw_radar is imported when it loads; this library calls its
     ``check_emission`` with ``jcas60.sources.fcc_number`` as the function
-    that looks a limit up, and never its ``check(cfg)``),
+    that looks a limit up, and never its ``check(cfg)``; since 0.2.35 it also
+    takes a measured occupied band, reported beside the verdict -- this library
+    hands it none),
   - ``link/compression.py`` (verbatim; numpy only: the Rapp limiter the
     simulation puts in the receiver and the small-signal theory the closed
     form uses for the same thing),

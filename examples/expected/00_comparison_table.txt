@@ -81,61 +81,61 @@ B  ay L-CEF, monostatic            3520 [derived/assumed] MS/s    2 (I and Q)   
 C  ay L-CEF, bistatic              3520 [derived/assumed] MS/s    2 (I and Q)     9.09 [derived/assumed]   ENOB of mmw60_trx's converter model at this rate
   A: its leakage budget is not in its default report (the model is off in that config); fmcw_radar reports it for the same radar with the model on (configs/radar_60g_sensing_leakage.yaml; the nine inputs equal the default's):
       conducted 4 dBm, isolation 20 [spec] dB, leakage -16 dBm at the receiver, path delay 0.2 ns [assumed]: it beats at 8 kHz
-      with its IF high-pass  meets the out of band compression point (margin +4.0 dB), ADC headroom +36.1 dB, SNR down 0.018 dB; isolation for 1 dB of SNR: 13.58 dB (+6.42 dB against the 20 dB) -- leakage allowed -9.58 dBm
-      without the high-pass  meets the in band compression point (margin -18.0 dB), ADC headroom -3.2 dB, SNR down 7.189 dB; isolation for 1 dB of SNR: 35.58 dB (-15.58 dB against the 20 dB) -- leakage allowed -31.58 dBm
-      beside row B (communication limit): isolation 43.24 dB at 12 dBm conducted -- leakage allowed -31.24 dBm.  Without its filter the FMCW receiver allows -0.34 dB against that; the filter is worth 22.0 dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo
+      with its IF high-pass  meets the out of band compression point (margin +4.0 dB), ADC headroom +36.2 dB, SNR down 0.021 dB; isolation for 1 dB of SNR: 12.39 dB (+7.61 dB against the 20 dB) -- leakage allowed -8.39 dBm
+      without the high-pass  meets the in band compression point (margin -18.0 dB), ADC headroom -4.1 dB, SNR down 6.612 dB; isolation for 1 dB of SNR: 34.39 dB (-14.39 dB against the 20 dB) -- leakage allowed -30.39 dBm
+      beside row B (communication limit): isolation 42.98 dB at 12 dBm conducted, set by the LO phase noise on the leakage -- leakage allowed -30.98 dBm; by compression alone 41.90 dB -- -29.90 dBm.  Without its filter the FMCW receiver, bound by compression, allows -0.49 dB against the latter (the same knee in both); the filter is worth 22.0 dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo
   B, communication limit (conducted 12 dBm): isolation needed for the leakage to cost at most 1 dB of sensitivity
-      in-band compression    43.2 dB [derived/assumed]  (closed form; simulated 43.5 dB: the leakage at -31.2 dBm, +2.8 dB from the in-band P1dB; 46.0 dB puts it at P1dB itself)
+      in-band compression    41.9 dB [derived/assumed]  (closed form; simulated 42.1 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 46.0 dB puts it at P1dB itself)
       ADC quantisation       39.9 dB [derived/assumed]  (ENOB 9.09 at 3.52 GS/s, 12 dB under full scale)
       LO phase noise         43.0 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -44.4 dBc after range correlation)
-      -> 43.2 dB, set by the in-band compression
-      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-29.9 dBc) the isolation is 50.8 dB by the closed form (an upper bound on the image) / 48.7 dB simulated
-      have 20 [derived] dB, antenna arrays without EBG (low end): short by 23.2 dB; leakage -8 dBm; ENOB needed 12.39
+      -> 43.0 dB, set by the LO phase noise on the leakage
+      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-29.9 dBc) the isolation is 51.2 dB by the closed form (an upper bound on the image) / 48.5 dB simulated
+      have 20 [derived] dB, antenna arrays without EBG (low end): short by 23.0 dB; leakage -8 dBm; ENOB needed 12.39
           both roads, floor rise: ADC closed 14.18 dB / simulated 10.57 dB; LO phase noise closed 17.20 dB / simulated 17.27 dB
           the ADC's error: thermal noise is 0.06 LSB rms, 64 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 10.36 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 2): SNR closed -3.10 dB / simulated -3.17 dB (the echo itself -30.63 / -30.69 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -123.5 dBm
+          compression (limiter, p = 1.618): SNR closed -3.10 dB / simulated -3.17 dB (the echo itself -29.66 / -29.72 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -122.5 dBm
           simulation, linear receiver and ideal ADC: SNR 29.95 dB with the leakage, 29.95 dB without; with the ADC the zero-Doppler ridge at the target's range is -97.5 dBm (target -86.0 dBm, floor -116.0 dBm) and the target's peak moves +1.43 dB
-      have 40 [spec] dB, antenna arrays with EBG: short by 3.2 dB; leakage -28 dBm; ENOB needed 9.07
+      have 40 [spec] dB, antenna arrays with EBG: short by 3.0 dB; leakage -28 dBm; ENOB needed 9.07
           both roads, floor rise: ADC closed 0.97 dB / simulated 0.94 dB; LO phase noise closed 1.80 dB / simulated 1.87 dB
           the ADC's error: thermal noise is 0.58 LSB rms, 0 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 0.98 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 2): SNR closed -2.17 dB / simulated -2.25 dB (the echo itself -9.92 / -9.99 dB); image at the mirrored Doppler -11.8 dBc (closed-form bound -2.1 dBc); the target's range sidelobes -29.3 dBc; ridge -121.0 dBm
+          compression (limiter, p = 1.618): SNR closed -1.60 dB / simulated -1.67 dB (the echo itself -8.63 / -8.69 dB); image at the mirrored Doppler -13.2 dBc (closed-form bound -3.8 dBc); the target's range sidelobes -29.3 dBc; ridge -120.9 dBm
           simulation, linear receiver and ideal ADC: SNR 29.95 dB with the leakage, 29.95 dB without; with the ADC the zero-Doppler ridge at the target's range is -117.5 dBm (target -86.0 dBm, floor -116.0 dBm) and the target's peak moves +0.00 dB
   B, radar limit (conducted 10 dBm): isolation needed for the leakage to cost at most 1 dB of sensitivity
-      in-band compression    41.2 dB [derived/assumed]  (closed form; simulated 41.5 dB: the leakage at -31.2 dBm, +2.8 dB from the in-band P1dB; 44.0 dB puts it at P1dB itself)
+      in-band compression    39.9 dB [derived/assumed]  (closed form; simulated 40.1 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 44.0 dB puts it at P1dB itself)
       ADC quantisation       37.9 dB [derived/assumed]  (ENOB 9.09 at 3.52 GS/s, 12 dB under full scale)
       LO phase noise         41.0 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -44.4 dBc after range correlation)
-      -> 41.2 dB, set by the in-band compression
-      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-27.9 dBc) the isolation is 48.3 dB by the closed form (an upper bound on the image) / 46.1 dB simulated
-      have 20 [derived] dB, antenna arrays without EBG (low end): short by 21.2 dB; leakage -10 dBm; ENOB needed 12.06
+      -> 41.0 dB, set by the LO phase noise on the leakage
+      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-27.9 dBc) the isolation is 48.5 dB by the closed form (an upper bound on the image) / 45.8 dB simulated
+      have 20 [derived] dB, antenna arrays without EBG (low end): short by 21.0 dB; leakage -10 dBm; ENOB needed 12.06
           both roads, floor rise: ADC closed 12.27 dB / simulated 9.53 dB; LO phase noise closed 15.25 dB / simulated 15.32 dB
           the ADC's error: thermal noise is 0.07 LSB rms, 56 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 9.31 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 2): SNR closed -3.10 dB / simulated -3.18 dB (the echo itself -28.63 / -28.69 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -123.4 dBm
+          compression (limiter, p = 1.618): SNR closed -3.09 dB / simulated -3.18 dB (the echo itself -27.66 / -27.72 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -122.4 dBm
           simulation, linear receiver and ideal ADC: SNR 27.96 dB with the leakage, 27.96 dB without; with the ADC the zero-Doppler ridge at the target's range is -97.9 dBm (target -88.0 dBm, floor -116.0 dBm) and the target's peak moves +1.37 dB
-      have 40 [spec] dB, antenna arrays with EBG: short by 1.2 dB; leakage -30 dBm; ENOB needed 8.74
+      have 40 [spec] dB, antenna arrays with EBG: short by 1.0 dB; leakage -30 dBm; ENOB needed 8.74
           both roads, floor rise: ADC closed 0.64 dB / simulated 0.63 dB; LO phase noise closed 1.22 dB / simulated 1.29 dB
           the ADC's error: thermal noise is 0.72 LSB rms, 0 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 0.64 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 2): SNR closed -1.47 dB / simulated -1.54 dB (the echo itself -7.36 / -7.43 dB); image at the mirrored Doppler -13.5 dBc (closed-form bound -4.4 dBc); the target's range sidelobes -28.6 dBc; ridge -120.8 dBm
+          compression (limiter, p = 1.618): SNR closed -0.97 dB / simulated -1.03 dB (the echo itself -6.24 / -6.30 dB); image at the mirrored Doppler -15.5 dBc (closed-form bound -6.5 dBc); the target's range sidelobes -29.6 dBc; ridge -120.8 dBm
           simulation, linear receiver and ideal ADC: SNR 27.96 dB with the leakage, 27.96 dB without; with the ADC the zero-Doppler ridge at the target's range is -117.7 dBm (target -88.0 dBm, floor -116.0 dBm) and the target's peak moves +0.04 dB
-  B, compression at each gain setting of the receiver (rx60.radar_iwr6843_fig7_2), communication limit: 30 dB gain: NF 15.6 dB, P1dB -24 dBm, needs 33.2 dB; 36 dB gain: NF 12.2 dB, P1dB -30 dBm, needs 39.2 dB; 40 dB gain: NF 11 dB, P1dB -34 dBm, needs 43.2 dB; 44 dB gain: NF 10.5 dB, P1dB -38 dBm, needs 47.2 dB; 48 dB gain: NF 10.3 dB, P1dB -42 dBm, needs 51.2 dB
-  B, the limiter against the leakage's level (in-band P1dB -34 dBm, p = 2 [assumed]; the echo's SNR never loses more than 3.10 dB: the limiter takes the noise down with it):
+  B, compression at each gain setting of the receiver (rx60.radar_iwr6843_fig7_2), communication limit: 30 dB gain: NF 15.6 dB, P1dB -24 dBm, needs 31.9 dB; 36 dB gain: NF 12.2 dB, P1dB -30 dBm, needs 37.9 dB; 40 dB gain: NF 11 dB, P1dB -34 dBm, needs 41.9 dB; 44 dB gain: NF 10.5 dB, P1dB -38 dBm, needs 45.9 dB; 48 dB gain: NF 10.3 dB, P1dB -42 dBm, needs 49.9 dB
+  B, the limiter against the leakage's level (in-band P1dB -34 dBm, p = 1.618 [derived]; the echo's SNR never loses more than 3.10 dB: the limiter takes the noise down with it):
        leakage [dBm]   SNR closed  SNR simulated  echo closed  echo simulated  image bound [dBc]  image simulated  range sidelobes
-                 -46        -0.00          -0.00        -0.02           -0.02              -58.2            -67.3            -53.8
-                 -44        -0.00          -0.00        -0.04           -0.04              -50.2            -58.6            -53.1
-                 -42        -0.00          -0.00        -0.10           -0.10              -42.3            -50.3            -51.8
-                 -40        -0.00          -0.01        -0.25           -0.25              -34.4            -42.3            -49.2
-                 -38        -0.01          -0.02        -0.59           -0.60              -26.8            -34.6            -44.0
-                 -36        -0.07          -0.09        -1.33           -1.36              -19.6            -27.5            -37.2
-                 -34        -0.27          -0.31        -2.72           -2.76              -13.2            -21.4            -32.1
-                 -32        -0.74          -0.80        -4.82           -4.88               -8.1            -16.7            -29.2
-                 -30        -1.47          -1.54        -7.36           -7.43               -4.4            -13.5            -28.6
-                 -28        -2.17          -2.25        -9.92           -9.99               -2.1            -11.8            -29.3
-                 -26        -2.65          -2.73       -12.29          -12.36               -0.9            -10.9            -30.1
-                 -24        -2.90          -2.98       -14.48          -14.55               -0.4            -10.5            -30.7
-                 -22        -3.02          -3.09       -16.57          -16.63               -0.2            -10.4            -30.9
-      with another knee the 1 dB criterion moves (communication limit): p = 1: 37.0 dB; p = 3: 44.9 dB
+                 -46        -0.00          -0.00        -0.04           -0.04              -51.5            -60.2            -53.4
+                 -44        -0.00          -0.00        -0.08           -0.08              -45.1            -53.4            -52.6
+                 -42        -0.00          -0.00        -0.16           -0.17              -38.7            -46.8            -51.1
+                 -40        -0.00          -0.01        -0.34           -0.34              -32.4            -40.5            -48.8
+                 -38        -0.02          -0.02        -0.68           -0.69              -26.2            -34.3            -44.5
+                 -36        -0.06          -0.07        -1.33           -1.34              -20.3            -28.5            -38.9
+                 -34        -0.18          -0.21        -2.43           -2.46              -14.9            -23.2            -34.3
+                 -32        -0.47          -0.51        -4.10           -4.14              -10.3            -18.9            -31.2
+                 -30        -0.97          -1.03        -6.24           -6.30               -6.5            -15.5            -29.6
+                 -28        -1.60          -1.67        -8.63           -8.69               -3.8            -13.2            -29.3
+                 -26        -2.18          -2.25       -11.03          -11.09               -2.1            -11.8            -29.7
+                 -24        -2.59          -2.66       -13.31          -13.38               -1.1            -11.1            -30.3
+                 -22        -2.84          -2.91       -15.48          -15.54               -0.5            -10.6            -30.7
+      with another knee the 1 dB criterion moves (communication limit): p = 1: 37.0 dB; p = 2: 43.2 dB; p = 3: 44.9 dB
   the TRN rows pay the same three: the leakage (or the direct path) is at the same level whatever field is sensed on; the receiver is on for 17.5 us of TRN field a packet instead of 0.73 us of L-CEF
-  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.93 dB / simulated 0.82 dB (SNR -0.96 dB); compression at that level (closed form): SNR -0.000 dB, image bound -74.4 dBc
-  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.61 dB / simulated 0.54 dB (SNR -0.71 dB); compression at that level (closed form): SNR -0.000 dB, image bound -82.4 dBc
+  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.93 dB / simulated 0.82 dB (SNR -0.96 dB); compression at that level (closed form): SNR -0.000 dB, image bound -64.7 dBc
+  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -25.6 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.61 dB / simulated 0.54 dB (SNR -0.71 dB); compression at that level (closed form): SNR -0.000 dB, image bound -71.2 dBc
      C pays elsewhere: the two devices share no clock, so every packet's phase is taken from the direct path (simulated) and its timing and carrier offset from the preamble (not simulated)
 
 == 6. air time: 30 sensing frames a second, against a link at 4620 [derived/assumed] Mb/s (mmw60_trx's comparison table, ay_sc on channel 2) ==
@@ -197,7 +197,7 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   jcas60.packet_overhead           {'sifs_per_packet': 1}  [assumed]
   jcas60.doppler_window            hann  [assumed]
   jcas60.adc                       {'samples_per_chip': 2, 'desense_allowed_db': 1.0}  [assumed]
-  jcas60.rx_rapp_p                 2.0  [assumed]
+  jcas60.rx_rapp_p                 {'knee': 'rx60.rx_moody2023_rapp_p#p_free_gain', 'others': [1.0, 2.0, 3.0], 'placeholder': 2.0}  [assumed]
   jcas60.leakage_delay_s           1e-10  [assumed]
   jcas60.lo_phase_noise            tgad_em.pn_params 的单极点单零点模型，每台设备一个本振  [assumed]
   jcas60.target                    {'range_m': 5.0, 'velocity_mps': 2.0}  [assumed]
@@ -334,7 +334,8 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   jcas60.leakage_delay_s                                                          1e-10 [assumed]
   jcas60.packet_overhead#sifs_per_packet                                              1 [assumed]
   jcas60.rx_gain_db                                                                  40 [assumed]
-  jcas60.rx_rapp_p                                                                    2 [assumed]
+  jcas60.rx_rapp_p#knee                                                                 [assumed]
+  jcas60.rx_rapp_p#others                                                               [assumed]
   jcas60.sensing_burst#frames_per_s                                                  30 [assumed]
   jcas60.sensing_burst#interval_s                                                0.0001 [assumed]
   jcas60.sensing_burst#n_packets                                                     64 [assumed]
@@ -363,12 +364,13 @@ C  ay TRN field, bistatic                   radar limit        4.51 % ... 50 % [
   rx60.radar_iwr6843_fig7_2#nf_db                                                       [spec]
   rx60.radar_iwr6843_fig7_2#p1db_inband_dbm                                             [spec]
   rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@gain_db=40                              -34 [spec]
+  rx60.rx_moody2023_rapp_p#p_free_gain                                            1.618 [derived]
   target_rcs.deep2019_pedestrian_77g#co_pol_max_dbsm                                  5 [spec]
   target_rcs.deep2019_pedestrian_77g#co_pol_min_dbsm                                -10 [spec]
   tgad_em.pn_params#f_pole_hz                                                     1e+06 [spec]
   tgad_em.pn_params#f_zero_hz                                                     1e+08 [spec]
   tgad_em.pn_params#psd0_dbchz                                                      -90 [spec]
-  row A: fmcw_radar@d1c48bd `python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
+  row A: fmcw_radar@317beae `python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
 
 == 11. the ay sensing frame against spec_sources' 802.11bf entries, item by item (law 7; the entries are from the task groups' public documents) ==
   B     who transmits and who receives         fits                     here: one device transmits the packet and correlates its own echo

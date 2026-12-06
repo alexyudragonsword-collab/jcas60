@@ -47,24 +47,24 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 5. the monostatic row: N power amplifiers beside the receiver (each element leaks at the isolation one antenna has; antenna arrays with EBG: 40 dB) ==
    N                  limit       EIRP  SNR, no leakage   sum of powers: leakage, isolation needed, short by, SNR left    all in phase: leakage, isolation needed, short by, SNR left
-   1    communication limit  15.50 dBm         16.87 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB
-   1            radar limit  15.50 dBm         16.87 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB                 -28.00 dBm    43.24 dB   +3.24 dB    10.88 dB
-   2    communication limit  21.52 dBm         22.89 dB                 -24.99 dBm    46.25 dB   +6.25 dB    14.23 dB                 -21.98 dBm    49.26 dB   +9.26 dB    11.61 dB
-   2            radar limit  20.00 dBm         21.37 dB                 -26.51 dBm    44.73 dB   +4.73 dB    14.04 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
-   4    communication limit  27.54 dBm         28.91 dB                 -21.98 dBm    49.26 dB   +9.26 dB    17.63 dB                 -15.96 dBm    55.28 dB  +15.28 dB    12.05 dB
-   4            radar limit  20.00 dBm         21.37 dB                 -29.52 dBm    41.72 dB   +1.72 dB    16.79 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
-   8    communication limit  33.56 dBm         34.93 dB                 -18.97 dBm    52.27 dB  +12.27 dB    20.92 dB                  -9.94 dBm    61.30 dB  +21.30 dB    12.19 dB
-   8            radar limit  20.00 dBm         21.37 dB                 -32.53 dBm    38.71 dB   -1.29 dB    19.28 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
-  16    communication limit  39.58 dBm         40.95 dB                 -15.96 dBm    55.28 dB  +15.28 dB    24.09 dB                  -3.92 dBm    67.32 dB  +27.32 dB    12.22 dB
-  16            radar limit  20.00 dBm         21.37 dB                 -35.54 dBm    35.70 dB   -4.30 dB    20.61 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
-  32    communication limit  40.00 dBm         41.37 dB                 -18.55 dBm    52.69 dB  +12.69 dB    26.97 dB                  -3.50 dBm    67.74 dB  +27.74 dB    12.22 dB
-  32            radar limit  20.00 dBm         21.37 dB                 -38.55 dBm    32.69 dB   -7.31 dB    21.06 dB                 -23.50 dBm    47.74 dB   +7.74 dB    11.42 dB
-  row B (L-CEF) at 5 m, SNR on the grid, closed form with the limiter, the LO's phase noise and the ADC at once; what binds the isolation everywhere: in-band compression
+   1    communication limit  15.50 dBm         16.87 dB                 -28.00 dBm    42.98 dB   +2.98 dB    11.52 dB                 -28.00 dBm    42.98 dB   +2.98 dB    11.52 dB
+   1            radar limit  15.50 dBm         16.87 dB                 -28.00 dBm    42.98 dB   +2.98 dB    11.52 dB                 -28.00 dBm    42.98 dB   +2.98 dB    11.52 dB
+   2    communication limit  21.52 dBm         22.89 dB                 -24.99 dBm    45.99 dB   +5.99 dB    14.64 dB                 -21.98 dBm    49.00 dB   +9.00 dB    11.79 dB
+   2            radar limit  20.00 dBm         21.37 dB                 -26.51 dBm    44.47 dB   +4.47 dB    14.58 dB                 -23.50 dBm    47.48 dB   +7.48 dB    11.70 dB
+   4    communication limit  27.54 dBm         28.91 dB                 -21.98 dBm    49.00 dB   +9.00 dB    17.81 dB                 -15.96 dBm    55.02 dB  +15.02 dB    12.08 dB
+   4            radar limit  20.00 dBm         21.37 dB                 -29.52 dBm    41.46 dB   +1.46 dB    17.42 dB                 -23.50 dBm    47.48 dB   +7.48 dB    11.70 dB
+   8    communication limit  33.56 dBm         34.93 dB                 -18.97 dBm    52.01 dB  +12.01 dB    20.99 dB                  -9.94 dBm    61.05 dB  +21.05 dB    12.19 dB
+   8            radar limit  20.00 dBm         21.37 dB                 -32.53 dBm    38.45 dB   -1.55 dB    19.57 dB                 -23.50 dBm    47.48 dB   +7.48 dB    11.70 dB
+  16    communication limit  39.58 dBm         40.95 dB                 -15.96 dBm    55.02 dB  +15.02 dB    24.12 dB                  -3.92 dBm    67.07 dB  +27.07 dB    12.22 dB
+  16            radar limit  20.00 dBm         21.37 dB                 -35.54 dBm    35.44 dB   -4.56 dB    20.64 dB                 -23.50 dBm    47.48 dB   +7.48 dB    11.70 dB
+  32    communication limit  40.00 dBm         41.37 dB                 -18.55 dBm    52.43 dB  +12.43 dB    27.03 dB                  -3.50 dBm    67.48 dB  +27.48 dB    12.22 dB
+  32            radar limit  20.00 dBm         21.37 dB                 -38.55 dBm    32.43 dB   -7.57 dB    21.06 dB                 -23.50 dBm    47.48 dB   +7.48 dB    11.70 dB
+  row B (L-CEF) at 5 m, SNR on the grid, closed form with the limiter, the LO's phase noise and the ADC at once; what binds the isolation everywhere: LO phase noise on the leakage
   the N leakages are one waveform N times: they add as phasors, anywhere from nothing to all in phase, and the phases move with the beam; this library has no model of them
   both roads at N = 32, communication limit, EIRP 40.00 dBm, with the limiter, the LO's phase noise and the ADC on (no leakage: closed 41.37 dB, simulated 41.42 dB):
-    sum of powers  leakage  -18.55 dBm: closed 26.97 dB, simulated 26.90 dB, difference -0.07 dB (closed: echo -20.06 dB, phase noise +9.26 dB and ADC +6.15 dB against the thermal floor)
-    all in phase   leakage   -3.50 dBm: closed 12.22 dB, simulated 13.22 dB, difference +0.99 dB (closed: echo -35.13 dB, phase noise +24.31 dB and ADC +21.20 dB against the thermal floor)
-  the target 20 dB stronger, the same leakage: sum of powers closed 46.97 dB, simulated 46.72 dB (-0.25 dB; the floor moves +0.07 dB); all in phase closed 32.22 dB, simulated 32.11 dB (-0.11 dB; the floor moves -0.02 dB)
+    sum of powers  leakage  -18.55 dBm: closed 27.03 dB, simulated 26.95 dB, difference -0.08 dB (closed: echo -19.05 dB, phase noise +9.26 dB and ADC +6.15 dB against the thermal floor)
+    all in phase   leakage   -3.50 dBm: closed 12.22 dB, simulated 13.23 dB, difference +1.00 dB (closed: echo -34.16 dB, phase noise +24.31 dB and ADC +21.20 dB against the thermal floor)
+  the target 20 dB stronger, the same leakage: sum of powers closed 47.03 dB, simulated 46.76 dB (-0.26 dB; the floor moves +0.08 dB); all in phase closed 32.22 dB, simulated 32.11 dB (-0.11 dB; the floor moves -0.02 dB)
   so where the SNR is near 12 dB the simulated peak reads high, the floor does not: the in-phase difference is the reading, not the closed form (cairn/LOG.md, 2026-12-04)
   one transmitting and one receiving package antenna side by side have less isolation than this section takes: bgt60atr24aip 25 dB, bgt60cutr13aip 25 dB, bgt60ltr11aip 35 dB (datasheets, typ): every 'short by' above grows by 15 / 15 / 5 dB
 

@@ -49,17 +49,19 @@ def communication(s: Setup) -> Reading:
                    "none in the rule", None, None, None, "devices other than field disturbance sensors")
 
 
-def radar_check(band_hz, n_bursts: int, burst_s: float, pri_s: float, frame_period_s: float, tx_dbm: Num, gain: Num):
+def radar_check(band_hz, n_bursts: int, burst_s: float, pri_s: float, frame_period_s: float, tx_dbm: Num, gain: Num,
+                occupied_band_hz=None):
     """fmcw_radar's check on explicit numbers (``check_emission``), run twice: at full power to learn the governing
     tier's cap, then backed off to it.  The on-intervals are handed over unmerged: which gaps count as transmitting
-    is each tier's own number."""
+    is each tier's own number.  ``occupied_band_hz``: a measured occupied band (47 CFR 2.1049), reported beside the
+    verdict and never part of it (fmcw_radar 0.2.35); the ay rows hand none -- theirs has not been measured that way."""
     lo, hi = band_hz
     on = _compliance.frame_intervals(n_bursts, burst_s, pri_s)
     tags = {"tx_power_dbm": tx_dbm.tag, "tx_gain_dbi": gain.tag, "tx_backoff_db": "derived"}
 
     def run(backoff_db: float):
         return _compliance.check_emission(lo, hi, tx_dbm.value, gain.value, on, number=S.fcc_number, tx_backoff_db=backoff_db,
-                                          frame_period_s=frame_period_s, sources=tags)
+                                          frame_period_s=frame_period_s, sources=tags, occupied_band_hz=occupied_band_hz)
     first = run(0.0)
     if first.eirp_cap_dbm is None:
         return first

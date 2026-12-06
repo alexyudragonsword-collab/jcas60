@@ -32,7 +32,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RECORD = REPO / "src" / "jcas60" / "data" / "upstream" / "fmcw_radar_budget.json"
-UPSTREAM = {"repo": "fmcw_radar", "sha": "d1c48bd972fabc693517a30d976ac85feda3739c",
+UPSTREAM = {"repo": "fmcw_radar", "sha": "317beae11544c7860039ea5247f69e0af27dda7c",
             "config": "configs/radar_60g_sensing.yaml",
             "command": "python tools/budget_report.py configs/radar_60g_sensing.yaml --json <out>"}
 #: other configs of the same pin, recorded beside the default's (the studies read them; row A never does)

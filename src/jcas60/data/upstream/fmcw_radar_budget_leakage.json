@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_sensing_leakage.yaml --json <out>",
   "config": "configs/radar_60g_sensing_leakage.yaml",
   "repo": "fmcw_radar",
-  "sha": "d1c48bd972fabc693517a30d976ac85feda3739c"
+  "sha": "317beae11544c7860039ea5247f69e0af27dda7c"
  },
  "report": {
   "angle": {},
@@ -41,7 +41,7 @@
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -53.679389211302336
+    "value": -53.780953664648926
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
@@ -51,7 +51,7 @@
    {
     "term": "thermal noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -122.5378460602692
+    "value": -122.63776290292299
    },
    {
     "term": "ADC quantisation noise density",
@@ -61,27 +61,27 @@
    {
     "term": "total noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -122.46063092432973
+    "value": -122.55876695458366
    },
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 68.7812417130274
+    "value": 68.77781328993473
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 27.020329122470585
+    "value": 27.016900699377913
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 43.32121627175265
+    "value": 43.317787848659975
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 46.843041452866274
+    "value": 46.8396130297736
    },
    {
     "term": "window loss",
@@ -96,12 +96,12 @@
    {
     "term": "receiver compression by the TX leakage: the echo",
     "unit": "dB",
-    "value": -0.568980183293274
+    "value": -0.6705446366398679
    },
    {
     "term": "receiver compression by the TX leakage: the thermal noise",
     "unit": "dB",
-    "value": -0.5604668812500202
+    "value": -0.6603837239038071
    },
    {
     "term": "IF high-pass at the target's beat (echo and thermal noise)",
@@ -143,7 +143,7 @@
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -53.679389211302336
+    "value": -53.780953664648926
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
@@ -153,7 +153,7 @@
    {
     "term": "thermal noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -122.5378460602692
+    "value": -122.63776290292299
    },
    {
     "term": "ADC quantisation noise density",
@@ -163,27 +163,27 @@
    {
     "term": "total noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -122.46063092432973
+    "value": -122.55876695458366
    },
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 68.7812417130274
+    "value": 68.77781328993473
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 27.020329122470585
+    "value": 27.016900699377913
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 43.32121627175265
+    "value": 43.317787848659975
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 46.843041452866274
+    "value": 46.8396130297736
    },
    {
     "term": "window loss",
@@ -198,12 +198,12 @@
    {
     "term": "receiver compression by the TX leakage: the echo",
     "unit": "dB",
-    "value": -0.568980183293274
+    "value": -0.6705446366398679
    },
    {
     "term": "receiver compression by the TX leakage: the thermal noise",
     "unit": "dB",
-    "value": -0.5604668812500202
+    "value": -0.6603837239038071
    },
    {
     "term": "IF high-pass at the target's beat (echo and thermal noise)",
@@ -218,79 +218,79 @@
    "correlation_length_range": 7.777777777777778,
    "cut_correlation": 0.015117294638725683,
    "false_alarm_cells_per_frame": 10.45096731176793,
-   "ghost_detections_per_frame": 0.18208097201952533,
+   "ghost_detections_per_frame": 0.18174729200406503,
    "ghosts": [
     {
-     "floor_dbc": -43.04545135141103,
+     "floor_dbc": -43.04204656455521,
      "in_view": true,
      "level_dbc": -37.2708083398627,
      "level_map_dbc": -37.2689845529867,
-     "noise_shift_db": 0.0017916541478947754,
+     "noise_shift_db": 0.001790919787135578,
      "offset_m": 2.8105542937499997,
-     "pd": 0.0832410246344574,
+     "pd": 0.08308922312275414,
      "pn_floor_dbc": -64.91908701039254,
      "range_m": 7.81055429375,
-     "snr_db": 5.77646679842433
+     "snr_db": 5.773062011568506
     },
     {
-     "floor_dbc": -43.073751978167195,
+     "floor_dbc": -43.070325447189795,
      "in_view": false,
      "level_dbc": -37.444495720180136,
      "level_map_dbc": -37.44403307135001,
-     "noise_shift_db": 0.000454496310807034,
+     "noise_shift_db": 0.00045430999380656137,
      "offset_m": -10.305365743749999,
-     "pd": 0.07693178629832548,
+     "pd": 0.07679005998331095,
      "pn_floor_dbc": -78.18217410035015,
      "range_m": -5.305365743749999,
-     "snr_db": 5.629718906817182
+     "snr_db": 5.626292375839782
     },
     {
-     "floor_dbc": -43.10359773290935,
+     "floor_dbc": -43.10016898909157,
      "in_view": true,
      "level_dbc": -37.47025992368633,
      "level_map_dbc": -37.52729574983393,
-     "noise_shift_db": -0.0560242113822188,
+     "noise_shift_db": -0.056001094799155604,
      "offset_m": -2.8105542937499997,
-     "pd": 0.07475057938996342,
+     "pd": 0.07461261332776417,
      "pn_floor_dbc": -65.02808236523758,
      "range_m": 2.1894457062500003,
-     "snr_db": 5.5763019830754175
+     "snr_db": 5.572873239257639
     },
     {
-     "floor_dbc": -43.04208696080137,
+     "floor_dbc": -43.03868468897431,
      "in_view": true,
      "level_dbc": -39.55805449197088,
      "level_map_dbc": -39.55590460948939,
-     "noise_shift_db": 0.0021120057742235166,
+     "noise_shift_db": 0.002111140140087997,
      "offset_m": 8.43166288125,
-     "pd": 0.0240893679951045,
+     "pd": 0.024045455553546702,
      "pn_floor_dbc": -64.47360495809355,
      "range_m": 13.43166288125,
-     "snr_db": 3.4861823513119816
+     "snr_db": 3.482780079484918
     },
     {
-     "floor_dbc": -43.038724580577636,
+     "floor_dbc": -43.03532500060471,
      "in_view": false,
      "level_dbc": -39.728617983848785,
      "level_map_dbc": -39.72663002750669,
-     "noise_shift_db": 0.0019529318140293296,
+     "noise_shift_db": 0.0019521313638568535,
      "offset_m": -14.052771468749999,
-     "pd": 0.02194639600357591,
+     "pd": 0.021906592177020533,
      "pn_floor_dbc": -64.00963693845314,
      "range_m": -9.052771468749999,
-     "snr_db": 3.312094553070949
+     "snr_db": 3.308694973098021
     },
     {
-     "floor_dbc": -43.07244170603818,
+     "floor_dbc": -43.06901923452925,
      "in_view": false,
      "level_dbc": -39.7311999141821,
      "level_map_dbc": -39.73887788269313,
-     "noise_shift_db": -0.007542547328150388,
+     "noise_shift_db": -0.007539452476099206,
      "offset_m": -8.43166288125,
-     "pd": 0.02219952595581362,
+     "pd": 0.022158969684005395,
      "pn_floor_dbc": -69.18332635005432,
      "range_m": -3.4316628812500003,
-     "snr_db": 3.3335638233450453
+     "snr_db": 3.3301413518361187
     }
    ],
    "ghosts_vouched": true,
@@ -307,7 +307,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 43.075546179182986,
+   "snr_look_db": 43.07211840513178,
    "snr_pd90_db": 12.239994299053524,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -352,18 +352,46 @@
    "max_frame_rate_hz": 31.347962383427838,
    "min_frame_period_s": 0.031899999999,
    "n_tx": 1,
+   "occupied_band": {
+    "bandwidth_hz": 3959604000.0,
+    "codified": "only the sweep condition (15.255(i)(2); 15.31(c) excepts 15.255); the occupied-bandwidth sentence is in R&O para. 62, not in the rule text",
+    "commanded_bw_hz": 4000000000.0,
+    "commanded_hi_hz": 62000000000.0,
+    "commanded_lo_hz": 58000000000.0,
+    "engine": "event",
+    "excursion_hi_hz": 0.0,
+    "excursion_lo_hz": 0.0,
+    "hi_hz": 61979801000.0,
+    "inside_commanded": true,
+    "lo_hz": 58020197000.0,
+    "margin_hi_hz": 20198999.99999976,
+    "margin_lo_hz": 20197000.0,
+    "method": "the instantaneous frequency of the chirp engine's LO over the ramps (its start-up ramp left out), the limits its quantiles in time: the spectrum of a sweep with a time-bandwidth product far above one",
+    "outside_each_limit_pct": 0.5,
+    "quantity": "occupied bandwidth (47 CFR 2.1049)",
+    "source": "spec",
+    "time_bandwidth": 400000.0,
+    "time_outside_hi_pct": 0.0,
+    "time_outside_lo_pct": 0.0,
+    "with_idle": null
+   },
+   "occupied_ghz": [
+    58.020197,
+    61.979801
+   ],
    "off_time_required_s": 0.0255,
    "readings": [
     "'Indoor', 'outdoor', 'fixed' and 'vehicular' are not defined in the rule: the config's regulatory.scenario is taken at its word.",
-    "The occupied band is taken as the commanded sweep (center +- sweep / 2); the rule does not say how it is measured, and no margin is kept for the temperature and supply range of paragraph (f).",
+    "The tiers are judged on the commanded sweep (center +- sweep / 2).  FCC 23-35 para. 62 has the occupied bandwidth of 47 CFR 2.1049 measured as part of the compliance measurements -- in the Report and Order, not in the rule's text -- and neither says that the measured band is what a tier's band is compared with.  The measured band is reported beside the verdict; for a linear sweep it lies inside the commanded one, which makes the commanded sweep the stricter reading.  No margin is kept for the temperature and supply range of paragraph (f).",
+    "The transmitter is taken to be on during the ramps only.  If it stays on through the idle time between ramps, the flyback's transient is part of the emission and the occupied band can reach the commanded edge or pass it (reported when there is idle time).",
     "An off-time counts if it is continuous for at least 2 ms; of one the 33 ms interval cuts, the part inside the interval counts.",
     "The rule does not say how several transmit channels add.  TDM: one transmitter is on at a time, the EIRP is one transmitter's.",
     "Peak EIRP is taken as tx_power_dbm - tx_backoff_db + tx_gain_dbi, peak conducted power as tx_power_dbm - tx_backoff_db; the rule gives no measurement bandwidth."
    ],
    "rule": "47 CFR 15.255(c)(2)",
    "scenario": null,
-   "snr_cell_capped_db": 43.32121627175265,
-   "snr_cell_configured_db": 43.32121627175265,
+   "snr_cell_capped_db": 43.317787848659975,
+   "snr_cell_configured_db": 43.317787848659975,
    "sources": {
     "band": "spec",
     "tx_backoff_db": "assumed",
@@ -381,11 +409,13 @@
       71.0
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": -10.0,
      "conducted_margin_db": -14.0,
      "eirp_margin_db": -4.0,
      "in_band": true,
+     "in_band_measured": true,
      "label": "default: any field disturbance sensor / radar in the band",
      "max_frame_rate_hz": null,
      "min_frame_period_s": null,
@@ -409,11 +439,13 @@
       59.4
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 6.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "57.0-59.4 GHz, indoor",
      "max_frame_rate_hz": null,
      "min_frame_period_s": null,
@@ -436,11 +468,13 @@
       59.4
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 16.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "57.0-59.4 GHz, outdoor",
      "max_frame_rate_hz": null,
      "min_frame_period_s": null,
@@ -463,11 +497,13 @@
       61.56
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": -11.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "57.0-61.56 GHz, no off-time",
      "max_frame_rate_hz": null,
      "min_frame_period_s": null,
@@ -490,11 +526,13 @@
       61.56
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 6.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "57.0-61.56 GHz, with off-time",
      "max_frame_rate_hz": 68.25938566785868,
      "min_frame_period_s": 0.0146499999995,
@@ -518,11 +556,13 @@
       64.0
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": true,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 0.0,
      "in_band": true,
+     "in_band_measured": true,
      "label": "57.0-64.0 GHz, with off-time",
      "max_frame_rate_hz": 31.347962383427838,
      "min_frame_period_s": 0.031899999999,
@@ -546,11 +586,13 @@
       64.0
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 6.0,
      "in_band": true,
+     "in_band_measured": true,
      "label": "57.0-64.0 GHz, outdoors fixed or vehicular, with off-time",
      "max_frame_rate_hz": 68.25938566785868,
      "min_frame_period_s": 0.0146499999995,
@@ -574,11 +616,13 @@
       61.5
      ],
      "bandwidth_ok": false,
+     "bandwidth_ok_measured": false,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 29.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "61.0-61.5 GHz, 500 MHz or less",
      "max_frame_rate_hz": null,
      "min_frame_period_s": null,
@@ -601,11 +645,13 @@
       64.0
      ],
      "bandwidth_ok": null,
+     "bandwidth_ok_measured": null,
      "compliant": false,
      "conducted_limit_dbm": null,
      "conducted_margin_db": null,
      "eirp_margin_db": 6.0,
      "in_band": false,
+     "in_band_measured": false,
      "label": "60-64 GHz on an unmanned aircraft, with off-time",
      "max_frame_rate_hz": 68.25938566785868,
      "min_frame_period_s": 0.0146499999995,
@@ -632,7 +678,7 @@
   "detection": {
    "pd": 1.0,
    "pfa": 0.0001,
-   "quant_share_db": 0.07721513593946838,
+   "quant_share_db": 0.0789959483393261,
    "range_at_pd": {
     "criterion": "the SNR of one look meets what the map's CA-CFAR needs for this Pd (cfar.snr_pd90_db: its threshold's fluctuation and the target's own leak into its training cells included)",
     "if_band_range_m": 14.9896229,
@@ -650,8 +696,8 @@
     "snr_limited_range_m": 28.775911468134403,
     "snr_required_db": 12.239994299053524
    },
-   "snr_cell_db": 43.32121627175265,
-   "snr_chirp_db": 27.020329122470585
+   "snr_cell_db": 43.317787848659975,
+   "snr_chirp_db": 27.016900699377913
   },
   "inputs": {
    "nf_db": {
@@ -700,15 +746,15 @@
    }
   },
   "leakage": {
-   "adc_headroom_db": 36.110114866941686,
+   "adc_headroom_db": 36.17763032576117,
    "beat_hz": 8000.0,
-   "blank_recommended_s": 3.891559777554838e-06,
+   "blank_recommended_s": 3.882673650656586e-06,
    "blank_s": 0.0,
    "hpf": true,
    "isolation_db": 20.0,
-   "isolation_needed_db": 13.58206679820205,
+   "isolation_needed_db": 12.386179631506366,
    "isolation_source": "spec",
-   "isolation_spare_db": 6.4179332017979505,
+   "isolation_spare_db": 7.613820368493634,
    "level_rx_dbm": -16.0,
    "p1db_kind": "out of band",
    "p1db_margin_db": 4.0,
@@ -739,7 +785,7 @@
     {
      "term": "direct leakage: level at the ADC",
      "unit": "dBm",
-     "value": 23.80749662818982
+     "value": 23.739981944920874
     },
     {
      "term": "direct leakage: high-pass attenuation",
@@ -749,32 +795,32 @@
     {
      "term": "direct leakage: at the ADC after the high-pass",
      "unit": "dBm",
-     "value": -32.11011483661619
+     "value": -32.17762951988513
     },
     {
      "term": "leakage through the stage ahead of the high-pass (its own compression)",
      "unit": "dB",
-     "value": -0.19250337181018037
+     "value": -0.2600180550791243
     },
     {
      "term": "receiver compression: the echo's gain",
      "unit": "dB",
-     "value": -0.568980183293274
+     "value": -0.6705446366398679
     },
     {
      "term": "receiver compression: the thermal noise's power",
      "unit": "dB",
-     "value": -0.5604668812500202
+     "value": -0.6603837239038071
     },
     {
      "term": "receiver compression: SNR",
      "unit": "dB",
-     "value": -0.008513302043253845
+     "value": -0.01016091273606079
     },
     {
      "term": "receiver compression: the echo's image about the leakage beat (at most)",
      "unit": "dBc",
-     "value": -27.072605346738705
+     "value": -26.30343445041539
     },
     {
      "term": "P1dB margin (input, worst term, out of band point)",
@@ -784,12 +830,12 @@
     {
      "term": "ADC headroom without the high-pass",
      "unit": "dB",
-     "value": -3.1635983957556633
+     "value": -4.126713369281031
     },
     {
      "term": "ADC headroom after the high-pass",
      "unit": "dB",
-     "value": 36.110114866941686
+     "value": 36.17763032576117
     },
     {
      "term": "high-pass attenuation still needed (6 dB below full scale)",
@@ -799,12 +845,12 @@
     {
      "term": "target at the ADC",
      "unit": "dBm",
-     "value": -53.679389211302336
+     "value": -53.780953664648926
     },
     {
      "term": "leakage window sidelobe at the target's cell",
      "unit": "dBc",
-     "value": -116.44638486134001
+     "value": -116.41233509126235
     },
     {
      "term": "high-pass at the target's beat",
@@ -814,7 +860,7 @@
     {
      "term": "chirp-start step at the ADC (leakage phase jump)",
      "unit": "V",
-     "value": 4.074820801690105
+     "value": 4.043270343663988
     },
     {
      "term": "high-pass time constant",
@@ -824,7 +870,7 @@
     {
      "term": "blanking recommended (step under the ADC's remaining range + 1 time constant)",
      "unit": "us",
-     "value": 3.8915597775548383
+     "value": 3.882673650656586
     },
     {
      "term": "blanking configured",
@@ -838,15 +884,15 @@
     }
    ],
    "snr_loss_criterion_db": 1.0,
-   "snr_loss_db": 0.017789174004363417,
+   "snr_loss_db": 0.021217597097034968,
    "steady_clipping": false,
    "without_hpf": {
-    "adc_headroom_db": -3.1635983957556633,
-    "isolation_needed_db": 35.58181188979461,
-    "isolation_spare_db": -15.581811889794608,
+    "adc_headroom_db": -4.126713369281031,
+    "isolation_needed_db": 34.38515543506173,
+    "isolation_spare_db": -14.385155435061733,
     "p1db_kind": "in band",
     "p1db_margin_db": -18.0,
-    "snr_loss_db": 7.188647581150462
+    "snr_loss_db": 6.612094899052195
    }
   },
   "nonlinearity": {
@@ -985,6 +1031,7 @@
    "band": "60g_sensing",
    "center_ghz": 60.0,
    "chirp_us": 100.0,
+   "doppler_window": "hann",
    "idle_us": 0.0,
    "if_bw_mhz": 4.0,
    "lo_dco_ghz": 15.0,
@@ -1031,11 +1078,11 @@
     "margin_db": null,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -53.679389211302336,
+    "ps_adc_dbm": -53.780953664648926,
     "range_m": 5.0,
     "rcs_dbsm": -10.0,
     "rcs_source": "spec",
-    "snr_cell_db": 43.32121627175265,
+    "snr_cell_db": 43.317787848659975,
     "velocity_mps": 2.0
    }
   ]

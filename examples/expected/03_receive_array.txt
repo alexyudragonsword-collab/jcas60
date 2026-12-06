@@ -29,14 +29,14 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   the direction from one frame (the combined cell at its largest, searched inside the 13.63 deg beam): rms error 0.3586 deg, mean +0.0600 deg; Cramer-Rao bound 0.3438 deg
 
 == 3. the leakage in every chain (one transmit element, N = 8; each chain at 40 dB of isolation, antenna arrays with EBG: leakage -28 dBm; limiter, LO phase noise and ADC on; 4 frames) ==
-  each chain compresses on its own: the isolation needed is one antenna's, 43.24 dB (in-band compression); the array does not relax it
-  one chain: without leakage 15.79 dB; with it, closed 9.80 dB, simulated 11.57 dB (echo -9.92 dB, phase noise -0.24 dB and ADC -3.34 dB against the thermal floor)
-  the same chain with the target 20 dB stronger: closed 29.80 dB, simulated 29.67 dB (-0.13 dB; the floor moves +0.01 dB): at 10 dB of SNR the simulated peak reads high, the floor does not
+  each chain has its own limiter and ADC: alone it needs one antenna's isolation, 42.98 dB (LO phase noise on the leakage); by compression alone 41.90 dB, and that part no combiner relaxes
+  one chain: without leakage 15.79 dB; with it, closed 10.44 dB, simulated 11.47 dB (echo -8.63 dB, phase noise -0.35 dB and ADC -3.46 dB against the thermal floor)
+  the same chain with the target 20 dB stronger: closed 30.44 dB, simulated 30.45 dB (+0.01 dB; the floor moves -0.01 dB): at 10 dB of SNR the simulated peak reads high, the floor does not
   combined, without leakage: closed 24.82 dB, simulated 24.84 dB
     the leakage comes through the combiner   as if from   left of it   SNR closed   simulated   difference
-                               at the look    20.00 deg        1.000     13.09 dB    13.46 dB     +0.37 dB
-                  on the skirt, 1 / N left    31.37 deg        0.125     18.83 dB    18.84 dB     +0.01 dB
-                         in the first null    36.30 deg        0.000     21.00 dB    20.69 dB     -0.31 dB
+                               at the look    20.00 deg        1.000     13.76 dB    14.69 dB     +0.92 dB
+                  on the skirt, 1 / N left    31.37 deg        0.125     19.47 dB    18.95 dB     -0.52 dB
+                         in the first null    36.30 deg        0.000     21.60 dB    21.23 dB     -0.37 dB
   combined, the echo adds in amplitude; each chain's thermal and ADC noise in power; the phase-noise residue is the same in every chain (one LO, one waveform) and follows the leakage
   through the combiner.  The leakage's phases across the elements are not modelled: the three rows span what they can do
 
@@ -45,12 +45,12 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   adaptive: R^-1 a, R the chains' covariance over the map's 11200 floor cells (no ridge, no leakage lags, no target)
    leakage left by the      as if           conventional              projected               adaptive    gain at the look, projected   adaptive   leakage left: projected   adaptive
  conventional combiner       from     closed / simulated     closed / simulated     closed / simulated             closed / simulated
-                 1.000  20.00 deg     13.09 /  13.46 dB     blind /  blind dB     13.09 /  13.46 dB             blind / -44.37 dB   -0.43 dB                  -44.4 dB    -0.4 dB
-                 0.900  22.76 deg     13.47 /  14.05 dB     11.00 /  11.79 dB     14.90 /  15.43 dB            -10.00 / -10.00 dB   -3.39 dB                  -43.3 dB    -7.6 dB
-                 0.500  26.97 deg     15.45 /  15.75 dB     17.99 /  18.17 dB     18.64 /  18.77 dB             -3.01 /  -3.01 dB   -1.90 dB                  -42.5 dB   -15.6 dB
-                 0.125  31.37 deg     18.83 /  18.84 dB     20.42 /  20.26 dB     20.52 /  20.44 dB             -0.58 /  -0.58 dB   -0.44 dB                  -42.5 dB   -21.2 dB
-                 0.000  36.30 deg     21.00 /  20.69 dB     21.00 /  20.68 dB     21.00 /  20.72 dB              0.00 /  -0.00 dB   -0.02 dB                  -44.5 dB   -25.4 dB
-  without leakage 24.82 dB; the most a null can give back 21.00 dB (each chain's limiter has already taken its part: that is not undone)
+                 1.000  20.00 deg     13.76 /  14.69 dB     blind /  blind dB     13.76 /  14.73 dB             blind / -44.32 dB   -0.43 dB                  -44.3 dB    -0.4 dB
+                 0.900  22.76 deg     14.14 /  14.79 dB     11.60 /  12.29 dB     15.55 /  16.05 dB            -10.00 / -10.00 dB   -3.27 dB                  -43.4 dB    -7.4 dB
+                 0.500  26.97 deg     16.11 /  16.51 dB     18.59 /  18.57 dB     19.26 /  19.36 dB             -3.01 /  -3.01 dB   -1.86 dB                  -42.5 dB   -15.2 dB
+                 0.125  31.37 deg     19.47 /  18.95 dB     21.03 /  20.33 dB     21.13 /  20.57 dB             -0.58 /  -0.58 dB   -0.44 dB                  -42.5 dB   -21.4 dB
+                 0.000  36.30 deg     21.60 /  21.23 dB     21.60 /  21.22 dB     21.60 /  21.25 dB              0.00 /  -0.00 dB   -0.02 dB                  -44.4 dB   -25.9 dB
+  without leakage 24.82 dB; the most a null can give back 21.60 dB (each chain's limiter has already taken its part: that is not undone)
   the projection is blind where the leakage sits at the look, and loses to the conventional combiner near it; the adaptive weights are never under either
   whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: a plane wave's phases: sum 1.000000, largest 0.978; random gains and phases: sum 1.000000, largest 0.271
   so a projected null costs one beam's worth of gain in all: -0.58 dB on the average beam (-0.58, -0.58 dB counted)
