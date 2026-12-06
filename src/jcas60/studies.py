@@ -31,8 +31,9 @@ where it draws a conclusion (law 4):
    phase-noise terms on the TGad evaluation model.
 8. :func:`bistatic_sync` -- what the two devices' leftover carrier offset
    costs inside a packet, and the direct path's phase noise on the TRN field.
-9. :func:`range_window` -- the range response with the window row A's range
-   FFT has: width, sidelobes, SNR, on both roads.
+9. :func:`range_window` -- the table's range window (the one row A's range
+   FFT has, by name) against the pulse alone: width, sidelobes, SNR, on both
+   roads.
 10. :func:`second_target` -- what a strong target (or a static reflector)
     leaves at another target's place: in range, with and without that
     window; in Doppler; and through the LO's phase noise.
@@ -178,10 +179,13 @@ def gain_settings(s, bench) -> dict:
 
 
 # ----------------------------------------------------------------------------- 3. beyond the clean window
-def _chip_profile(field, reach: int) -> np.ndarray:
+def _chip_profile(s, field, reach: int, bare: bool = False) -> np.ndarray:
     """|C(k)|^2 for k = -reach .. 0 (chips), C(k) = the summed window correlations of the field against a copy of
     itself that arrives -k chips later, nothing ahead of the field and nothing behind it, normalised to the peak:
-    what a target k chips before the lag being read puts there.  Exact, in chips."""
+    what a target k chips before the lag being read puts there.  Exact, in chips, for the Nyquist pulse; under the
+    setup's range window the pulse is wider than a chip and each lag also holds its neighbours' sums, weighted by the
+    pulse at whole chips (``budget.pulse``, out to one clean zone either way).  ``bare``: the chips alone, whatever
+    the window -- a statement about the sequences."""
     n = 1 << int(math.ceil(math.log2(field.chips.size + reach + field.zero_sidelobe_chips + 2)))
     rx = np.zeros(n, dtype=complex)
     rx[: field.chips.size] = field.chips
@@ -189,6 +193,11 @@ def _chip_profile(field, reach: int) -> np.ndarray:
     for w0, ref in field.windows:
         tmpl[w0: w0 + len(ref)] = ref
     c = np.fft.ifft(np.fft.fft(rx) * np.conj(np.fft.fft(tmpl))) / field.n_correlated       # c[k mod n] = C(k)
+    if s.range_window != "rect" and not bare:
+        k = np.minimum(np.arange(n), n - np.arange(n))                                      # chips either way, circular
+        far = field.zero_sidelobe_chips
+        taps = np.where(k <= far, B.pulse(np.minimum(k, far).astype(float), s.rolloff.value, s.range_window), 0.0)
+        c = np.fft.ifft(np.fft.fft(c) * np.fft.fft(taps))
     return np.abs(c[np.arange(-reach, 1) % n]) ** 2
 
 
@@ -236,7 +245,7 @@ def beyond_window(s, bench) -> dict:
     for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field)):
         delays = _beyond_delays(field)
         far = field.zero_sidelobe_chips - margin
-        prof = _chip_profile(field, max(delays) + field.zero_sidelobe_chips)
+        prof = _chip_profile(s, field, max(delays) + field.zero_sidelobe_chips)
         sim = W.Simulator(long_buf, field)
         rows = _beyond_rows(s, prof, sim, delays, far)
         # the worst a target anywhere past the window does, chip by chip (the chip road alone: it is exact)
@@ -463,49 +472,31 @@ def bistatic_sync(s, bench) -> dict:
 
 
 # ----------------------------------------------------------------------------- 9. a range window
-def _response_sim(s, sim, offsets) -> np.ndarray:
-    """The range response at ``offsets`` chips from a target, normalised to its peak: one lag's reading as a
-    noise-free target is moved the other way (the lag grid is half a chip; the target is not bound to it)."""
-    g = B.geometry(s, "monostatic")
-    chips = round(g.delay_s * s.chip_rate_hz.value)
-    j = chips * sim.osr - sim.lag_lo
-    p = np.array([abs(sim.frame([W.Path(0.0, (chips - d) / s.chip_rate_hz.value, 0.0)], W.Options(noise=False, n_packets=1)).cir[0][j]) ** 2
-                  for d in offsets])
-    return p / p[0]
-
-
-def _shape(offsets, resp) -> dict:
-    """-3 dB width (both sides) and the highest sidelobe past the first null, from a response sampled from 0 outward."""
-    half = float(np.interp(0.5, resp[::-1][-np.argmax(resp < 0.5) - 1:][:2], offsets[::-1][-np.argmax(resp < 0.5) - 1:][:2])) \
-        if np.any(resp < 0.5) else float("nan")
-    k = 1
-    while k < len(resp) - 1 and resp[k + 1] < resp[k]:
-        k += 1                                                   # the first minimum
-    return {"width_chips": 2.0 * half, "sidelobe_db": db(float(resp[k:].max())), "first_null_chips": float(offsets[k])}
-
-
 def range_window(s, bench) -> dict:
+    """The table's range window -- row A's, by name -- against the pulse alone (or, were the table's none, against
+    row A's): the response on both roads, what the window costs at the peak and on the lag grid."""
     name = A.get("radar.range_window")
-    step = S.num(KEY + "#scan_step_chip").value
+    mine = s.range_window
+    other = "rect" if mine != "rect" else name
     marks = [float(x) for x in S.raw(KEY + "#mask_offsets_chips")]
-    offsets = np.arange(0.0, max(marks) + 1.0 + step / 2, step)
+    offsets = T.response_offsets()
     eirp = R.readings(s)[0].eirp_dbm
     link = B.link(s, "monostatic", eirp)
     g, tgt, _ = bench.paths("monostatic", link, 0.0)
-    cases, snr0 = [], None
     off_grid = abs(g.delay_s * s.chip_rate_hz.value * s.adc_osr.value - round(g.delay_s * s.chip_rate_hz.value * s.adc_osr.value)) / s.adc_osr.value
     straddle = lambda w: -db(float(B.range_response(off_grid, s.rolloff.value, w)[0]))      # noqa: E731  what the lag grid takes off this target's peak
-    for w in (None, name):
-        sim = bench.sim if w is None else W.Simulator(s, range_window=w)
-        closed, got = B.range_response(offsets, s.rolloff.value, w), _response_sim(s, sim, offsets)
-        snr = bench.read([tgt], bench.options("monostatic"), int(round(g.delay_s * sim.fs)), strong=(), sim=sim)["snr_db"]
-        snr0 = snr if snr0 is None else snr0
+    sims = {mine: bench.sim, other: W.Simulator(s, range_window=other)}
+    snr = {w: bench.read([tgt], bench.options("monostatic"), int(round(g.delay_s * sim.fs)), strong=(), sim=sim)["snr_db"] for w, sim in sims.items()}
+    cases = []
+    for w, sim in sims.items():
+        closed, got = B.range_response(offsets, s.rolloff.value, w), T.response_sim(s, sim, offsets)
         masks = [{"offset_chips": m, "closed_db": db(float(closed[np.abs(offsets - m) <= 0.5].max())), "sim_db": db(float(got[np.abs(offsets - m) <= 0.5].max()))}
                  for m in marks]
-        cases.append({"window": w or "none", "closed": _shape(offsets, closed), "sim": _shape(offsets, got),
+        cases.append({"window": "none" if w == "rect" else w, "the_tables": w == mine, "closed": T.response_shape(offsets, closed), "sim": T.response_shape(offsets, got),
                       "loss_closed_db": B.range_window_loss_db(s.rolloff.value, w), "straddle_db": straddle(w),
-                      "loss_grid_closed_db": B.range_window_loss_db(s.rolloff.value, w) + straddle(w) - straddle(None), "loss_sim_db": snr0 - snr, "masks": masks})
-    return {"window": name, "cases": cases, "chip_m": s.chip_m, "off_grid_chips": off_grid, "row_a_width_m": A.get("radar.range_res_m"), "row_a_sidelobe_db": A.get("radar.window_sidelobe_db")}
+                      "loss_grid_closed_db": B.range_window_loss_db(s.rolloff.value, w) + straddle(w) - straddle("rect"), "loss_sim_db": snr["rect"] - snr[w], "masks": masks})
+    return {"window": name, "the_tables": "none" if mine == "rect" else mine, "cases": cases, "chip_m": s.chip_m, "off_grid_chips": off_grid,
+            "row_a_width_m": A.get("radar.range_res_m"), "row_a_sidelobe_db": A.get("radar.window_sidelobe_db")}
 
 
 # ----------------------------------------------------------------------------- 10. a second target, a static reflector
@@ -595,13 +586,14 @@ def designed_waveform(s, bench) -> dict:
     margin = int(S.num(KEY + "#floor_margin_chips").value)
     delays = [int(d) for d in S.raw(KEY + "#beyond_delays_chips")]
     far = new.zero_sidelobe_chips - margin
-    prof = _chip_profile(new, max(delays) + new.zero_sidelobe_chips + n * len(items))
+    prof = _chip_profile(s, new, max(delays) + new.zero_sidelobe_chips + n * len(items))
     beyond = _beyond_rows(s, prof, sim, delays, far)
     k = np.arange(-(prof.size - 1), 1)
-    zones = [{"from_chips": a, "to_chips": b, "level": max(float(prof[(k <= -a) & (k >= -b)].max()), undb(sim.rounding_dbc))}
+    chips = _chip_profile(s, new, prof.size - 1, bare=True)       # the sequences' own: the window's skirts are section 9's
+    zones = [{"from_chips": a, "to_chips": b, "level": max(float(chips[(k <= -a) & (k >= -b)].max()), undb(sim.rounding_dbc))}
              for a, b in ((1, new.zero_sidelobe_chips), (new.zero_sidelobe_chips + 1, n * (len(items) - 2)), (n * len(items), n * len(items)))]
     bl, sub = int(s.trn_bl.value), len(S.raw("edmg.trn_field#basic_subfield")) * int(s.trn_bl.value)
-    ghost = _ghost(_chip_profile(std, 2 * bl + std.zero_sidelobe_chips), 2 * bl, std.zero_sidelobe_chips - margin)[0]
+    ghost = _ghost(_chip_profile(s, std, 2 * bl + std.zero_sidelobe_chips), 2 * bl, std.zero_sidelobe_chips - margin)[0]
     return {"pattern": items, "guard_blocks": int(S.num("jcas60.sensing_waveform#guard_blocks").value), "period_chips": n * len(items),
             "table": {"trn_bl": bl, "ghost_delay_chips": 2 * bl, "ghost_level": ghost, "fold_chips": sub},
             "conditions": conditions, "rows": rows, "beyond": beyond, "read_to_chips": far, "zones": zones, "gain_db": db(new.n_correlated / std.n_correlated)}
@@ -716,7 +708,7 @@ def trn_lengths(s, bench) -> dict:
     margin = int(S.num(KEY + "#floor_margin_chips").value)
     delays = _beyond_delays(new)
     far = new.zero_sidelobe_chips - margin
-    prof = _chip_profile(new, max(delays) + new.zero_sidelobe_chips)
+    prof = _chip_profile(s, new, max(delays) + new.zero_sidelobe_chips)
     worst = max(((_ghost(prof, d, far)[0], d) for d in range(new.zero_sidelobe_chips + 1, max(delays) + 1)))
     return {"rows": rows, "beside_units": units_b, "beside_trn_bl": n_b, "beyond": _beyond_rows(s, prof, sim, delays, far), "read_to_chips": far,
             "worst_level": worst[0], "worst_delay_chips": worst[1], "subfield_chips": len(S.raw("edmg.trn_field#basic_subfield")) * n_b,
@@ -858,7 +850,11 @@ def render(t: dict | None = None) -> str:
               f"{db(r['level_sim']):9.1f} dB {_f(r['lag_sim'], '{:d}'):>8s}")
         w(f"    the worst of any delay past the window up to {f['rows'][-1]['delay_chips']} chips: {db(f['worst_level']):.1f} dB, a target at {f['worst_delay_chips']} chips "
           f"({f['worst_delay_chips'] * s.chip_m:.2f} m)")
-    w("  a level at the arithmetic's rounding bound (example 00, section 7) is an exact cancellation: the far edge of the window is clean")
+    if t["window"]["the_tables"] == "none":
+        w("  a level at the arithmetic's rounding bound (example 00, section 7) is an exact cancellation: the far edge of the window is clean")
+    else:
+        w("  at the far edge of the window the sequences cancel exactly (example 00, section 7, read without the range window); what is read for a target there is the "
+          "skirt of its pulse under the range window, several chips from the last lag read (section 9)")
     w("  the L-CEF has nothing ahead of its cyclic prefix here; in a packet the STF is there (its layout: spec_sources#59), so its figures past 128 chips are this model's, not a packet's")
     w("  inside the window, the two roads (closed form on the grid against the waveform simulation):")
     for r in bw["ranges"]:
@@ -941,16 +937,17 @@ def render(t: dict | None = None) -> str:
       "The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)")
     w("")
     rw = t["window"]
-    w(f"== 9. a range window: row A's ({rw['window']}) across the occupied band, after the matched filter ==")
+    w(f"== 9. the range window: the table's ({rw['the_tables']}; row A's is {rw['window']}) across the occupied band, after the matched filter, and the other choice beside ==")
     w(f"{'window':>10s} {'-3 dB width: closed':>22s} {'simulated':>12s} {'in range':>10s} {'highest sidelobe: closed':>26s} {'simulated':>10s} {'SNR lost at the peak':>22s} {'on the lag grid: closed':>25s} {'simulated':>10s}")
     for c in rw["cases"]:
         w(f"{c['window']:>10s} {c['closed']['width_chips']:16.3f} chips {c['sim']['width_chips']:6.3f} chips {c['sim']['width_chips'] * rw['chip_m'] * 100:7.2f} cm "
           f"{c['closed']['sidelobe_db']:23.1f} dB {c['sim']['sidelobe_db']:7.1f} dB {c['loss_closed_db']:19.2f} dB {c['loss_grid_closed_db']:22.2f} dB {c['loss_sim_db']:7.2f} dB")
-    wide = rw["cases"][-1]["sim"]["width_chips"] * rw["chip_m"]
+    windowed, bare = (next(c for c in rw["cases"] if (c["window"] == "none") == no) for no in (False, True))
+    wide = windowed["sim"]["width_chips"] * rw["chip_m"]
     w(f"  row A: {rw['row_a_width_m'] * 100:.2f} cm with the same window, sidelobes {rw['row_a_sidelobe_db']:.1f} dB; like for like the ay rows are "
       f"{wide / rw['row_a_width_m']:.2f} times as wide (without a window on either side the bandwidths give 2.27)")
     w(f"  on the lag grid the window costs less than at the peak: this target sits {rw['off_grid_chips']:.2f} chip off a lag, and a wider main lobe loses less there "
-      f"({rw['cases'][0]['straddle_db']:.2f} dB without the window, {rw['cases'][-1]['straddle_db']:.2f} dB with it)")
+      f"({bare['straddle_db']:.2f} dB without the window, {windowed['straddle_db']:.2f} dB with it)")
     w("  what a target leaves for a second one at the same velocity (the highest level within half a chip of each offset):")
     w(f"{'offset [chips]':>16s} " + " ".join(f"{c['window'] + ': closed / simulated':>30s}" for c in rw["cases"]))
     for k, mk in enumerate(rw["cases"][0]["masks"]):
@@ -983,7 +980,8 @@ def render(t: dict | None = None) -> str:
     w(f"      backed off by that {cd['psd_excess_max_db']:.2f} dB it fits, and the {dw['gain_db']:.2f} dB of more chips become {dw['gain_db'] - cd['psd_excess_max_db']:+.2f} dB against the table's subfield; "
       "the longer clean zone and what follows do not depend on the level")
     w("  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): "
-      + "; ".join(f"{z['from_chips']}" + ("" if z['from_chips'] == z['to_chips'] else f"-{z['to_chips']}") + f": {db(z['level']):.1f} dB" for z in dw["zones"]))
+      + "; ".join(f"{z['from_chips']}" + ("" if z['from_chips'] == z['to_chips'] else f"-{z['to_chips']}") + f": {db(z['level']):.1f} dB" for z in dw["zones"])
+      + ("" if t["window"]["the_tables"] == "none" else "; the pulse under the range window lays its own skirts over these (section 9), as in the rows below"))
     w(f"{'target at [chips]':>20s} {'range [m]':>10s} {'strongest on lags 0-' + str(dw['read_to_chips']) + ': chips road':>38s} {'simulation':>12s}")
     for r in dw["beyond"]:
         w(f"{r['delay_chips']:20d} {r['range_m']:10.2f} {db(r['level_closed']):35.1f} dB {db(r['level_sim']):9.1f} dB")

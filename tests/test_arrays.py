@@ -66,7 +66,7 @@ def test_the_elements_gain_rows(ar):
                                                      "the table's single antenna")] == [20, 17, 15, 8]
     for e in ar["sensitivity"]:
         comm = e["readings"][0]
-        assert comm["snr_limit_db"][0] == pytest.approx(42.24 + (e["rx_dbi"] - 3.5), abs=0.006)
+        assert comm["snr_limit_db"][0] == pytest.approx(41.29 + (e["rx_dbi"] - 3.5), abs=0.006)
         n = comm["n_reach"]
         assert e["one_element_eirp_dbm"] + 2.0 * db(n) >= 40.0 > e["one_element_eirp_dbm"] + 2.0 * db(n - 1)
     with pytest.raises(ValueError, match="no longer says"):
@@ -85,9 +85,9 @@ def test_law3_each_reading_caps_the_array_at_its_own_limit(ar):
     comm, radar = (p["limit"] for p in ar["rows"][0]["readings"])
     assert [r["n"] for r in ar["rows"] if any(p["limit"] == comm and p["backoff_db"] > 0 for p in r["readings"])] == [32]
     assert 40.0 - _row(ar, 16)["eirp_full_dbm"] == pytest.approx(0.42, abs=0.005)
-    assert _cell(ar, 32, comm, "L-CEF")["snr_cell_db"] == pytest.approx(42.24, abs=0.006)
-    assert _cell(ar, 32, comm, "TRN field")["snr_cell_db"] == pytest.approx(55.25, abs=0.006)
-    assert _cell(ar, 1, comm, "L-CEF")["snr_cell_db"] == _cell(ar, 1, radar, "L-CEF")["snr_cell_db"] == pytest.approx(17.74, abs=0.006)
+    assert _cell(ar, 32, comm, "L-CEF")["snr_cell_db"] == pytest.approx(41.29, abs=0.006)                # 0.95 dB to the range window
+    assert _cell(ar, 32, comm, "TRN field")["snr_cell_db"] == pytest.approx(54.30, abs=0.006)
+    assert _cell(ar, 1, comm, "L-CEF")["snr_cell_db"] == _cell(ar, 1, radar, "L-CEF")["snr_cell_db"] == pytest.approx(16.79, abs=0.006)
     assert len({_cell(ar, r["n"], radar, "L-CEF")["snr_cell_db"] for r in ar["rows"] if r["n"] > 1}) == 1
     assert _cell(ar, 32, comm, "L-CEF")["snr_cell_db"] - _cell(ar, 32, radar, "L-CEF")["snr_cell_db"] == pytest.approx(20.0)
 
@@ -143,13 +143,14 @@ def test_a_sweep_costs_one_frame_per_beam(ar):
 
 
 def test_law4_the_squint_on_two_roads(ar):
-    """The band integral against the waveform driven element by element: the same to 1e-3 dB; 0.2 dB at 32
-    elements and 60 deg (four times 16 elements' 0.05), nothing with true time delay, and as the tangent squared."""
+    """The band integral against the waveform driven element by element: the same to 1e-3 dB; 0.11 dB at 32
+    elements and 60 deg, nothing with true time delay, and as the tangent squared.  (0.20 dB without the range
+    window: Hann across the occupied band weighs the band's edges, where the squint is, less.)"""
     for q in ar["squint"]:
         assert abs(q["closed_db"] - q["sim_db"]) < 1e-3
         assert (q["closed_db"] < 1e-6) if q["mode"] == "ttd" else (0.0 < q["closed_db"] < 0.25)
     by = {(q["field"], q["theta_deg"]): q["closed_db"] for q in ar["squint"] if q["mode"] == "phase"}
-    assert by[("L-CEF", 60.0)] == pytest.approx(0.2000, abs=5e-5) and by[("TRN field", 60.0)] == pytest.approx(by[("L-CEF", 60.0)], abs=1e-4)
+    assert by[("L-CEF", 60.0)] == pytest.approx(0.1091, abs=5e-5) and by[("TRN field", 60.0)] == pytest.approx(by[("L-CEF", 60.0)], abs=1e-4)
     assert by[("L-CEF", 60.0)] / by[("L-CEF", 30.0)] == pytest.approx((math.tan(math.radians(60.0)) / math.tan(math.radians(30.0))) ** 2 / 3.0, rel=0.02)
 
 
@@ -159,9 +160,10 @@ def test_law4_the_link_on_two_roads_at_the_communication_limit(ar):
 
 
 def test_the_leakage_takes_most_of_the_arrays_gain_back(ar):
-    """With N PAs beside the receiver the monostatic row keeps +1.8 dB (leakages in phase) to +16.4 dB (their powers
-    add) of the array's 24.5 dB at the communication limit, and both roads say so.  (+0.7 / +15.5 dB while the
-    table's LO was the TGad evaluation model: 4 dB more phase noise on the leakage.)"""
+    """With N PAs beside the receiver the monostatic row keeps +2.2 dB (leakages in phase) to +16.7 dB (their powers
+    add) of the array's 24.5 dB at the communication limit, and both roads say so.  (+1.8 / +16.4 dB without the
+    range window, which takes 1.6 dB of the phase noise on the leakage with it; +0.7 / +15.5 dB while the table's
+    LO was the TGad evaluation model: 4 dB more phase noise on the leakage.)"""
     k = ar["leakage"]
     row = {(r["n"], r["limit"]): r for r in k["rows"]}
     comm, radar = k["limit"], next(r["limit"] for r in k["rows"] if r["limit"] != k["limit"])
@@ -170,26 +172,27 @@ def test_the_leakage_takes_most_of_the_arrays_gain_back(ar):
     assert one["sums"][0]["need_db"] == pytest.approx(41.90, abs=0.006)                  # the comparison table's own figure
     assert eight["snr_no_leak_db"] - one["snr_no_leak_db"] == pytest.approx(24.5, abs=0.006)
     gain = [q["snr_closed_db"] - one["sums"][0]["snr_closed_db"] for q in eight["sums"]]
-    assert gain[0] == pytest.approx(16.38, abs=0.02) and gain[1] == pytest.approx(1.78, abs=0.02)
+    assert gain[0] == pytest.approx(16.67, abs=0.02) and gain[1] == pytest.approx(2.15, abs=0.02)
     # the needed isolation follows the conducted power: +10 log10(N) (powers) or +20 log10(N) (in phase) at full power
     assert eight["sums"][0]["need_db"] - one["sums"][0]["need_db"] == pytest.approx(eight["eirp_dbm"] - 15.5 - db(32), abs=0.01)
     assert eight["sums"][1]["need_db"] - one["sums"][0]["need_db"] == pytest.approx(eight["eirp_dbm"] - 15.5, abs=0.01)
     # under the radar reading the array only backs the PAs off: the leakage falls by up to 10 log10(N) and the 40 dB found are enough
     assert row[(8, radar)]["sums"][0]["shortfall_db"] < 0.0 < row[(1, radar)]["sums"][0]["shortfall_db"]
     assert len({row[(n, radar)]["sums"][1]["need_db"] for n in (2, 4, 8, 16, 32)}) == 1          # in phase, capped: one leakage whatever N
-    assert all(q["binding"] == "in-band compression" for r in k["rows"] for q in r["sums"])   # on the table's LO (the x10 file) the phase noise needs 2.9 dB less
+    assert all(q["binding"] == "in-band compression" for r in k["rows"] for q in r["sums"])   # on the table's LO (the x10 file) the phase noise needs 4.5 dB less
     powers, phase = k["roads"]
     for q, r in zip(k["roads"], eight["sums"]):                                          # law 4
         assert q["snr_closed_db"] == r["snr_closed_db"]
     assert abs(powers["snr_sim_db"] - powers["snr_closed_db"]) < 0.5
-    # the in-phase bound sits at an SNR of 14 dB and reads +1.01 dB, on law 4's line.  Looked into, not tuned
-    # (cairn/LOG.md 2026-12-06): 0.73 dB is the simulated peak reading high at this SNR -- with
-    # the target 20 dB up the floor does not move -- and 0.28 dB is the closed form, which stays with the loud target:
+    # the in-phase bound sits at an SNR of 14 dB and reads +0.95 dB, just inside law 4's line (+1.01 dB before both
+    # sides read range through one window).  Looked into, not tuned (cairn/LOG.md 2026-12-06): 0.66 dB is the
+    # simulated peak reading high at this SNR -- with
+    # the target 20 dB up the floor does not move -- and 0.29 dB is the closed form, which stays with the loud target:
     # it over-states the ADC's noise where only the phase noise dithers it and under-states the phase-noise residue
     # behind the limiter; on the former LO the two cancelled (-0.11 dB).  Held as measured; the closed form is in the
     # ROADMAP
-    assert phase["snr_sim_db"] - phase["snr_closed_db"] == pytest.approx(1.01, abs=0.02)
-    assert phase["loud_snr_sim_db"] - phase["loud_snr_closed_db"] == pytest.approx(0.28, abs=0.03)
+    assert phase["snr_sim_db"] - phase["snr_closed_db"] == pytest.approx(0.95, abs=0.02)
+    assert phase["loud_snr_sim_db"] - phase["loud_snr_closed_db"] == pytest.approx(0.29, abs=0.03)
     assert abs(phase["loud_floor_sim_dbm"] - phase["floor_sim_dbm"]) < 0.05
     assert abs(k["snr_no_leak_sim_db"] - k["snr_no_leak_closed_db"]) < 0.3
 

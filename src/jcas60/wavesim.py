@@ -92,7 +92,9 @@ class Simulator:
         Nyquist frequency follows, and the ADC samples as before.
 
         ``range_window``: a window across the occupied band on the receive side, after the matched filter (fmcw_radar's
-        by name, as its range FFT has one): lower range sidelobes for a wider main lobe and some SNR."""
+        by name, as its range FFT has one): lower range sidelobes for a wider main lobe and some SNR.  None: the
+        setup's (``jcas60.range_window``, the table's); "rect": none.  The window is scaled so that a unit target
+        still peaks at 1 on its own lag: what it costs shows in the floor."""
         self.s = s
         self.field = f = s.field if field is None else field
         self.osr = int(s.adc_osr.value)
@@ -113,7 +115,12 @@ class Simulator:
         # a chip of unit amplitude -> a pulse whose matched-filter output peaks at 1: the impulse train carries
         # ``osr`` in its spectrum per unit chip amplitude, the two root filters multiply to the raised cosine
         self.tx_f = np.fft.fft(x) * self.rrc * math.sqrt(self.osr)
-        self.rx = self.rrc if range_window is None else self.rrc * range_window_gain(freq / s.chip_rate_hz.value, s.rolloff.value, range_window)
+        self.range_window = s.range_window if range_window is None else range_window
+        if self.range_window == "rect":
+            self.rx = self.rrc
+        else:
+            gain = range_window_gain(freq / s.chip_rate_hz.value, s.rolloff.value, self.range_window)
+            self.rx = self.rrc * gain * (float((self.rrc ** 2).sum()) / float((self.rrc ** 2 * gain).sum()))
         self.tx_power = float(np.mean(np.abs(np.fft.ifft(self.tx_f)[self.start * self.osr:(self.start + f.chips.size) * self.osr]) ** 2))
         self.t = np.arange(self.n) / self.fs
         # the rate ahead of the ADC: the same arrays when it is the ADC's, the band-limited interpolation otherwise

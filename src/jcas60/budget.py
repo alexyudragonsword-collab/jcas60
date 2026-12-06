@@ -54,12 +54,12 @@ def rc_spectrum(f, alpha: float):
     return np.where(f <= lo, 1.0, np.where(f >= hi, 0.0, roll))
 
 
-def width_at_half_power_chips(alpha: float) -> float:
+def width_at_half_power_chips(alpha: float, name: str | None = None) -> float:
     """Full width of the pulse's main lobe at -3 dB, in chips."""
     lo, hi = 0.0, 1.0
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        lo, hi = (mid, hi) if float(rc(mid, alpha)) ** 2 > 0.5 else (lo, mid)
+        lo, hi = (mid, hi) if float(pulse(mid, alpha, name)) ** 2 > 0.5 else (lo, mid)
     return 2.0 * lo
 
 
@@ -74,6 +74,31 @@ def range_window_gain(f, alpha: float, name: str | None):
     w = window(name, n)                                       # periodic: one period over the band
     x = (f + half) / (2.0 * half)
     return np.where((x >= 0.0) & (x <= 1.0), np.interp(x, np.arange(n + 1) / n, np.append(w, w[0])), 0.0)
+
+
+def pulse(tau_chips, alpha: float, name: str | None = None):
+    """The correlator's output for a path ``tau_chips`` from the lag read, in amplitude, 1 at zero: the raised-cosine
+    pulse itself, or with a range window h(tau) = Int RC(f) W(f) cos(2 pi f tau) df / Int RC(f) W(f) df."""
+    if name in (None, "rect"):
+        return rc(tau_chips, alpha)
+    f = np.linspace(-1.0, 1.0, 4001)
+    g = rc_spectrum(f, alpha) * range_window_gain(f, alpha, name)
+    tau = np.asarray(tau_chips, dtype=float)
+    h = np.trapezoid(g[None, :] * np.cos(2.0 * np.pi * f[None, :] * tau.reshape(-1, 1)), f, axis=1) / np.trapezoid(g, f)
+    return h.reshape(tau.shape)
+
+
+def range_cells(alpha: float, name: str | None, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """What a map's chip-spaced range cells are made of, as ``n`` weights across one chip rate of spectrum: the noise's
+    amplitude weights -- sqrt of RC W^2 folded into the chip rate, whose transform is the cells' correlation -- and
+    the signal's, RC W folded the same way, whose transform is a target's response on the cells.  Without a window
+    both are ones: the Nyquist pulse leaves chip-spaced cells independent and a target in one cell."""
+    if name in (None, "rect"):
+        return np.ones(n), np.ones(n)
+    f = (np.arange(n) - n // 2) / n
+    fold = np.array([f - 1.0, f, f + 1.0])
+    rcs, w = rc_spectrum(fold, alpha), range_window_gain(fold, alpha, name)
+    return np.sqrt((rcs * w * w).sum(axis=0)), (rcs * w).sum(axis=0)
 
 
 def range_response(tau_chips, alpha: float, name: str | None = None) -> np.ndarray:
@@ -158,11 +183,13 @@ class Link:
     noise_chip_dbm: Num      # thermal noise in the chip-rate bandwidth
     snr_chip_db: Num
     processing_gain_db: Num  # 10 log10(correlated chips x packets)
-    window_loss_db: Num
+    window_loss_db: Num      # the Doppler window's and the range window's together
     snr_matched_db: Num      # chips x packets, no window (the matched filter in both dimensions)
-    snr_cell_db: Num         # with the Doppler window, at the peak
+    snr_cell_db: Num         # with the two windows, at the peak
     straddle_db: Num         # what the lag grid and the Doppler bins take off the peak (range walk included)
     snr_grid_db: Num         # what a sampled map is expected to show
+    doppler_loss_db: Num     # the Doppler window's part of the window loss
+    range_loss_db: Num       # the range window's part (zero without one)
 
 
 def _window(s: Setup) -> np.ndarray:
@@ -182,7 +209,7 @@ def on_grid(s: Setup, g: Geometry, lags_per_chip: int) -> tuple[float, int, int]
     centre = int(round(float(np.mean(d)) * lags_per_chip))
     best = (0.0, 0, 0)
     for lag in range(centre - 2, centre + 3):
-        col = np.fft.fft(w * rc(d - lag / lags_per_chip, s.rolloff.value) * phase) / w.sum()
+        col = np.fft.fft(w * pulse(d - lag / lags_per_chip, s.rolloff.value, s.range_window) * phase) / w.sum()
         k = int(np.argmax(np.abs(col)))
         if abs(col[k]) > best[0]:
             best = (float(abs(col[k])), lag, k)
@@ -203,13 +230,16 @@ def link(s: Setup, kind: str, eirp: Num, range_m: float | None = None, field=Non
     snr_chip = derive(p_rx.value - noise.value, "P_r / (N0 Rc)", p_rx, noise, unit="dB")
     pg = derive(db(field.n_correlated * s.n_packets.value), "10 log10(correlated chips x packets)", s.n_packets, s.chip_rate_hz,
                 *((s.trn_units,) if field is s.trn_field else ()), unit="dB")
-    wl = derive(db(enbw_bins(_window(s))), "10 log10(ENBW of the Doppler window)", s.n_packets, unit="dB")
+    wl_d = derive(db(enbw_bins(_window(s))), "10 log10(ENBW of the Doppler window)", s.n_packets, unit="dB")
+    wl_r = derive(range_window_loss_db(s.rolloff.value, s.range_window), "what the range window costs against the matched filter: Int RC W^2 . Int RC / (Int RC W)^2",
+                  s.rolloff, unit="dB")
+    wl = wl_d if s.range_window in (None, "rect") else derive(wl_d.value + wl_r.value, "Doppler window + range window", wl_d, wl_r, unit="dB")
     matched = derive(snr_chip.value + pg.value, "SNR(chip) + processing gain", snr_chip, pg, unit="dB")
     cell = derive(matched.value - wl.value, "SNR(chip) + processing gain - window loss", matched, wl, unit="dB")
     amp, _, _ = on_grid(s, g, int(s.adc_osr.value))
     straddle = derive(-2.0 * db(amp), "-20 log10(sampled peak of a unit target)", s.rolloff, s.adc_osr, s.velocity_mps, s.interval_s, unit="dB")
     grid = derive(cell.value - straddle.value, "SNR(cell) - straddle", cell, straddle, unit="dB")
-    return Link(kind, eirp, spread, oxy, p_rx, noise, snr_chip, pg, wl, matched, cell, straddle, grid)
+    return Link(kind, eirp, spread, oxy, p_rx, noise, snr_chip, pg, wl, matched, cell, straddle, grid, wl_d, wl_r)
 
 
 # ----------------------------------------------------------------------------- detection
@@ -222,9 +252,12 @@ def snr_required_db(pd: float, pfa: float) -> float:
 
 def cfar_statistics(s: Setup, pfa: float) -> dict:
     """What the ay rows' own range-Doppler map does to its CA-CFAR (fmcw_radar's ``cfar_statistics_2d``): the Doppler
-    window along the packets, not padded; along range the chip-spaced lags the detector runs on, which the Nyquist
-    pulse leaves independent of one another -- no window, no padding.  Guard and training cells are ``jcas60.sim``'s."""
-    return _cfarstats.cfar_statistics_2d(_window(s), 1, np.ones(s.field.zero_sidelobe_chips), 1,
+    window along the packets, not padded; along range the chip-spaced lags the detector runs on.  The Nyquist pulse
+    alone leaves them independent of one another; the range window does not, and ``range_cells`` hands the vendored
+    function the weights whose transform is their correlation.  (It reads a target's leak into its training cells
+    off the same weights, sqrt(RC) W where the signal's are RC W: past the guard both are under the window's
+    sidelobes; ``table.cfar_check`` draws the target with its own.)  Guard and training cells are ``jcas60.sim``'s."""
+    return _cfarstats.cfar_statistics_2d(_window(s), 1, range_cells(s.rolloff.value, s.range_window, s.field.zero_sidelobe_chips)[0], 1,
                                          int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), pfa)
 
 
@@ -258,11 +291,17 @@ def detection_range_m(s: Setup, kind: str, eirp: Num, snr_req_db: Num, field=Non
 # ----------------------------------------------------------------------------- phase noise through the correlator
 def overlap_weight(f_hz, s: Setup) -> np.ndarray:
     """W(f): the share of a strong signal's power that, moved by ``f_hz``, still passes the matched filter --
-    (1 / Rc) Int RC(v - f) RC(v) dv.  Phase noise at offset f on that signal reaches the correlator with this weight."""
+    (1 / Rc) Int RC(v - f) RC(v) dv.  Phase noise at offset f on that signal reaches the correlator with this weight.
+    With a range window G(v) behind the matched filter it is Int RC(v - f) RC(v) G^2(v) dv / Int RC(v) G^2(v) dv:
+    what passes, in units of what the thermal noise in a chip rate leaves there, so that the residue still compares
+    with ``noise_chip_dbm``."""
     f = np.atleast_1d(np.asarray(f_hz, dtype=float)) / s.chip_rate_hz.value
     v = np.linspace(-1.0, 1.0, 4001)
     a = s.rolloff.value
-    return np.trapezoid(rc_spectrum(v[None, :] - f[:, None], a) * rc_spectrum(v[None, :], a), v, axis=1)
+    if s.range_window in (None, "rect"):
+        return np.trapezoid(rc_spectrum(v[None, :] - f[:, None], a) * rc_spectrum(v[None, :], a), v, axis=1)
+    g2 = rc_spectrum(v, a) * range_window_gain(v, a, s.range_window) ** 2
+    return np.trapezoid(rc_spectrum(v[None, :] - f[:, None], a) * g2[None, :], v, axis=1) / np.trapezoid(g2, v)
 
 
 def _pn_grid(s: Setup) -> np.ndarray:
