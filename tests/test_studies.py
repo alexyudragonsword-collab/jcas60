@@ -253,7 +253,12 @@ def test_on_the_exchanges_burst_the_direct_paths_sidelobes_land_on_the_target(st
     for f in (lcef, trn):
         assert f["target_bins"] == pytest.approx(1.287, abs=1e-3) and f["spread"]["target_bins"] == pytest.approx(4.473, abs=1e-3)
         assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01) and f["direct_clean_dbc"] == pytest.approx(-64.7, abs=0.1)
-        assert f["spread"]["direct_clean_dbc"] < -200 and all(r["direct_at_target_spread_dbc"] < -200 for r in f["rows"])
+        # nothing at all is reported as the simulator's rounding bound, referred to the target: what an exact
+        # cancellation leaves (-245 ... -328 dBc here) is the processor's, and two CI runners had it differ in the
+        # sixth digit
+        far = f["spread"]["rounding_dbc"]
+        assert far < -180 and f["spread"]["direct_clean_dbc"] == far and all(r["direct_at_target_spread_dbc"] == far for r in f["rows"])
+        assert all(r["direct_at_target_dbc"] > f["rounding_dbc"] + 100 for r in f["rows"])
         up = [f["direct_clean_dbc"]] + [r["direct_at_target_dbc"] for r in f["rows"]]
         assert up == sorted(up)                                                      # the larger the offset, the higher the sidelobes
     got = {(f["name"], round(r["cfo_hz"])): r["direct_at_target_dbc"] for f in (lcef, trn) for r in f["rows"]}

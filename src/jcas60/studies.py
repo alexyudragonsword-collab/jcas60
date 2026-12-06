@@ -426,16 +426,20 @@ def _sync_rows(s, bench, sim, field, eirp) -> dict:
     i, j = first["doppler_index"], first["lag"] - sim.lag_lo
     cell = (slice(i - 1, i + 2), slice(j - 1, j + 2))
     clean = float((np.abs(both - alone)[cell] ** 2).max())
+    # the simulator's rounding bound is against the strongest thing in its buffer -- here the direct path, this far
+    # over the target the levels below are referred to.  What an exact cancellation leaves sits under it and differs
+    # from one processor to the next, so it is reported as the bound (as everywhere else), not as a reading
+    floor = sim.rounding_dbc + direct.value - link.p_rx_dbm.value
     rate = tgt.path_rate_mps                                    # the target's own Doppler is in the same sum: the offset adds to it
-    rows = [{"cfo_hz": 0.0, "direct_at_target_dbc": db(float(abs(alone[i, j]) ** 2) / clean + 1e-300)}]
+    rows = [{"cfo_hz": 0.0, "direct_at_target_dbc": max(db(float(abs(alone[i, j]) ** 2) / clean + 1e-300), floor)}]
     for c in S.raw(KEY + "#cfo_hz"):
         both, alone = maps(float(c))
         rows.append({"cfo_hz": float(c), "turns": float(c) * field.chips.size / s.chip_rate_hz.value,
                      "loss_closed_db": B.inpacket_loss_db(s, field, rate) - B.inpacket_loss_db(s, field, rate - float(c) * s.wavelength_m),
                      "loss_sim_db": -db(float((np.abs(both - alone)[cell] ** 2).max()) / clean),
-                     "direct_at_target_dbc": db(float(abs(alone[i, j]) ** 2) / clean + 1e-300)})
+                     "direct_at_target_dbc": max(db(float(abs(alone[i, j]) ** 2) / clean + 1e-300), floor)})
     return {"rows": rows[1:], "direct_clean_dbc": rows[0]["direct_at_target_dbc"], "target_bins": abs(sim.doppler_bin(rate) - int(s.n_packets.value) // 2),
-            "direct_over_target_db": direct.value - link.p_rx_dbm.value}
+            "direct_over_target_db": direct.value - link.p_rx_dbm.value, "rounding_dbc": floor}
 
 
 def bistatic_sync(s, bench) -> dict:
@@ -450,7 +454,7 @@ def bistatic_sync(s, bench) -> dict:
         spread = _sync_rows(sb, bench, bench.sim_for(field), field, eirp)      # the same packets' field, a packet every 100 us
         for r, r0 in zip(on["rows"], spread["rows"]):
             r["direct_at_target_spread_dbc"] = r0["direct_at_target_dbc"]
-        out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"]}})
+        out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"], "rounding_dbc": spread["rounding_dbc"]}})
     return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0}
 
 
@@ -916,11 +920,12 @@ def render(t: dict | None = None) -> str:
         w(f"  {f['name']}:")
         w(f"{'offset':>16s} {'as a velocity':>16s} {'turns across the field':>24s} {'the target loses: closed':>26s} {'simulated':>12s} "
           f"{'the direct path at the target cell':>36s} {'with a packet every ' + format(s.interval_s.value * 1e6, 'g') + ' us':>30s}")
-        dbc = lambda v: "nothing (rounding)" if v < -200.0 else f"{v:.1f} dBc"      # noqa: E731
-        w(f"{0:12.0f} kHz {0:12.1f} m/s {0:24.3f} {'':>26s} {'':>12s} {dbc(f['direct_clean_dbc']):>36s} {dbc(f['spread']['direct_clean_dbc']):>30s}")
+        dbc = lambda v, bound=f["rounding_dbc"]: "nothing (rounding)" if v <= bound else f"{v:.1f} dBc"      # noqa: E731
+        far = f["spread"]["rounding_dbc"]
+        w(f"{0:12.0f} kHz {0:12.1f} m/s {0:24.3f} {'':>26s} {'':>12s} {dbc(f['direct_clean_dbc']):>36s} {dbc(f['spread']['direct_clean_dbc'], far):>30s}")
         for r in f["rows"]:
             w(f"{r['cfo_hz'] / 1e3:12.0f} kHz {r['cfo_hz'] * sy['equivalent_mps_per_hz']:12.1f} m/s {r['turns']:24.3f} {r['loss_closed_db']:23.4f} dB {r['loss_sim_db']:9.4f} dB "
-              f"{dbc(r['direct_at_target_dbc']):>36s} {dbc(r['direct_at_target_spread_dbc']):>30s}")
+              f"{dbc(r['direct_at_target_dbc']):>36s} {dbc(r['direct_at_target_spread_dbc'], far):>30s}")
     f0 = sy["fields"][0]
     w("  between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, "
       "the offset added to the target's own Doppler")

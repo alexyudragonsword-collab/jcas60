@@ -23,3 +23,22 @@ def test_compare_sees_one_moved_value_and_a_missing_one():
     assert F.compare({"_environment": "here", "x": "1.0 [derived]", "y": "sha256:aa"}, b) == []
     assert len(F.compare({"_environment": "here", "x": "1.01 [derived]", "y": "sha256:aa"}, b)) == 1
     assert len(F.compare({"_environment": "here", "x": "1.0 [spec]", "y": "sha256:aa"}, b)) == 1
+
+
+def test_no_rounding_residue_is_kept_as_a_number():
+    """What an exact cancellation leaves is the processor's: -276.4737 dBc here was -276.4730 on a CI runner, past the
+    1e-6 another environment is compared to.  Such a level is recorded as the simulator's rounding bound (referred to
+    whatever the reading is referred to), so every level this far down in the record is one of the bounds in it."""
+    here, there = {"_environment": "here", "x": "-276.4736582782126"}, {"_environment": "elsewhere", "x": "-276.4729755346333"}
+    assert len(F.compare(here, there)) == 1                       # the residue itself would not have held
+    kept = json.loads(F.KEPT.read_text(encoding="utf-8"))
+    bounds = {v for k, v in kept.items() if k.endswith("rounding_dbc") or ".rounding_dbc." in k}
+    assert len(bounds) == 4
+
+    def number(v):
+        try:
+            return float(v.split()[0])
+        except ValueError:
+            return 0.0
+    low = {k: v for k, v in kept.items() if number(v) < -150.0}
+    assert len(low) > 20 and all(v in bounds for v in low.values()), {k: v for k, v in low.items() if v not in bounds}
