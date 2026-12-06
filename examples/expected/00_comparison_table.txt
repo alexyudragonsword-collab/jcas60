@@ -1,6 +1,6 @@
 engine: closed-form radar budget + chip-level waveform simulation (linear channel, point target; the receiver's compression is a memoryless limiter, the transmitter is linear) -- no AM/PM, no memory, no spur conclusions
 jcas60 0.1.0; milestone 0: sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11 holds what was checked against spec_sources' 802.11bf entries, item by item)
-one target for every row: a person at 5 [assumed] m receding at 2 [assumed] m/s, RCS -10 [spec] dBsm; detection: Pd 0.9 [assumed] at Pfa 0.0001 [assumed], Swerling 0, at the cell SNR each row's own map's CA-CFAR needs: row A 12.24 [derived/assumed] dB (its report), the ay rows 11.81 [derived/assumed] dB (with the noise level known: 11.75 dB)
+one target for every row: a person at 5 [assumed] m receding at 2 [assumed] m/s, RCS -10 [spec] dBsm; detection: Pd 0.9 [assumed] at Pfa 0.0001 [assumed], Swerling 0, at the cell SNR each row's own map's CA-CFAR needs: row A 12.24 [derived/assumed] dB (its report), the ay rows 11.82 [derived/assumed] dB (with the noise level known: 11.75 dB)
 tags: [spec] the source's own text, [survey] not verified, [assumed] this library's or a sibling's choice, [derived] computed from spec numbers, [derived/assumed] computed from at least one assumed number
 
 == 0. the shared front-end numbers (one instance; row A's own inputs, from its report, beside them) ==
@@ -19,11 +19,11 @@ tags: [spec] the source's own text, [survey] not verified, [assumed] this librar
 == 1. resolution and ambiguity ==
 row                                             bandwidth                   c/2B                   -3 dB width as processed              clean range            velocity res.              unambiguous v
 A  FMCW (fmcw_radar, x10 LO)           4.00 [assumed] GHz 3.75 [derived/assumed] cm            5.34 [derived/assumed] cm, hann 14.99 [derived/assumed] m 0.390 [derived/assumed] m/s +-12.49 [derived/assumed] m/s
-B  ay L-CEF, monostatic                   1.76 [spec] GHz      8.52 [derived] cm 7.43 [derived/assumed] cm, none (the pulse)        10.90 [derived] m 0.387 [derived/assumed] m/s +-12.39 [derived/assumed] m/s
-C  ay L-CEF, bistatic                     1.76 [spec] GHz 9.83 [derived/assumed] cm 8.58 [derived/assumed] cm, none (the pulse) 13.40 [derived/assumed] m 1.554 [derived/assumed] m/s +-49.72 [derived/assumed] m/s
+B  ay L-CEF, monostatic                   1.76 [spec] GHz      8.52 [derived] cm           10.19 [derived/assumed] cm, hann        10.90 [derived] m 0.387 [derived/assumed] m/s +-12.39 [derived/assumed] m/s
+C  ay L-CEF, bistatic                     1.76 [spec] GHz 9.83 [derived/assumed] cm           11.76 [derived/assumed] cm, hann 13.40 [derived/assumed] m 1.554 [derived/assumed] m/s +-49.72 [derived/assumed] m/s
   clean range: A by the IF band; the ay rows by the 128-chip cyclic prefix (beyond it a window no longer holds a cyclic shift of its sequence; the sequences themselves repeat after 512 chips = 43.6 m)
-  ay -3 dB width: closed form 0.8726 chips, waveform simulation 0.8725 chips (7.43 cm monostatic); roll-off 0.25 [assumed] (assumed.ay_sc_pulse, mmw60_trx)
-  range sidelobes: A -32.2 dB (hann window); ay, between the chips, the pulse's own: -14.6 dB at 1.5 chips, -21.2 dB at 2.5 chips, -27.8 dB at 3.5 chips (waveform simulation; no range window is applied)
+  ay -3 dB width: closed form 1.1963 chips, waveform simulation 1.1960 chips (10.19 cm monostatic); roll-off 0.25 [assumed] (assumed.ay_sc_pulse, mmw60_trx)
+  range sidelobes: A -32.2 dB (hann window); ay, the pulse under the same window (hann, across the occupied band, behind the matched filter; jcas60.range_window): the highest past the first null (1.56 chips) -27.3 dB closed form / -27.3 dB waveform simulation; inside that null a second target stands on the main lobe (example 01, section 9)
   the TRN rows (B and C sensed on an EDMG TRN-R field of 2 [assumed] units, TRN_BL = 256, = 30720 chips behind the same packet) have these same figures: the field changes the gain, not the pulse or the burst; their clean range is by the 256-chip guard block either side of the correlated blocks (21.80 m)
   bistatic (C): legs 5 m and 5 m, baseline 5 m, bistatic angle 60 deg; resolutions are along the bisector (jcas60.bistatic_geometry)
   C's packets are the exchange's (one exchange a frame, jcas60.bistatic_exchange): 25.78 us each, one every 28.78 us (B: every 100 us), so its burst lasts 1.84 ms, not 6.40: the target at 2 m/s sits 1.29 Doppler bins from the direct path's ridge (B: 5.16 from the leakage's)
@@ -31,37 +31,37 @@ C  ay L-CEF, bistatic                     1.76 [spec] GHz 9.83 [derived/assumed]
 == 2. link: EIRP, processing gain, SNR of the person at 5 m, range at Pd 0.9 ==
 row                                               limit             EIRP [dBm]                          processing gain          window loss           SNR(cell) [dB]       Pd          range at Pd 0.9 (SNR)   within the clean range
 A  FMCW (fmcw_radar, x10 LO)                radar limit 14.00 [derived/assumed] 48.06 [derived/assumed] dB = 1000 samples x 64 chirps 3.52 [derived/assumed] dB  43.34 [derived/assumed]   1.0000      28.78 [derived/assumed] m              no: 14.99 m
-B  ay L-CEF, monostatic             communication limit 22.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 1.76 [derived/assumed] dB  30.74 [derived/assumed]   1.0000      14.63 [derived/assumed] m              no: 10.90 m
-B  ay L-CEF, monostatic                     radar limit 20.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 1.76 [derived/assumed] dB  28.74 [derived/assumed]   1.0000      13.07 [derived/assumed] m              no: 10.90 m
-C  ay L-CEF, bistatic               communication limit 22.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 1.76 [derived/assumed] dB  30.74 [derived/assumed]   1.0000      14.63 [derived/assumed] m              no: 13.40 m
-C  ay L-CEF, bistatic                       radar limit 20.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 1.76 [derived/assumed] dB  28.74 [derived/assumed]   1.0000      13.07 [derived/assumed] m                      yes
-B  ay TRN field, monostatic         communication limit 22.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 1.76 [derived/assumed] dB  43.75 [derived/assumed]   1.0000      30.12 [derived/assumed] m              no: 21.80 m
-B  ay TRN field, monostatic                 radar limit 20.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 1.76 [derived/assumed] dB  41.75 [derived/assumed]   1.0000      26.99 [derived/assumed] m              no: 21.80 m
-C  ay TRN field, bistatic           communication limit 22.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 1.76 [derived/assumed] dB  43.75 [derived/assumed]   1.0000      30.12 [derived/assumed] m              no: 24.30 m
-C  ay TRN field, bistatic                   radar limit 20.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 1.76 [derived/assumed] dB  41.75 [derived/assumed]   1.0000      26.99 [derived/assumed] m              no: 24.30 m
+B  ay L-CEF, monostatic             communication limit 22.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 2.71 [derived/assumed] dB  29.79 [derived/assumed]   1.0000      13.86 [derived/assumed] m              no: 10.90 m
+B  ay L-CEF, monostatic                     radar limit 20.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 2.71 [derived/assumed] dB  27.79 [derived/assumed]   1.0000      12.38 [derived/assumed] m              no: 10.90 m
+C  ay L-CEF, bistatic               communication limit 22.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 2.71 [derived/assumed] dB  29.79 [derived/assumed]   1.0000      13.86 [derived/assumed] m              no: 13.40 m
+C  ay L-CEF, bistatic                       radar limit 20.00 [derived/assumed] 48.16 [derived/assumed] dB = 1024 chips x 64 packets 2.71 [derived/assumed] dB  27.79 [derived/assumed]   1.0000      12.38 [derived/assumed] m                      yes
+B  ay TRN field, monostatic         communication limit 22.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 2.71 [derived/assumed] dB  42.80 [derived/assumed]   1.0000      28.57 [derived/assumed] m              no: 21.80 m
+B  ay TRN field, monostatic                 radar limit 20.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 2.71 [derived/assumed] dB  40.80 [derived/assumed]   1.0000      25.60 [derived/assumed] m              no: 21.80 m
+C  ay TRN field, bistatic           communication limit 22.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 2.71 [derived/assumed] dB  42.80 [derived/assumed]   1.0000      28.57 [derived/assumed] m              no: 24.30 m
+C  ay TRN field, bistatic                   radar limit 20.00 [derived/assumed] 61.18 [derived/assumed] dB = 20480 chips x 64 packets 2.71 [derived/assumed] dB  40.80 [derived/assumed]   1.0000      25.60 [derived/assumed] m              no: 24.30 m
   SNR(cell): thermal noise only, at the peak (no straddle).  Row A's range is its report's detection.range_at_pd: 28.78 m by SNR, 14.99 m as the report concludes (limited by: if_band)
   one criterion, each row on its own map (CA-CFAR, guard 2, 8 training cells a side, 416 in all): row A needs 12.24 dB -- 0.49 dB over a known noise level: its windows and its x4 range padding leave 33.4 independent training cells of 416 (its report)
-      the ay rows need 11.81 [derived/assumed] dB -- 0.06 dB over: the Doppler window alone correlates the cells (221.0 of 416), the chip-spaced lags are independent; with the noise level known the range is 0.3 % longer (row B; 14.67 m)
-      second road, the CA-CFAR run on 200 maps of that shape: false alarms per cell 1.116e-04 +- 5.1e-06 (closed form 1.091e-04; 483 in 4329600 cells); Pd at 11.81 dB: 0.9003 +- 0.0037 (6400 targets)
-  row A over row B, communication limit: +12.60 dB with 8 dB less EIRP: its frame is on the target for 6.4 ms, the ay frame's correlated chips for 37.2 us; equal SNR takes x18.2 the chips, 0.68 ms a frame (2.0 % of the time, training alone)
-  row A over row B, radar limit: +14.60 dB with 6 dB less EIRP: its frame is on the target for 6.4 ms, the ay frame's correlated chips for 37.2 us; equal SNR takes x28.8 the chips, 1.07 ms a frame (3.2 % of the time, training alone)
-  row B on the TRN field against row A, communication limit: +0.41 dB with 8 dB more EIRP: 20480 chips a packet, 0.745 ms of correlated chips a frame
-  row B on the TRN field against row A, radar limit: -1.59 dB with 6 dB more EIRP: 20480 chips a packet, 0.745 ms of correlated chips a frame
+      the ay rows need 11.82 [derived/assumed] dB -- 0.07 dB over: the Doppler window correlates the cells (144.5 of 416), and so does the range window along the lags (hann: the lobe is wider than a chip); with the noise level known the range is 0.4 % longer (row B; 13.91 m)
+      second road, the CA-CFAR run on 200 maps of that shape: false alarms per cell 1.127e-04 +- 5.1e-06 (closed form 1.199e-04; 488 in 4329600 cells); Pd at 11.82 dB: 0.9019 +- 0.0037 (6400 targets)
+  row A over row B, communication limit: +13.55 dB with 8 dB less EIRP: its frame is on the target for 6.4 ms, the ay frame's correlated chips for 37.2 us; equal SNR takes x22.6 the chips, 0.84 ms a frame (2.5 % of the time, training alone)
+  row A over row B, radar limit: +15.55 dB with 6 dB less EIRP: its frame is on the target for 6.4 ms, the ay frame's correlated chips for 37.2 us; equal SNR takes x35.9 the chips, 1.34 ms a frame (4.0 % of the time, training alone)
+  row B on the TRN field against row A, communication limit: -0.54 dB with 8 dB more EIRP: 20480 chips a packet, 0.745 ms of correlated chips a frame
+  row B on the TRN field against row A, radar limit: -2.54 dB with 6 dB more EIRP: 20480 chips a packet, 0.745 ms of correlated chips a frame
   the ay budget, monostatic at 22 dBm: spreading 107.03 dB, oxygen 0.15 dB, echo -85.18 dBm, noise in 1.76 GHz -69.52 dBm, SNR per chip -15.66 dB
 
 == 3. the two roads (law 4): closed form against waveform simulation ==
 row                                               limit    closed, on the grid             simulation   difference   straddle                    read at   CA-CFAR  static path in the simulation
 A  FMCW (fmcw_radar, x10 LO)                radar limit                      —                      —      +0.03 dB                                                  fmcw_radar's own two engines (time - statistical), from its example 00 as printed (its default config: this radar on its own ADPLL; it prints no such line on the table's LO)
-B  ay L-CEF, monostatic             communication limit               29.87 dB               29.95 dB      +0.08 dB    0.87 dB         5.005 m, +2.00 m/s  detected  leakage at -28.0 dBm
-B  ay L-CEF, monostatic                     radar limit               27.87 dB               27.96 dB      +0.09 dB    0.87 dB         5.005 m, +2.00 m/s  detected  leakage at -30.0 dBm
-C  ay L-CEF, bistatic               communication limit               30.04 dB               30.16 dB      +0.12 dB    0.71 dB         5.002 m, +1.98 m/s  detected  direct path at -50.1 dBm
-C  ay L-CEF, bistatic                       radar limit               28.04 dB               28.18 dB      +0.15 dB    0.71 dB         5.002 m, +1.97 m/s  detected  direct path at -52.1 dBm
-B  ay TRN field, monostatic         communication limit               42.88 dB               42.89 dB      +0.01 dB    0.87 dB         5.006 m, +2.01 m/s  detected  leakage at -28.0 dBm
-B  ay TRN field, monostatic                 radar limit               40.88 dB               40.89 dB      +0.01 dB    0.87 dB         5.006 m, +2.01 m/s  detected  leakage at -30.0 dBm
-C  ay TRN field, bistatic           communication limit               43.05 dB               43.04 dB      -0.00 dB    0.71 dB         5.001 m, +2.03 m/s  detected  direct path at -50.1 dBm
-C  ay TRN field, bistatic                   radar limit               41.05 dB               41.04 dB      -0.00 dB    0.71 dB         5.001 m, +2.03 m/s  detected  direct path at -52.1 dBm
+B  ay L-CEF, monostatic             communication limit               29.25 dB               29.31 dB      +0.06 dB    0.54 dB         5.007 m, +2.00 m/s  detected  leakage at -28.0 dBm
+B  ay L-CEF, monostatic                     radar limit               27.25 dB               27.32 dB      +0.07 dB    0.54 dB         5.007 m, +2.00 m/s  detected  leakage at -30.0 dBm
+C  ay L-CEF, bistatic               communication limit               29.19 dB               29.37 dB      +0.18 dB    0.60 dB         5.002 m, +1.97 m/s  detected  direct path at -50.1 dBm
+C  ay L-CEF, bistatic                       radar limit               27.19 dB               27.41 dB      +0.21 dB    0.60 dB         5.003 m, +1.96 m/s  detected  direct path at -52.1 dBm
+B  ay TRN field, monostatic         communication limit               42.26 dB               42.27 dB      +0.01 dB    0.54 dB         5.006 m, +2.01 m/s  detected  leakage at -28.0 dBm
+B  ay TRN field, monostatic                 radar limit               40.26 dB               40.27 dB      +0.01 dB    0.54 dB         5.006 m, +2.01 m/s  detected  leakage at -30.0 dBm
+C  ay TRN field, bistatic           communication limit               42.20 dB               42.20 dB      -0.00 dB    0.60 dB         5.002 m, +2.03 m/s  detected  direct path at -50.1 dBm
+C  ay TRN field, bistatic                   radar limit               40.20 dB               40.20 dB      -0.00 dB    0.60 dB         5.002 m, +2.03 m/s  detected  direct path at -52.1 dBm
   simulation: mean of 8 frames; the floor is read off the zero-Doppler ridge of the static path; the ADC and the LO phase noise are off here (section 5 turns them on)
-  C: its target is inside the ridge's main lobe in Doppler (1.29 bins; the reader's exclusion round zero Doppler is 2), so the peak is searched within one bin of the target's expected Doppler.  What the direct path alone leaves on the zero-Doppler row at the target's delay (one frame, no noise, no target): -59.0 dBc (L-CEF), -58.6 dBc (TRN field) of the target's peak: the pair's zero zone, not the Doppler window, keeps them apart
+  C: its target is inside the ridge's main lobe in Doppler (1.29 bins; the reader's exclusion round zero Doppler is 2), so the peak is searched within one bin of the target's expected Doppler.  What the direct path alone leaves on the zero-Doppler row at the target's delay (one frame, no noise, no target): -73.0 dBc (L-CEF), -72.6 dBc (TRN field) of the target's peak: the pair's zero zone, not the Doppler window, keeps them apart
 
 == 4. the limit each row is held to (law 3: each at its own; the ay rows under both readings of the rule) ==
 row                                               limit                     rule           EIRP limit [dBm]          back-off [dB]              off-time required  off-time the frame leaves  tier
@@ -89,57 +89,57 @@ C  ay L-CEF, bistatic              3520 [derived/assumed] MS/s    2 (I and Q)   
       without the high-pass  meets the in band compression point (margin -18.0 dB), ADC headroom -4.1 dB, SNR down 6.612 dB; isolation for 1 dB of SNR: 34.39 dB (-14.39 dB against the 20 dB) -- leakage allowed -30.39 dBm
       beside row B (communication limit): isolation 41.90 dB at 12 dBm conducted, set by the in-band compression -- leakage allowed -29.90 dBm.  Without its filter the FMCW receiver, bound by compression, allows -0.49 dB against that (the same knee in both); the filter is worth 22.0 dB, and the ay receiver has none to use: its leakage is the waveform itself, in the band of the echo
   B, communication limit (conducted 12 dBm): isolation needed for the leakage to cost at most 1 dB of sensitivity
-      in-band compression    41.9 dB [derived/assumed]  (closed form; simulated 42.1 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 46.0 dB puts it at P1dB itself)
+      in-band compression    41.9 dB [derived/assumed]  (closed form; simulated 42.0 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 46.0 dB puts it at P1dB itself)
       ADC quantisation       39.9 dB [derived/assumed]  (ENOB 9.09 at 3.52 GS/s, 12 dB under full scale)
-      LO phase noise         39.0 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -48.4 dBc after range correlation)
+      LO phase noise         37.4 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -50.0 dBc after range correlation)
       -> 41.9 dB, set by the in-band compression
-      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-29.9 dBc) the isolation is 51.2 dB by the closed form (an upper bound on the image) / 48.5 dB simulated
+      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-29.2 dBc) the isolation is 51.0 dB by the closed form (an upper bound on the image) / 47.4 dB simulated
       have 20 [derived] dB, antenna arrays without EBG (low end): short by 21.9 dB; leakage -8 dBm; ENOB needed 12.39
-          both roads, floor rise: ADC closed 14.18 dB / simulated 10.57 dB; LO phase noise closed 13.35 dB / simulated 13.43 dB
+          both roads, floor rise: ADC closed 14.18 dB / simulated 10.56 dB; LO phase noise closed 11.82 dB / simulated 11.91 dB
           the ADC's error: thermal noise is 0.06 LSB rms, 64 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 10.36 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 1.618): SNR closed -3.10 dB / simulated -3.17 dB (the echo itself -29.66 / -29.72 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -122.5 dBm
-          simulation, linear receiver and ideal ADC: SNR 29.95 dB with the leakage, 29.95 dB without; with the ADC the zero-Doppler ridge at the target's range is -97.5 dBm (target -86.0 dBm, floor -116.0 dBm) and the target's peak moves +1.43 dB
+          compression (limiter, p = 1.618): SNR closed -3.10 dB / simulated -3.13 dB (the echo itself -29.66 / -29.66 dB); image at the mirrored Doppler -12.8 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -30.8 dBc; ridge -117.5 dBm
+          simulation, linear receiver and ideal ADC: SNR 29.31 dB with the leakage, 29.31 dB without; with the ADC the zero-Doppler ridge at the target's range is -90.6 dBm (target -85.7 dBm, floor -115.0 dBm) and the target's peak moves +1.38 dB
       have 40 [spec] dB, antenna arrays with EBG: short by 1.9 dB; leakage -28 dBm; ENOB needed 9.07
-          both roads, floor rise: ADC closed 0.97 dB / simulated 0.94 dB; LO phase noise closed 0.82 dB / simulated 0.88 dB
+          both roads, floor rise: ADC closed 0.97 dB / simulated 0.93 dB; LO phase noise closed 0.58 dB / simulated 0.65 dB
           the ADC's error: thermal noise is 0.58 LSB rms, 0 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 0.98 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 1.618): SNR closed -1.60 dB / simulated -1.67 dB (the echo itself -8.63 / -8.69 dB); image at the mirrored Doppler -13.2 dBc (closed-form bound -3.8 dBc); the target's range sidelobes -29.3 dBc; ridge -120.9 dBm
-          simulation, linear receiver and ideal ADC: SNR 29.95 dB with the leakage, 29.95 dB without; with the ADC the zero-Doppler ridge at the target's range is -117.5 dBm (target -86.0 dBm, floor -116.0 dBm) and the target's peak moves +0.00 dB
+          compression (limiter, p = 1.618): SNR closed -1.60 dB / simulated -1.63 dB (the echo itself -8.63 / -8.63 dB); image at the mirrored Doppler -15.7 dBc (closed-form bound -3.8 dBc); the target's range sidelobes -29.0 dBc; ridge -117.5 dBm
+          simulation, linear receiver and ideal ADC: SNR 29.31 dB with the leakage, 29.31 dB without; with the ADC the zero-Doppler ridge at the target's range is -114.4 dBm (target -85.7 dBm, floor -115.0 dBm) and the target's peak moves -0.00 dB
   B, radar limit (conducted 10 dBm): isolation needed for the leakage to cost at most 1 dB of sensitivity
-      in-band compression    39.9 dB [derived/assumed]  (closed form; simulated 40.1 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 44.0 dB puts it at P1dB itself)
+      in-band compression    39.9 dB [derived/assumed]  (closed form; simulated 40.0 dB: the leakage at -29.9 dBm, +4.1 dB from the in-band P1dB; 44.0 dB puts it at P1dB itself)
       ADC quantisation       37.9 dB [derived/assumed]  (ENOB 9.09 at 3.52 GS/s, 12 dB under full scale)
-      LO phase noise         37.0 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -48.4 dBc after range correlation)
+      LO phase noise         35.4 dB [derived/assumed]  (shared LO, leakage delayed 0.1 ns: residual -50.0 dBc after range correlation)
       -> 39.9 dB, set by the in-band compression
-      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-27.9 dBc) the isolation is 48.5 dB by the closed form (an upper bound on the image) / 45.8 dB simulated
+      besides sensitivity, the compression mirrors the target to minus its Doppler: for that image to stay under the map's floor for this target (-27.2 dBc) the isolation is 48.3 dB by the closed form (an upper bound on the image) / 44.7 dB simulated
       have 20 [derived] dB, antenna arrays without EBG (low end): short by 19.9 dB; leakage -10 dBm; ENOB needed 12.06
-          both roads, floor rise: ADC closed 12.27 dB / simulated 9.53 dB; LO phase noise closed 11.47 dB / simulated 11.54 dB
+          both roads, floor rise: ADC closed 12.27 dB / simulated 9.48 dB; LO phase noise closed 9.99 dB / simulated 10.07 dB
           the ADC's error: thermal noise is 0.07 LSB rms, 56 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 9.31 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 1.618): SNR closed -3.09 dB / simulated -3.18 dB (the echo itself -27.66 / -27.72 dB); image at the mirrored Doppler -10.2 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -31.1 dBc; ridge -122.4 dBm
-          simulation, linear receiver and ideal ADC: SNR 27.96 dB with the leakage, 27.96 dB without; with the ADC the zero-Doppler ridge at the target's range is -97.9 dBm (target -88.0 dBm, floor -116.0 dBm) and the target's peak moves +1.37 dB
+          compression (limiter, p = 1.618): SNR closed -3.09 dB / simulated -3.12 dB (the echo itself -27.66 / -27.65 dB); image at the mirrored Doppler -12.8 dBc (closed-form bound -0.0 dBc); the target's range sidelobes -30.8 dBc; ridge -117.4 dBm
+          simulation, linear receiver and ideal ADC: SNR 27.32 dB with the leakage, 27.32 dB without; with the ADC the zero-Doppler ridge at the target's range is -91.9 dBm (target -87.7 dBm, floor -115.0 dBm) and the target's peak moves +1.41 dB
       have 40 [spec] dB, antenna arrays with EBG: enough, by 0.1 dB; leakage -30 dBm; ENOB needed 8.74
-          both roads, floor rise: ADC closed 0.64 dB / simulated 0.63 dB; LO phase noise closed 0.53 dB / simulated 0.60 dB
+          both roads, floor rise: ADC closed 0.64 dB / simulated 0.64 dB; LO phase noise closed 0.37 dB / simulated 0.45 dB
           the ADC's error: thermal noise is 0.72 LSB rms, 0 % of the error is the same in every packet (the closed form takes all of it for noise); the part that is not gives a floor rise of 0.64 dB, the rest is the zero-Doppler ridge
-          compression (limiter, p = 1.618): SNR closed -0.97 dB / simulated -1.03 dB (the echo itself -6.24 / -6.30 dB); image at the mirrored Doppler -15.5 dBc (closed-form bound -6.5 dBc); the target's range sidelobes -29.6 dBc; ridge -120.8 dBm
-          simulation, linear receiver and ideal ADC: SNR 27.96 dB with the leakage, 27.96 dB without; with the ADC the zero-Doppler ridge at the target's range is -117.7 dBm (target -88.0 dBm, floor -116.0 dBm) and the target's peak moves +0.04 dB
+          compression (limiter, p = 1.618): SNR closed -0.97 dB / simulated -0.99 dB (the echo itself -6.24 / -6.24 dB); image at the mirrored Doppler -17.9 dBc (closed-form bound -6.5 dBc); the target's range sidelobes -29.4 dBc; ridge -117.9 dBm
+          simulation, linear receiver and ideal ADC: SNR 27.32 dB with the leakage, 27.32 dB without; with the ADC the zero-Doppler ridge at the target's range is -115.8 dBm (target -87.7 dBm, floor -115.0 dBm) and the target's peak moves +0.01 dB
   B, compression at each gain setting of the receiver (rx60.radar_iwr6843_fig7_2), communication limit: 30 dB gain: NF 15.6 dB, P1dB -24 dBm, needs 31.9 dB; 36 dB gain: NF 12.2 dB, P1dB -30 dBm, needs 37.9 dB; 40 dB gain: NF 11 dB, P1dB -34 dBm, needs 41.9 dB; 44 dB gain: NF 10.5 dB, P1dB -38 dBm, needs 45.9 dB; 48 dB gain: NF 10.3 dB, P1dB -42 dBm, needs 49.9 dB
   B, the limiter against the leakage's level (in-band P1dB -34 dBm, p = 1.618 [derived]; the echo's SNR never loses more than 3.10 dB: the limiter takes the noise down with it):
        leakage [dBm]   SNR closed  SNR simulated  echo closed  echo simulated  image bound [dBc]  image simulated  range sidelobes
-                 -46        -0.00          -0.00        -0.04           -0.04              -51.5            -60.2            -53.4
-                 -44        -0.00          -0.00        -0.08           -0.08              -45.1            -53.4            -52.6
-                 -42        -0.00          -0.00        -0.16           -0.17              -38.7            -46.8            -51.1
-                 -40        -0.00          -0.01        -0.34           -0.34              -32.4            -40.5            -48.8
-                 -38        -0.02          -0.02        -0.68           -0.69              -26.2            -34.3            -44.5
-                 -36        -0.06          -0.07        -1.33           -1.34              -20.3            -28.5            -38.9
-                 -34        -0.18          -0.21        -2.43           -2.46              -14.9            -23.2            -34.3
-                 -32        -0.47          -0.51        -4.10           -4.14              -10.3            -18.9            -31.2
-                 -30        -0.97          -1.03        -6.24           -6.30               -6.5            -15.5            -29.6
-                 -28        -1.60          -1.67        -8.63           -8.69               -3.8            -13.2            -29.3
-                 -26        -2.18          -2.25       -11.03          -11.09               -2.1            -11.8            -29.7
-                 -24        -2.59          -2.66       -13.31          -13.38               -1.1            -11.1            -30.3
-                 -22        -2.84          -2.91       -15.48          -15.54               -0.5            -10.6            -30.7
+                 -46        -0.00          -0.00        -0.04           -0.04              -51.5            -62.7            -62.6
+                 -44        -0.00          -0.00        -0.08           -0.08              -45.1            -55.8            -61.0
+                 -42        -0.00          -0.00        -0.16           -0.16              -38.7            -49.1            -57.3
+                 -40        -0.00          -0.00        -0.34           -0.34              -32.4            -42.7            -50.3
+                 -38        -0.02          -0.02        -0.68           -0.68              -26.2            -36.5            -43.9
+                 -36        -0.06          -0.06        -1.33           -1.33              -20.3            -30.7            -38.4
+                 -34        -0.18          -0.19        -2.43           -2.43              -14.9            -25.5            -34.0
+                 -32        -0.47          -0.48        -4.10           -4.10              -10.3            -21.2            -30.9
+                 -30        -0.97          -0.99        -6.24           -6.24               -6.5            -17.9            -29.4
+                 -28        -1.60          -1.63        -8.63           -8.63               -3.8            -15.7            -29.0
+                 -26        -2.18          -2.21       -11.03          -11.03               -2.1            -14.3            -29.4
+                 -24        -2.59          -2.62       -13.31          -13.31               -1.1            -13.6            -29.9
+                 -22        -2.84          -2.87       -15.48          -15.48               -0.5            -13.2            -30.3
       with another knee the 1 dB criterion moves (communication limit): p = 1: 37.0 dB; p = 2: 43.2 dB; p = 3: 44.9 dB
   the TRN rows pay the same three: the leakage (or the direct path) is at the same level whatever field is sensed on; the receiver is on for 17.5 us of TRN field a packet instead of 0.73 us of L-CEF
-  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -32.4 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.21 dB / simulated 0.20 dB (SNR -0.30 dB); compression at that level (closed form): SNR -0.000 dB, image bound -64.7 dBc
-  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -32.4 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.13 dB / simulated 0.13 dB (SNR -0.25 dB); compression at that level (closed form): SNR -0.000 dB, image bound -71.2 dBc
+  C, communication limit: direct path -50.1 dBm [derived/assumed], 16.1 dB under the in-band P1dB; ENOB needed 5.40; independent LOs, every packet turned back by the direct path's phase: residue -32.2 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.22 dB / simulated 0.20 dB (SNR -0.37 dB); compression at that level (closed form): SNR -0.000 dB, image bound -64.7 dBc
+  C, radar limit: direct path -52.1 dBm [derived/assumed], 18.1 dB under the in-band P1dB; ENOB needed 5.06; independent LOs, every packet turned back by the direct path's phase: residue -32.2 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.14 dB / simulated 0.13 dB (SNR -0.34 dB); compression at that level (closed form): SNR -0.000 dB, image bound -71.2 dBc
      C pays elsewhere: the two devices share no clock, so every packet's phase is taken from the direct path (simulated) and its timing and carrier offset from the preamble (not simulated)
 
 == 6. air time: 30 sensing frames a second, against a link at 4620 [derived/assumed] Mb/s (mmw60_trx's comparison table, ay_sc on channel 2) ==
@@ -157,7 +157,7 @@ C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [
   ay: 64 packets of 5376 chips (3.055 us; with the TRN field 36096 chips, 20.509 us) plus one SIFS (3 us) each; under the radar reading the upper figure is the off-time taken to bind every emission of the device (jcas60.radar_reading_airtime)
   C: one measurement exchange a frame (jcas60.bistatic_exchange) -- 64 BRP frames of 45376 chips (5376 of preamble and headers, 9280 of data -- the least the entry allows --, 30720 of TRN field) a SIFS apart, 44 us (BRPIFS), the other device's frame (14656 chips, 8.33 us), one SIFS: 1.894 ms on the medium, both devices'.  The L-CEF rows of C read the L-CEF of these same packets: they pay the same air time as the TRN rows
 
-== 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip) ==
+== 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip; read without the range window, whose own skirts are section 1's) ==
    radial velocity [m/s]     peak sidelobe in the zero zone [dBc]    peak [dB]     carrier turn over one sequence [rad]
                      0.0                                   -240.8       0.0011                                 0.00e+00
                      2.0                                    -89.6       0.0011                                 1.47e-03
@@ -175,21 +175,22 @@ C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [
   the peak column is the coherent loss inside one packet: the TRN field is long enough for a fast target to turn the carrier across it
 
 == 8. sensitivity: row B under the communication limit, closed form, one choice changed at a time ==
-  packets per frame x 2 (jcas60.sensing_burst)                                                  +3.01 dB -> SNR(cell)  33.75 dB   velocity resolution twice as fine, air time x 2
-  rectangular Doppler window (jcas60.doppler_window)                                            +1.76 dB -> SNR(cell)  32.50 dB   Doppler sidelobes -13 dB instead of -31 dB
-  the L-STF correlated as well (jcas60.sensing_field)                                           +4.95 dB -> SNR(cell)  35.69 dB   its composition has no public source
-  RCS at the top of the pedestrian range (target_rcs.deep2019_pedestrian_77g#co_pol_max_dbsm)  +15.00 dB -> SNR(cell)  45.74 dB   all three rows move together
-  the communication transceiver's numbers (rx60.comm_asada2011: antenna, NF, TX P1dB)          -16.70 dB -> SNR(cell)  14.04 dB   antennas -16.0 dB, NF +5.9 dB, TX power -6.6 dB; row A is not recomputed on them
-  the TRN field's length, closed form, communication limit (TRN_BL = 256; the table uses 2 units: the fewest that reach row A's SNR):
+  packets per frame x 2 (jcas60.sensing_burst)                                                  +3.01 dB -> SNR(cell)  32.80 dB   velocity resolution twice as fine, air time x 2
+  rectangular Doppler window (jcas60.doppler_window)                                            +1.76 dB -> SNR(cell)  31.55 dB   Doppler sidelobes -13 dB instead of -31 dB
+  no range window (jcas60.range_window)                                                         +0.95 dB -> SNR(cell)  30.74 dB   -3 dB width 7.43 cm instead of 10.19, range sidelobes those of the pulse alone (example 01)
+  the L-STF correlated as well (jcas60.sensing_field)                                           +4.95 dB -> SNR(cell)  34.74 dB   its composition has no public source
+  RCS at the top of the pedestrian range (target_rcs.deep2019_pedestrian_77g#co_pol_max_dbsm)  +15.00 dB -> SNR(cell)  44.79 dB   all three rows move together
+  the communication transceiver's numbers (rx60.comm_asada2011: antenna, NF, TX P1dB)          -16.70 dB -> SNR(cell)  13.09 dB   antennas -16.0 dB, NF +5.9 dB, TX power -6.6 dB; row A is not recomputed on them
+  the TRN field's length, closed form, communication limit (TRN_BL = 256; the table uses 2 units, the field length settled with TRN_BL (jcas60.trn_sensing); the fewest that reach row A's SNR under the range window: 3):
        TRN units  correlated chips  SNR(cell) [dB]  over row A [dB]  packet [us]  air time [%]
-               1             10240           40.74            -2.60        11.78          2.84
-               2             20480           43.75            +0.41        20.51          4.51
-               3             30720           45.51            +2.18        29.24          6.19
-               4             40960           46.76            +3.42        37.96          7.87
-               5             51200           47.73            +4.39        46.69          9.54
-               6             61440           48.52            +5.19        55.42         11.22
-               7             71680           49.19            +5.86        64.15         12.89
-               8             81920           49.77            +6.43        72.87         14.57
+               1             10240           39.79            -3.55        11.78          2.84
+               2             20480           42.80            -0.54        20.51          4.51
+               3             30720           44.56            +1.22        29.24          6.19
+               4             40960           45.81            +2.47        37.96          7.87
+               5             51200           46.78            +3.44        46.69          9.54
+               6             61440           47.57            +4.23        55.42         11.22
+               7             71680           48.24            +4.90        64.15         12.89
+               8             81920           48.82            +5.48        72.87         14.57
 
 == 9. this library's own choices (every entry of data/assumed.yaml; what would move is in each entry's note) ==
   jcas60.antenna_gain_dbi          {'tx': 10.0, 'rx': 10.0}  [assumed]
@@ -202,6 +203,7 @@ C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [
   jcas60.bistatic_exchange         {'layout': 'one exchange a frame', 'data_blocks': 'ieee80211bf.dmg_bistatic_ppdu#min_data_sc_blocks', 'reply_after': 'dmg.phy_timing#brpifs_s', 'sounding_mode': 'SC', 'reply_mcs': 1, 'beside': 'one exchange a packet', 'data_check_delays_chips': [58, 248, 320, 512]}  [assumed]
   jcas60.packet_overhead           {'sifs_per_packet': 1}  [assumed]
   jcas60.doppler_window            hann  [assumed]
+  jcas60.range_window              hann  [assumed]
   jcas60.adc                       {'samples_per_chip': 2, 'desense_allowed_db': 1.0}  [assumed]
   jcas60.rx_rapp_p                 {'knee': 'rx60.rx_moody2023_rapp_p#p_free_gain', 'others': [1.0, 2.0, 3.0], 'placeholder': 2.0}  [assumed]
   jcas60.leakage_delay_s           1e-10  [assumed]
@@ -358,6 +360,7 @@ C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [
   jcas60.lo_phase_noise#profile: L(f) at 1e+06 Hz                               -98.519 [assumed]
   jcas60.lo_phase_noise#quoted_at_hz                                              1e+06 [assumed]
   jcas60.packet_overhead#sifs_per_packet                                              1 [assumed]
+  jcas60.range_window                                                                   [assumed]
   jcas60.rx_gain_db                                                                  40 [assumed]
   jcas60.rx_rapp_p#knee                                                                 [assumed]
   jcas60.rx_rapp_p#others                                                               [assumed]
@@ -376,6 +379,8 @@ C  ay TRN field, bistatic                   radar limit        5.68 % ... 50 % [
   jcas60.sim#frames_averaged                                                            [assumed]
   jcas60.sim#ridge_doppler_bins                                                         [assumed]
   jcas60.sim#seed                                                                       [assumed]
+  jcas60.studies#mask_offsets_chips                                                     [assumed]
+  jcas60.studies#scan_step_chip                                                  0.0625 [assumed]
   jcas60.target#range_m                                                               5 [assumed]
   jcas60.target#velocity_mps                                                          2 [assumed]
   jcas60.trn_sensing#correlated_blocks                                                  [assumed]

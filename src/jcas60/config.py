@@ -56,6 +56,7 @@ class Setup:
     interval_s: Num
     frames_per_s: Num
     doppler_window: str
+    range_window: str        # the window across the occupied band behind the matched filter ("rect": none)
     # the receiver
     adc_osr: Num
     desense_allowed_db: Num
@@ -179,7 +180,7 @@ def setup() -> Setup:
         channel_width_hz=S.num("jcas60.channel#width_hz", "Hz"), rolloff=S.num("assumed.ay_sc_pulse#rolloff"),
         field=F.l_cef(), packet_chips=packet, trn_field=trn, trn_units=units, trn_seq_length=seq, trn_bl=trn_bl, trn_packet_chips=trn_packet, sifs_s=S.num("dmg.phy_timing#sifs_s", "s"),
         n_packets=S.num("jcas60.sensing_burst#n_packets"), interval_s=S.num("jcas60.sensing_burst#interval_s", "s"),
-        frames_per_s=S.num("jcas60.sensing_burst#frames_per_s", "1/s"), doppler_window=str(S.raw("jcas60.doppler_window")),
+        frames_per_s=S.num("jcas60.sensing_burst#frames_per_s", "1/s"), doppler_window=str(S.raw("jcas60.doppler_window")), range_window=str(S.raw("jcas60.range_window")),
         adc_osr=S.num("jcas60.adc#samples_per_chip"), desense_allowed_db=S.num("jcas60.adc#desense_allowed_db", "dB"),
         adc_enob_ref=S.num("assumed.converter_enob_ref", "bit"), adc_enob_per_octave=S.num("assumed.converter_bits_per_octave"),
         adc_enob_ref_hz=1e9, adc_backoff_db=S.num("assumed.converter_backoff_db", "dB"),

@@ -65,7 +65,7 @@ def test_every_row_is_held_to_one_criterion_on_its_own_map(t):
     assert t["snr_required_db"] - t["snr_required_known_noise_db"] == pytest.approx(0.49, abs=0.005) == pytest.approx(t["rows"][0]["cfar_loss_db"].value, abs=0.005)
     s = t["setup"]
     need = budget.cfar_snr_required(s, t["rows"][0]["pfa"])
-    assert need.value == t["snr_required_ay_db"] == pytest.approx(11.806, abs=5e-4) and need.tag == "derived"
+    assert need.value == t["snr_required_ay_db"] == pytest.approx(11.815, abs=5e-4) and need.tag == "derived"
     assert t["snr_required_known_noise_db"] < need.value < req.value                   # the ay map costs its CFAR less than row A's does
     for r in t["rows"][1:]:
         assert r["snr_required_db"].value == need.value
@@ -99,10 +99,10 @@ def test_law4_the_ay_maps_cfar_on_two_roads(t):
     """The closed form (fmcw_radar's exact Hermitian form) against the CA-CFAR run on maps of the ay map's shape:
     the false-alarm rate and the detection probability at the required SNR, each within three standard errors."""
     c = t["cfar"]
-    assert c["n_train"] == 416 and c["n_train_eff"] == pytest.approx(221.05, abs=0.01) and c["loss_db"] == pytest.approx(0.0565, abs=5e-4)
+    assert c["n_train"] == 416 and c["n_train_eff"] == pytest.approx(144.52, abs=0.01) and c["loss_db"] == pytest.approx(0.0657, abs=5e-4)
     assert abs(c["pfa_cell_sim"] - c["pfa_cell_closed"]) < 3.0 * c["pfa_cell_sim_sigma"] and c["pfa_cell_sim_sigma"] < 0.06 * c["pfa_cell_closed"]
     assert abs(c["pd_sim"] - t["setup"].pd.value) < 3.0 * c["pd_sim_sigma"] and c["pd_sim_sigma"] < 0.005
-    assert c["pfa_cell_closed"] == pytest.approx(1.0914e-4, rel=1e-3)                  # 9 % over the design: correlated training cells
+    assert c["pfa_cell_closed"] == pytest.approx(1.199e-4, rel=1e-3)                   # 20 % over the design: correlated training cells (9 % before the range window correlated the lags)
 
 
 def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
@@ -155,8 +155,8 @@ def test_the_numbers_the_conclusions_quote(t):
            "B trn snr": rows[5]["snr_db"].value, "B trn clean": rows[5]["range_max_m"].value, "B trn range": rows[5]["range_pd_m"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
-    want = {"A snr": 43.34, "B comm snr": 30.74, "B radar snr": 28.74, "B comm range": 14.63, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 7.43, "B clean": 10.90, "need": 41.90, "ghost": 48.5, "B trn snr": 43.75, "B trn clean": 21.80, "B trn range": 30.12, "B trn radar snr": 41.75, "air trn": 4.51, "comp 40": -1.60, "image 40": -13.2, "need adc": 39.9, "need pn": 39.0, "air": 1.16, "air A": 19.20}
+    want = {"A snr": 43.34, "B comm snr": 29.79, "B radar snr": 27.79, "B comm range": 13.86, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
+            "B width cm": 10.19, "B clean": 10.90, "need": 41.90, "ghost": 47.4, "B trn snr": 42.80, "B trn clean": 21.80, "B trn range": 28.57, "B trn radar snr": 40.80, "air trn": 4.51, "comp 40": -1.60, "image 40": -15.7, "need adc": 39.9, "need pn": 37.4, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0
@@ -220,11 +220,29 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
     worst = max(abs(float(np.dot(gb[n - d:], ga[:d]) + np.dot(ga[n - d:], gb[:d]))) for d in range(1, n))
     assert worst == 76.0
     assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] == pytest.approx(-80.2, abs=0.06) and t["golay_trn"][1][2] > -0.01
-    # the number of units is the fewest that reach row A under the communication limit
+    # the number of units was settled with TRN_BL as the fewest that reach row A under the communication limit (no
+    # range window then).  Under the window both sides now share, two units are 0.54 dB short and the fewest is three:
+    # the table keeps the two that were settled and prints the fewest, computed
     a = t["rows"][0]["snr_db"].value
     sweep = {u: snr for u, _, snr, *_ in t["trn_sweep"]}
-    assert sweep[int(s.trn_units.value)] >= a > sweep[int(s.trn_units.value) - 1]
-    assert sweep[int(s.trn_units.value)] == pytest.approx(t["rows"][5]["snr_db"].value, abs=1e-9)
+    units = int(s.trn_units.value)
+    assert sweep[units] - a == pytest.approx(-0.54, abs=0.006) and sweep[units + 1] >= a > sweep[units]
+    assert sweep[units] + t["rows"][5]["link"].range_loss_db.value >= a            # without the range window two units reach it
+    assert "the fewest that reach row A's SNR under the range window: 3" in table.render(t)
+    assert sweep[units] == pytest.approx(t["rows"][5]["snr_db"].value, abs=1e-9)
+
+
+def test_the_range_sidelobe_under_the_window_is_the_highest_past_the_first_null_on_both_roads(t):
+    """Under the range window the lobes are no longer half-way between the chips: the figure to hold against row A's
+    is the highest past the first null, and the table prints that one, from both roads."""
+    sl = t["range_sidelobe"]
+    assert sl["closed_db"] == pytest.approx(-27.3, abs=0.06) and sl["sim_db"] == pytest.approx(sl["closed_db"], abs=0.05)
+    assert sl["first_null_chips"] == pytest.approx(1.56, abs=0.07)
+    assert sl["closed_db"] > t["rows"][0]["range_sidelobe_db"].value + 4.0         # 5 dB short of row A's Hann on a flat sweep
+    # the readings at 1.5 / 2.5 / 3.5 chips sit beside nulls under the window: lower than the highest lobe, and not printed
+    assert all(lvl < sl["closed_db"] - 3.0 for _, lvl in t["pulse_sidelobes"])
+    text = table.render(t)
+    assert "the highest past the first null" in text and "dB at 1.5 chips" not in text
 
 
 def test_the_two_correlators_agree():
@@ -252,11 +270,12 @@ def test_the_reader_finds_a_slow_target_next_to_the_ridge(t):
     s = t["setup"]
     assert int(s.sim["ridge_doppler_bins"]) == 2
     for r in (t["rows"][3], t["rows"][4], t["rows"][7], t["rows"][8]):
-        assert abs(r["paths_delta_db"].value) < 0.2, (r["name"], r["limit"], r["paths_delta_db"].value)
+        # +0.18 / +0.21 dB on the L-CEF rows, 0.00 on the TRN field's (4 frames; +0.12 / +0.15 before the range window)
+        assert abs(r["paths_delta_db"].value) < 0.25, (r["name"], r["limit"], r["paths_delta_db"].value)
         assert r["doppler_bins_from_zero"] == pytest.approx(1.287, abs=1e-3) and r["two_paths"]["cfar_target"]
         assert abs(r["two_paths"]["velocity_read_mps"] - s.velocity_mps.value) < 0.1 and abs(r["two_paths"]["range_read_m"] - 5.0) < 0.01
         # the direct path alone, on the zero-Doppler row at the target's delay: the pair's zero zone keeps it down
-        assert -62 < r["static_ridge_at_target_dbc"] < -55
+        assert -75 < r["static_ridge_at_target_dbc"] < -70          # -73.0 dBc under the range window (-59.0 without it)
     for r in (t["rows"][1], t["rows"][2], t["rows"][5], t["rows"][6]):
         assert r["doppler_bins_from_zero"] == pytest.approx(5.165, abs=1e-3)
 
@@ -265,7 +284,8 @@ def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
     """Row C since 2026-12-05: BRP frames (preamble and headers, the entry's least data field, the TRN field) a SIFS
     apart; both of C's fields are read from these packets, so its L-CEF rows pay the TRN rows' air time.  The SNR of
     a cell does not move with the layout (the same chips, the same number of packets); the lag grid's straddle does
-    not either -- what moves the on-grid SNR is the Doppler straddle, 1.37 -> 0.71 dB."""
+    not either -- what moves the on-grid SNR is the Doppler straddle, 1.37 -> 0.71 dB.  (Both figures without the range
+    window; under it the lobe is wider along the lags and the two straddles together are 0.60 dB.)"""
     s = t["setup"]
     sb, rows = s.bistatic, t["rows"]
     assert sb.trn_packet_chips.value == 5376 + (18 * 512 + 64) + 30720 == 45376 and sb.packet_chips.value == 5376 + 9280
@@ -275,11 +295,11 @@ def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
         assert lcef["packet_s"].value == trn["packet_s"].value == pytest.approx(25.78e-6, rel=1e-3)
         assert lcef["velocity_res_mps"].value == trn["velocity_res_mps"].value == pytest.approx(1.554, abs=1e-3)
         assert lcef["velocity_max_mps"].value == pytest.approx(49.72, abs=0.01)
-        assert lcef["two_paths"]["straddle_db"].value == trn["two_paths"]["straddle_db"].value == pytest.approx(0.71, abs=0.006)
+        assert lcef["two_paths"]["straddle_db"].value == trn["two_paths"]["straddle_db"].value == pytest.approx(0.60, abs=0.006)
     assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0451, abs=5e-5)
     assert rows[1]["velocity_res_mps"].value == pytest.approx(0.387, abs=1e-3)
     got = [round(rows[k]["two_paths"]["closed_grid_db"].value, 2) for k in (3, 4, 7, 8)]
-    assert got == [30.04, 28.04, 43.05, 41.05]
+    assert got == [29.19, 27.19, 42.20, 40.20]
     # under the radar reading the device that sounds is on for 1.84 ms a frame: more off-time than the spread-out burst left
     assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(31.16e-3, abs=1e-5)
     assert rows[4]["tier"] == rows[2]["tier"] and rows[4]["cap_dbm"].value == rows[2]["cap_dbm"].value == 20.0

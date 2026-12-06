@@ -479,9 +479,9 @@ def _other_side(look_deg: float, direction_deg: float) -> float:
 
 def _pulse(s, tau_chips) -> np.ndarray:
     """The correlator's output for a static path ``tau_chips`` away from the lag read, in amplitude (1 at zero):
-    Int RC(f) cos(2 pi f tau) df / Int RC(f) df."""
+    Int G(f) cos(2 pi f tau) df / Int G(f) df, G the raised-cosine spectrum under the setup's range window."""
     f = np.linspace(-1.0, 1.0, 4001)
-    g = B.rc_spectrum(f, s.rolloff.value)
+    g = B.rc_spectrum(f, s.rolloff.value) * B.range_window_gain(f, s.rolloff.value, s.range_window)
     tau = np.atleast_1d(np.asarray(tau_chips, dtype=float))
     return np.trapezoid(g[None, :] * np.cos(2.0 * np.pi * f[None, :] * tau[:, None]), f, axis=1) / np.trapezoid(g, f)
 

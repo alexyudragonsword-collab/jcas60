@@ -92,6 +92,7 @@ def record() -> dict:
     _flat("table.trn_sweep", t["trn_sweep"], out)
     _flat("field.trn_chips", np.asarray(s.trn_field.chips), out)
     _flat("table.pulse_sidelobes", t["pulse_sidelobes"], out)
+    _flat("table.range_sidelobe", t["range_sidelobe"], out)
     _flat("table.width_measured_chips", t["width_measured_chips"], out)
     _flat("table.sensitivity", t["sensitivity"], out)
     _flat("table.cfar", t["cfar"], out)                          # the ay map's criterion and its Monte Carlo

@@ -3,104 +3,104 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 1. the limiter in continuous time, and its knee (row B, L-CEF, communication limit) ==
  samples a chip ahead of the ADC  mean 1/envelope   isolation for 1 dB: closed  simulated  hard-limit SNR loss    image at 40 dB: bound  simulated
-                               2           1.0266                     41.90 dB   42.12 dB              3.10 dB                 -3.8 dBc  -13.2 dBc
-                               4           1.0362                     41.94 dB   41.97 dB              3.14 dB                 -4.0 dBc  -13.2 dBc
-                               8           1.0364                     41.94 dB   41.83 dB              3.14 dB                 -4.0 dBc  -13.2 dBc
+                               2           1.0266                     41.90 dB   41.99 dB              3.10 dB                 -3.8 dBc  -15.7 dBc
+                               4           1.0362                     41.94 dB   41.99 dB              3.14 dB                 -4.0 dBc  -14.9 dBc
+                               8           1.0364                     41.94 dB   42.04 dB              3.14 dB                 -4.0 dBc  -14.9 dBc
   the first row is the table's own (the ADC's rate); the limiter (jcas60.rx_rapp_p = 1.618) acts on the leakage delayed by 0.176 chip
-  the knee, at 4 samples a chip (the map's floor for this target is -29.9 dBc):
+  the knee, at 4 samples a chip (the map's floor for this target is -29.2 dBc):
                           Rapp p   isolation for 1 dB: closed  simulated    image at 40 dB: bound  simulated    isolation for the image under the floor: closed (bound)  simulated
-                               1                     37.04 dB   37.04 dB                 -9.7 dBc  -18.7 dBc                                                   51.88 dB   47.20 dB
-                               2                     43.28 dB   43.33 dB                 -2.3 dBc  -11.6 dBc                                                   50.84 dB   48.56 dB
-                               3                     45.00 dB   45.07 dB                 -0.6 dBc  -10.1 dBc                                                   50.15 dB   48.63 dB
+                               1                     37.04 dB   37.05 dB                 -9.7 dBc  -20.6 dBc                                                   51.56 dB   45.68 dB
+                               2                     43.28 dB   43.35 dB                 -2.3 dBc  -13.3 dBc                                                   50.68 dB   47.71 dB
+                               3                     45.00 dB   45.09 dB                 -0.6 dBc  -11.6 dBc                                                   50.04 dB   48.06 dB
 
 == 2. the receiver's gain setting as a variable (rx60.radar_iwr6843_fig7_2; row B, L-CEF, communication limit) ==
   the table's rows use the data sheet's typical noise figure (12 dB) with the 40 dB setting's compression point; here each setting has the noise figure of the same figure
     gain       NF   P1dB in band  SNR, no leakage   isolation for 1 dB: compression / PN / ADC       SNR with 20 dB isolation: closed / simulated       SNR with 40 dB isolation: closed / simulated
-   30 dB  15.6 dB        -24 dBm         26.27 dB                         31.9 / 35.4 / 36.3 dB                                 7.41 /   9.79 dB                                 25.40 /  25.55 dB 
-   36 dB  12.2 dB        -30 dBm         29.67 dB                         37.9 / 38.8 / 39.7 dB                                 7.42 /   9.33 dB                                 27.02 /  27.16 dB*
-   40 dB  11.0 dB        -34 dBm         30.87 dB                         41.9 / 40.0 / 40.9 dB                                 7.43 /   9.59 dB                                 26.19 /  26.48 dB 
-   44 dB  10.5 dB        -38 dBm         31.37 dB                         45.9 / 40.5 / 41.4 dB                                 7.43 /   9.42 dB                                 25.35 /  25.75 dB 
-   48 dB  10.3 dB        -42 dBm         31.57 dB                         49.9 / 40.7 / 41.6 dB                                 7.43 /   9.33 dB*                                25.06 /  25.21 dB 
-  20 dB of isolation: the best setting (closed form, *) is 48 dB, SNR 7.43 dB -- 24.14 dB under the best setting without leakage (31.57 dB); there the echo -37.66 dB, the thermal noise -34.56 dB, the phase-noise residue +17.5 dB and the ADC +18.4 dB against it
-  40 dB of isolation: the best setting (closed form, *) is 36 dB, SNR 27.02 dB -- 4.55 dB under the best setting without leakage (31.57 dB); there the echo -4.10 dB, the thermal noise -3.63 dB, the phase-noise residue -5.3 dB and the ADC -4.4 dB against it
+   30 dB  15.6 dB        -24 dBm         25.65 dB                         31.9 / 33.8 / 36.3 dB                                 7.43 /   9.70 dB                                 24.89 /  24.92 dB 
+   36 dB  12.2 dB        -30 dBm         29.05 dB                         37.9 / 37.2 / 39.7 dB                                 7.45 /   9.87 dB                                 26.65 /  26.65 dB*
+   40 dB  11.0 dB        -34 dBm         30.25 dB                         41.9 / 38.4 / 40.9 dB                                 7.46 /   9.98 dB                                 25.89 /  26.06 dB 
+   44 dB  10.5 dB        -38 dBm         30.75 dB                         45.9 / 38.9 / 41.4 dB                                 7.46 /   9.94 dB                                 25.08 /  25.29 dB 
+   48 dB  10.3 dB        -42 dBm         30.95 dB                         49.9 / 39.1 / 41.6 dB                                 7.46 /   9.88 dB*                                24.79 /  24.87 dB 
+  20 dB of isolation: the best setting (closed form, *) is 48 dB, SNR 7.46 dB -- 23.48 dB under the best setting without leakage (30.95 dB); there the echo -37.66 dB, the thermal noise -34.56 dB, the phase-noise residue +15.9 dB and the ADC +18.4 dB against it
+  40 dB of isolation: the best setting (closed form, *) is 36 dB, SNR 26.65 dB -- 4.30 dB under the best setting without leakage (30.95 dB); there the echo -4.10 dB, the thermal noise -3.63 dB, the phase-noise residue -6.9 dB and the ADC -4.4 dB against it
   the three isolation figures are each 'at most 1 dB over the thermal floor': a noisier setting passes them more easily, which is why the SNR that is left is the figure to read
   what the closed form adds to example 00: the limiter takes the thermal noise down more than it takes the leakage down, so the phase-noise residue and the ADC's noise, which ride on the leakage, stand higher against it than in a linear receiver
-  at 20 dB of isolation less than 10 dB of SNR is left and the roads part by 2.4 dB: the closed form over-states the ADC's noise where nothing dithers it (example 00, section 5) and the simulation's peak search reads high at that SNR; neither figure is a design point
+  at 20 dB of isolation less than 10 dB of SNR is left and the roads part by 2.3 dB: the closed form over-states the ADC's noise where nothing dithers it (example 00, section 5) and the simulation's peak search reads high at that SNR; neither figure is a design point
 
 == 3. a target beyond the clean window (one packet, no noise, a target of the strength that reads 0 dB inside the window) ==
   L-CEF: clean window 128 chips = 10.90 m of range, read to 120 chips
    target at [chips]  range [m]    strongest in the window: chips road   at lag   simulation   at lag
                   58       4.94                                 0.0 dB       58       0.0 dB       58
-                 128      10.90                              -234.8 dB        —    -234.8 dB        —
-                 160      13.63                               -39.4 dB        5     -39.4 dB        5
-                 192      16.35                               -34.6 dB       19     -34.6 dB       19
+                 128      10.90                               -65.5 dB      119     -65.5 dB      119
+                 160      13.63                               -39.6 dB        5     -39.5 dB        5
+                 192      16.35                               -34.7 dB       19     -34.7 dB       19
                  256      21.80                               -18.1 dB        0     -18.1 dB        0
                  314      26.74                               -18.1 dB       58     -18.1 dB       58
-                 384      32.70                               -20.8 dB       37     -20.8 dB       37
+                 384      32.70                               -21.1 dB       37     -21.1 dB       37
                  512      43.61                               -18.1 dB        0     -18.1 dB        0
-                 640      54.51                               -22.7 dB       83     -22.7 dB       83
+                 640      54.51                               -22.9 dB       83     -22.9 dB       83
                  768      65.41                               -18.1 dB        0     -18.1 dB        0
                  826      70.35                               -18.1 dB       58     -18.1 dB       58
     the worst of any delay past the window up to 826 chips: -18.1 dB, a target at 826 chips (70.35 m)
   TRN field: clean window 256 chips = 21.80 m of range, read to 248 chips
    target at [chips]  range [m]    strongest in the window: chips road   at lag   simulation   at lag
                  128      10.90                                 0.0 dB      128       0.0 dB      128
-                 256      21.80                              -216.7 dB        —    -216.7 dB        —
-                 314      26.74                               -28.4 dB       13     -28.4 dB       13
-                 384      32.70                               -27.5 dB       19     -27.5 dB       25
+                 256      21.80                               -61.8 dB        0     -61.8 dB        0
+                 314      26.74                               -28.5 dB       13     -28.5 dB       13
+                 384      32.70                               -27.0 dB       25     -27.0 dB       25
                  512      43.61                                -6.2 dB        0      -6.2 dB        0
                  640      54.51                                -6.2 dB      128      -6.2 dB      128
-                 768      65.41                               -22.1 dB       45     -22.1 dB       45
-                1024      87.21                               -17.9 dB       91     -17.9 dB       91
-                1280     109.02                               -21.3 dB      165     -21.3 dB      165
+                 768      65.41                               -21.7 dB       47     -21.7 dB       47
+                1024      87.21                               -18.1 dB       91     -18.1 dB       91
+                1280     109.02                               -21.6 dB      103     -21.6 dB      103
                 1536     130.82                                -0.4 dB        0      -0.4 dB        0
                 1600     136.27                                -0.4 dB       64      -0.4 dB       64
     the worst of any delay past the window up to 1600 chips: -0.4 dB, a target at 1600 chips (136.27 m)
-  a level at the arithmetic's rounding bound (example 00, section 7) is an exact cancellation: the far edge of the window is clean
+  at the far edge of the window the sequences cancel exactly (example 00, section 7, read without the range window); what is read for a target there is the skirt of its pulse under the range window, several chips from the last lag read (section 9)
   the L-CEF has nothing ahead of its cyclic prefix here; in a packet the STF is there (its layout: spec_sources#59), so its figures past 128 chips are this model's, not a packet's
   inside the window, the two roads (closed form on the grid against the waveform simulation):
-    L-CEF        2.0 m (  23.5 chips): closed  46.54 dB, simulated  46.57 dB, difference +0.03 dB
-    L-CEF        5.0 m (  58.7 chips): closed  29.87 dB, simulated  29.93 dB, difference +0.06 dB
-    L-CEF        8.0 m (  93.9 chips): closed  22.33 dB, simulated  22.12 dB, difference -0.21 dB
-    L-CEF       10.0 m ( 117.4 chips): closed  18.39 dB, simulated  18.63 dB, difference +0.24 dB
-    TRN field    2.0 m (  23.5 chips): closed  59.55 dB, simulated  59.55 dB, difference -0.00 dB
-    TRN field    5.0 m (  58.7 chips): closed  42.88 dB, simulated  42.89 dB, difference +0.01 dB
-    TRN field    8.0 m (  93.9 chips): closed  35.34 dB, simulated  35.14 dB, difference -0.19 dB
-    TRN field   10.0 m ( 117.4 chips): closed  31.40 dB, simulated  31.46 dB, difference +0.06 dB
-    TRN field   15.0 m ( 176.1 chips): closed  23.63 dB, simulated  23.99 dB, difference +0.37 dB
-    TRN field   20.0 m ( 234.8 chips): closed  18.92 dB, simulated  18.70 dB, difference -0.22 dB
+    L-CEF        2.0 m (  23.5 chips): closed  45.61 dB, simulated  45.70 dB, difference +0.09 dB
+    L-CEF        5.0 m (  58.7 chips): closed  29.25 dB, simulated  29.39 dB, difference +0.14 dB
+    L-CEF        8.0 m (  93.9 chips): closed  21.38 dB, simulated  21.44 dB, difference +0.06 dB
+    L-CEF       10.0 m ( 117.4 chips): closed  17.44 dB, simulated  18.03 dB, difference +0.59 dB
+    TRN field    2.0 m (  23.5 chips): closed  58.62 dB, simulated  58.64 dB, difference +0.01 dB
+    TRN field    5.0 m (  58.7 chips): closed  42.26 dB, simulated  42.26 dB, difference -0.00 dB
+    TRN field    8.0 m (  93.9 chips): closed  34.39 dB, simulated  34.23 dB, difference -0.16 dB
+    TRN field   10.0 m ( 117.4 chips): closed  30.45 dB, simulated  30.57 dB, difference +0.12 dB
+    TRN field   15.0 m ( 176.1 chips): closed  22.94 dB, simulated  23.27 dB, difference +0.33 dB
+    TRN field   20.0 m ( 234.8 chips): closed  18.04 dB, simulated  17.78 dB, difference -0.26 dB
 
 == 4. what a fast target loses inside one packet (one packet, no noise, the target on a chip; unambiguous velocity 12.4 m/s) ==
   L-CEF: the correlated chips span 0.58 us
      radial velocity [m/s]    closed form    simulated
                        2.0      0.0000 dB    0.0000 dB
-                      12.4      0.0001 dB    0.0001 dB
-                      50.0      0.0020 dB    0.0020 dB
-                     200.0      0.0315 dB    0.0315 dB
+                      12.4      0.0001 dB    0.0002 dB
+                      50.0      0.0020 dB    0.0022 dB
+                     200.0      0.0315 dB    0.0325 dB
   TRN field: the correlated chips span 17.16 us
      radial velocity [m/s]    closed form    simulated
                        2.0      0.0028 dB    0.0028 dB
-                      12.4      0.1089 dB    0.1089 dB
-                      50.0      1.8476 dB    1.8476 dB
-                     200.0     13.2426 dB   13.2426 dB
+                      12.4      0.1089 dB    0.1090 dB
+                      50.0      1.8476 dB    1.8478 dB
+                     200.0     13.2426 dB   13.2436 dB
   closed form: |mean over the correlated chips of exp(j 2 pi f_d t)|^2 from where the correlation windows lie; inside the unambiguous velocity the table needs no such term
 
 == 5. the ADC that nothing dithers (20 dB of isolation: leakage -8 dBm; linear receiver; the target moved over delays 1.37 chip apart) ==
   dither [LSB rms]  delays   error the same in every packet   floor rise: closed  simulated    zero-Doppler ridge under the target: median (min ... max)    the peak moves: rms (min ... max)   SNR change
-              0.00      16                             64 %             14.18 dB   10.58 dB                                   -3.1 dB ( -14.7 ...    3.6)             1.02 dB (+0.46 ... +1.58)     -9.62 dB
-              0.25       8                              5 %             16.54 dB   16.77 dB                                  -11.5 dB ( -15.0 ...  -10.3)             1.28 dB (-0.04 ... +2.02)    -15.73 dB
-              0.50       8                              0 %             20.07 dB   20.11 dB                                  -10.0 dB ( -13.5 ...   -6.8)             1.08 dB (-0.55 ... +1.73)    -19.65 dB
+              0.00      16                             64 %             14.18 dB   10.60 dB                                   -2.7 dB (  -8.9 ...    4.6)             1.02 dB (+0.53 ... +1.44)     -9.64 dB
+              0.25       8                              5 %             16.54 dB   16.83 dB                                  -11.5 dB ( -15.8 ...   -8.9)             1.29 dB (-0.40 ... +2.10)    -15.90 dB
+              0.50       8                              0 %             20.07 dB   20.16 dB                                   -9.1 dB ( -17.2 ...   -6.5)             0.95 dB (-0.03 ... +1.68)    -19.69 dB
   thermal noise is 0.06 LSB rms; the dither is Gaussian, added ahead of the quantiser and not taken out again; the closed form counts the quantiser's 1/12 LSB^2 and the dither as noise
 
 == 6. the leakage's delay, and a near reflector (shared LO; floor rise at 40 dB of isolation, leakage -28 dBm) ==
   leakage delay [ns]    phase-noise residue   isolation for 1 dB   floor rise: closed  simulated
-                0.10              -48.4 dBc              39.0 dB              0.82 dB    0.88 dB
-                0.20              -42.9 dBc              44.5 dB              2.37 dB    2.43 dB
-                0.50              -38.5 dBc              48.9 dB              4.79 dB    4.85 dB
-                1.00              -38.4 dBc              49.0 dB              4.82 dB    4.88 dB
+                0.10              -50.0 dBc              37.4 dB              0.58 dB    0.70 dB
+                0.20              -44.3 dBc              43.1 dB              1.83 dB    1.93 dB
+                0.50              -38.8 dBc              48.6 dB              4.60 dB    4.69 dB
+                1.00              -38.3 dBc              49.1 dB              4.89 dB    4.98 dB
   a reflector 2 cm out, -10 dB under the direct leakage (delay 0.233 ns, 8.07 carrier turns behind it): the two residues come from one LO and add in amplitude
-      isolation for 1 dB: 39.0 dB without it; 43.1 dB with it at this phase; 33.0 ... 43.3 dB over the phase between the paths, 40.6 dB on average
-      floor rise with it: closed 1.83 dB / simulated 1.95 dB (without it: 0.82 dB)
+      isolation for 1 dB: 37.4 dB without it; 41.6 dB with it at this phase; 30.3 ... 41.8 dB over the phase between the paths, 39.1 dB on average
+      floor rise with it: closed 1.39 dB / simulated 1.52 dB (without it: 0.58 dB)
 
 == 7. every row on one LO (mmw60_trx's x10 LO: the table's), beside what each row stood on before: the TGad evaluation model for the ay rows, its own ADPLL for row A ==
   A   its radar_60g_x10lo.yaml     SNR(cell) 43.34 dB; LO 0.273 rad rms; phase-noise floor of the map: mean -66.6 dBc, at the target -81.8 dBc   (pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze()))
@@ -108,69 +108,69 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   A and A' are one radar: their inputs are equal and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)
   the ay rows (communication limit; floor rises at 40 dB of isolation for B, on the direct path for C):
                                           LO   L(1 MHz)  L(100 MHz)   B: residue   isolation for 1 dB   of all three    floor rise closed / sim   C, L-CEF: closed / sim   C, TRN field: closed / sim
-             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -48.4 dBc              39.0 dB        41.9 dB            0.82 / 0.88 dB          0.21 / 0.24 dB              0.33 / 0.14 dB
-           beside: the TGad evaluation model      -93.0      -127.0    -44.4 dBc              43.0 dB        43.0 dB            1.80 / 1.86 dB          0.93 / 0.89 dB              1.26 / 0.94 dB
-      the table's: mmw60_trx's x10 LO: B is bound by in-band compression; C's residue is the phase noise less its mean over one correlation window: -32.4 dBc on the L-CEF (0.29 us), -30.5 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.33 dB (L-CEF, 0.58 us) and 0.68 dB (TRN field, 17.16 us)
-      beside: the TGad evaluation model: B is bound by LO phase noise on the leakage; C's residue is the phase noise less its mean over one correlation window: -25.6 dBc on the L-CEF (0.29 us), -24.1 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.26 dB (L-CEF, 0.58 us) and 1.85 dB (TRN field, 17.16 us)
+             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -50.0 dBc              37.4 dB        41.9 dB            0.58 / 0.70 dB          0.22 / 0.33 dB              0.34 / 0.10 dB
+           beside: the TGad evaluation model      -93.0      -127.0    -46.0 dBc              41.4 dB        41.9 dB            1.33 / 1.44 dB          0.98 / 1.02 dB              1.32 / 0.95 dB
+      the table's: mmw60_trx's x10 LO: B is bound by in-band compression; C's residue is the phase noise less its mean over one correlation window: -32.2 dBc on the L-CEF (0.29 us), -30.2 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.34 dB (L-CEF, 0.58 us) and 0.71 dB (TRN field, 17.16 us)
+      beside: the TGad evaluation model: B is bound by in-band compression; C's residue is the phase noise less its mean over one correlation window: -25.4 dBc on the L-CEF (0.29 us), -23.9 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.32 dB (L-CEF, 0.58 us) and 1.94 dB (TRN field, 17.16 us)
 
 == 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==
   L-CEF:
           offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
-           0 kHz          0.0 m/s                    0.000                                                                    -64.7 dBc             nothing (rounding)
-           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0001 dB                            -50.3 dBc             nothing (rounding)
-          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0097 dB                            -28.9 dBc             nothing (rounding)
-        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.3197 dB                              1.0 dBc             nothing (rounding)
+           0 kHz          0.0 m/s                    0.000                                                                    -78.6 dBc             nothing (rounding)
+           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0001 dB                            -48.6 dBc             nothing (rounding)
+          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0095 dB                            -28.4 dBc             nothing (rounding)
+        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.2934 dB                              0.9 dBc             nothing (rounding)
   TRN field:
           offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
-           0 kHz          0.0 m/s                    0.000                                                                    -64.7 dBc             nothing (rounding)
-           5 kHz         12.4 m/s                    0.087                  0.0784 dB    0.0782 dB                            -50.4 dBc             nothing (rounding)
-          50 kHz        123.9 m/s                    0.873                 16.0685 dB   16.0665 dB                            -45.9 dBc             nothing (rounding)
-        2420 kHz       5997.8 m/s                   42.240                 33.6646 dB   33.5935 dB                            -26.2 dBc             nothing (rounding)
+           0 kHz          0.0 m/s                    0.000                                                                    -78.6 dBc             nothing (rounding)
+           5 kHz         12.4 m/s                    0.087                  0.0784 dB    0.0782 dB                            -48.7 dBc             nothing (rounding)
+          50 kHz        123.9 m/s                    0.873                 16.0685 dB   16.0663 dB                            -45.3 dBc             nothing (rounding)
+        2420 kHz       5997.8 m/s                   42.240                 33.6646 dB   33.5708 dB                            -27.1 dBc             nothing (rounding)
   between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, the offset added to the target's own Doppler
   the direct path (35.0 dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  A path that stands still fills the Doppler cells 0 and +-1 under the hann window and no other.  On the exchange's burst the target is 1.29 cells from zero, so its peak is in cell 1; with a packet every 100 us it was 4.47 cells off, clear of all three.  The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)
 
-== 9. a range window: row A's (hann) across the occupied band, after the matched filter ==
+== 9. the range window: the table's (hann; row A's is hann) across the occupied band, after the matched filter, and the other choice beside ==
     window    -3 dB width: closed    simulated   in range   highest sidelobe: closed  simulated   SNR lost at the peak   on the lag grid: closed  simulated
-      none            0.873 chips  0.873 chips    7.43 cm                   -14.3 dB   -14.3 dB               -0.00 dB                   0.00 dB    0.00 dB
       hann            1.197 chips  1.197 chips   10.19 cm                   -27.3 dB   -27.3 dB                0.95 dB                   0.66 dB    0.55 dB
+      none            0.873 chips  0.873 chips    7.43 cm                   -14.3 dB   -14.3 dB               -0.00 dB                   0.00 dB    0.00 dB
   row A: 5.34 cm with the same window, sidelobes -32.2 dB; like for like the ay rows are 1.91 times as wide (without a window on either side the bandwidths give 2.27)
   on the lag grid the window costs less than at the peak: this target sits 0.21 chip off a lag, and a wider main lobe loses less there (0.64 dB without the window, 0.35 dB with it)
   what a target leaves for a second one at the same velocity (the highest level within half a chip of each offset):
-  offset [chips]       none: closed / simulated       hann: closed / simulated
-             1.5               -14.3 /  -14.3 dB                -9.2 /   -9.2 dB
-             2.5               -21.0 /  -21.0 dB               -27.6 /  -27.6 dB
-             3.5               -27.5 /  -27.5 dB               -34.8 /  -34.8 dB
-             5.0               -35.9 /  -35.9 dB               -46.0 /  -46.0 dB
-             8.0               -50.5 /  -50.5 dB               -61.0 /  -61.0 dB
+  offset [chips]       hann: closed / simulated       none: closed / simulated
+             1.5                -9.2 /   -9.2 dB               -14.3 /  -14.3 dB
+             2.5               -27.6 /  -27.6 dB               -21.0 /  -21.0 dB
+             3.5               -34.8 /  -34.8 dB               -27.5 /  -27.5 dB
+             5.0               -46.0 /  -46.0 dB               -35.9 /  -35.9 dB
+             8.0               -61.0 /  -61.0 dB               -50.5 /  -50.5 dB
 
 == 10. what a strong target leaves in Doppler, and a static reflector (one frame, no noise; a Doppler bin is 0.39 m/s) ==
   the strong one  off its bin        beyond 2 bins: closed / sim        beyond 4 bins: closed / sim        beyond 8 bins: closed / sim       beyond 16 bins: closed / sim
     static 0 m/s        +0.00                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB
-    moving 2 m/s        +0.16                   -28.8 /  -28.5 dB                   -50.5 /  -50.3 dB                   -69.6 /  -69.5 dB                   -88.3 /  -88.2 dB
+    moving 2 m/s        +0.16                   -28.8 /  -28.6 dB                   -50.5 /  -50.3 dB                   -69.6 /  -69.4 dB                   -88.3 /  -88.1 dB
   a static path sits on a bin and the window's nulls fall on every other bin: past the main lobe it leaves the arithmetic's rounding; a mover is off its bin and leaves the window's sidelobes
-  a static reflector 40 dB over the target, at 3 m (-45.2 dBm): linear receiver and ideal LO, the target's SNR is 29.92 dB (alone: 29.94 dB); with the shared LO's phase noise (residue -36.9 dBc at that delay) the floor rises 0.24 dB closed / 0.24 dB simulated
+  a static reflector 40 dB over the target, at 3 m (-45.2 dBm): linear receiver and ideal LO, the target's SNR is 29.35 dB (alone: 29.39 dB); with the shared LO's phase noise (residue -36.8 dBc at that delay) the floor rises 0.24 dB closed / 0.29 dB simulated
 
 == 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions) ==
   one period: +Ga_N +Gb_N +Ga_N -Gb_N +Ga_N +Gb_N -Ga_N +Gb_N (1024 chips); 4 guard blocks at each end, every block between them correlated
                                        correlated chips             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s   in-packet loss at v_max
-the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 21.80 m    43.75 dB              42.88 dB   42.89 dB                  30.12 m          -216.7 dBc  -80.2 dBc                  0.109 dB
-               designed, every block              29696    256 chips = 21.80 m    45.37 dB              44.49 dB   44.49 dB                  32.89 m          -216.7 dBc  -80.1 dBc                  0.102 dB
+the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 21.80 m    42.80 dB              42.26 dB   42.26 dB                  28.57 m          -216.7 dBc  -80.2 dBc                  0.109 dB
+               designed, every block              29696    256 chips = 21.80 m    44.41 dB              43.87 dB   43.84 dB                  31.21 m          -216.7 dBc  -80.1 dBc                  0.102 dB
   the entry's conditions: length 30720 chips against the TRN field's 30720: fits; power over every 128 Tc: the same (unit modulus, worst error 0e+00): fits; at most 6 of one sequence in a row: 1: fits
       spectral density averaged over 10 MHz, no higher than the TRN field's: +0.79 dB at the worst frequency (-0.88 dB at the best, +0.00 dB in all): does not fit as built -- the excess is where the TRN field's own spectrum dips
       backed off by that 0.79 dB it fits, and the 1.61 dB of more chips become +0.83 dB against the table's subfield; the longer clean zone and what follows do not depend on the level
-  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): 1-256: -216.7 dB; 257-768: -20.9 dB; 1024: -0.2 dB
+  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): 1-256: -216.7 dB; 257-768: -20.9 dB; 1024: -0.2 dB; the pulse under the range window lays its own skirts over these (section 9), as in the rows below
    target at [chips]  range [m]    strongest on lags 0-248: chips road   simulation
                   58       4.94                                 0.0 dB       0.0 dB
                  128      10.90                                 0.0 dB       0.0 dB
                  160      13.63                                 0.0 dB       0.0 dB
                  192      16.35                                 0.0 dB       0.0 dB
-                 256      21.80                              -216.7 dB    -216.7 dB
-                 314      26.74                               -22.6 dB     -22.6 dB
-                 384      32.70                               -20.9 dB     -20.9 dB
-                 512      43.61                               -20.9 dB     -20.9 dB
-                 640      54.51                               -21.7 dB     -21.7 dB
-                 768      65.41                               -21.0 dB     -21.0 dB
-                 826      70.35                               -21.0 dB     -21.0 dB
+                 256      21.80                               -56.0 dB     -56.0 dB
+                 314      26.74                               -22.7 dB     -22.7 dB
+                 384      32.70                               -21.3 dB     -21.3 dB
+                 512      43.61                               -21.2 dB     -21.2 dB
+                 640      54.51                               -21.2 dB     -21.2 dB
+                 768      65.41                               -21.3 dB     -21.3 dB
+                 826      70.35                               -21.3 dB     -21.3 dB
   against section 3: the table's subfield (TRN_BL = 256) is clean to 256 chips, shows a target at 512 chips 6.2 dB down and folds at 1536 chips; this one is clean to 256 chips, noise-like about 21 dB down from there to 768, and folds at 1024 chips
 
 == 12. the limiter's knee from measured curves (spec_sources#59: two 60 GHz compression curves read off the papers' figures, fitted with the same Rapp model) ==
@@ -181,10 +181,10 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
   until 2026-12-05 it was the placeholder p = 2 (fmcw_radar's too): 2.61 dB at that point.  Both measured curves bend more gently than that
   what each knee makes of row B (communication limit; the radar chip's own P1dB kept, only the shape exchanged; 4 samples a chip):
                                 knee   compression needs: closed  simulated  phase noise       ADC   isolation needed                     what binds   against 40 dB   ghost under the floor: bound  simulated
-               p = 1.618 (the table)                    41.90 dB                39.02 dB  39.88 dB           41.90 dB            in-band compression        +1.90 dB
-             p = 2 (the placeholder)                    43.24 dB                39.02 dB  39.88 dB           43.24 dB            in-band compression        +3.24 dB
-            p = 0.898 (an amplifier)                    35.45 dB   35.44 dB     39.02 dB  39.88 dB           39.88 dB               ADC quantisation        -0.12 dB                       51.96 dB   46.73 dB
-              p = 1.618 (a receiver)                    41.93 dB   41.97 dB     39.02 dB  39.88 dB           41.93 dB            in-band compression        +1.93 dB                       51.21 dB   48.37 dB
+               p = 1.618 (the table)                    41.90 dB                37.40 dB  39.88 dB           41.90 dB            in-band compression        +1.90 dB
+             p = 2 (the placeholder)                    43.24 dB                37.40 dB  39.88 dB           43.24 dB            in-band compression        +3.24 dB
+            p = 0.898 (an amplifier)                    35.45 dB   35.45 dB     37.40 dB  39.88 dB           39.88 dB               ADC quantisation        -0.12 dB                       51.60 dB   45.05 dB
+              p = 1.618 (a receiver)                    41.93 dB   41.99 dB     37.40 dB  39.88 dB           41.93 dB            in-band compression        +1.93 dB                       51.01 dB   47.34 dB
   the ghost's closed form is the small-signal image, an upper bound once the leakage is deep in the limiter (the table's section 5); the simulated figure is the reading
   a gentler knee lets the compression criterion go and leaves the LO's phase noise on the leakage as what binds: the isolation needed hardly moves, the reason does
   the table's row is at the ADC's rate, the curves' rows at the rate named above: the same knee read twice differs by what the rate does (section 1)
@@ -194,19 +194,19 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
 == 13. the TRN subfield's sequence length: the table's TRN_BL = 256 beside TRN_BL = 128 (jcas60.trn_sensing; the long pair is spec_sources#59's edmg.golay_sequences_long) ==
   Ga256 / Gb256: the entry's D and W through the recursion give the tabulated sequences: yes; aperiodic autocorrelations summed: 512 at zero shift, 0 at the worst other
                                             field   correlated chips   one window             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s
-    the table: TRN_BL = 256, 2 units  30720 chips              20480   1024 chips    256 chips = 21.80 m    43.75 dB              42.88 dB   42.89 dB                  30.12 m          -216.7 dBc  -80.2 dBc
-       beside: TRN_BL = 128, 4 units  30720 chips              20480    512 chips    128 chips = 10.90 m    43.75 dB              42.88 dB   42.85 dB                  30.12 m          -216.7 dBc  -84.4 dBc
+    the table: TRN_BL = 256, 2 units  30720 chips              20480   1024 chips    256 chips = 21.80 m    42.80 dB              42.26 dB   42.26 dB                  28.57 m          -216.7 dBc  -80.2 dBc
+       beside: TRN_BL = 128, 4 units  30720 chips              20480    512 chips    128 chips = 10.90 m    42.80 dB              42.26 dB   42.22 dB                  28.57 m          -216.7 dBc  -84.4 dBc
   TRN_BL = 128, a target past its window (the table's own field is in section 3):
    target at [chips]  range [m]    strongest on lags 0-120: chips road   simulation   shows at [chips]
                   58       4.94                                 0.0 dB       0.0 dB                 58
-                 128      10.90                              -216.7 dB    -216.7 dB                  —
-                 160      13.63                               -27.2 dB     -27.2 dB                  5
-                 192      16.35                               -22.5 dB     -22.5 dB                 19
+                 128      10.90                               -55.9 dB     -55.9 dB                  0
+                 160      13.63                               -27.4 dB     -27.4 dB                  5
+                 192      16.35                               -22.6 dB     -22.6 dB                 19
                  256      21.80                                -6.1 dB      -6.1 dB                  0
                  314      26.74                                -6.1 dB      -6.1 dB                 58
-                 384      32.70                               -21.3 dB     -21.3 dB                101
-                 512      43.61                               -16.1 dB     -16.1 dB                 81
-                 640      54.51                               -16.7 dB     -16.7 dB                 45
+                 384      32.70                               -21.4 dB     -21.4 dB                101
+                 512      43.61                               -15.5 dB     -15.5 dB                 81
+                 640      54.51                               -16.8 dB     -16.8 dB                 45
                  768      65.41                                -0.2 dB      -0.2 dB                  0
                  826      70.35                                -0.2 dB      -0.2 dB                 58
   the worst a target anywhere past that window does: -0.2 dB, from 826 chips; its subfield is 768 chips, where a target folds back whole.  The same field length, air time and SNR either way; the longer sequence has twice the clean zone, the ghost twice as far, and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)
@@ -224,8 +224,8 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
   the data field ahead of the TRN field (18 blocks of random pi/2-BPSK symbols, Ga64 guard intervals: 9280 chips; one packet, no noise; the first window opens 256 chips into the field):
         path delay [chips]                            what the data field adds [dBc]   highest reading without it    with it
                         58    inside the clean zone                           -118.1                          0.0       -0.0
-                       248    inside the clean zone                           -118.1                          0.0       -0.0
-                       320                  past it                            -60.7                        -28.4      -28.6
+                       248    inside the clean zone                           -118.1                         -0.0       -0.0
+                       320                  past it                            -60.5                        -28.5      -28.7
                        512                  past it                            -54.4                         -6.2       -6.2
       inside the clean zone the data never reaches a window: what is left is the tail of its last pulses.  Past it the guard block no longer holds the data off, but the reading there is the pair's own ghost (section 3); the data adds little to it
   the frame that comes back crosses the baseline the direct path crosses: -50.1 dBm (communication limit), +17.9 dB; -52.1 dBm (radar limit), +15.9 dB against the sensitivity of MCS 1 (-68 dBm, dmg.rx_sensitivity_dbm); the sounding frames' data field has the same margin the other way

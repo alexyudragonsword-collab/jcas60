@@ -101,9 +101,10 @@ def beams_placed(geom: G.ArrayGeometry, fov_deg: float, mode: str) -> list[float
 
 def squint_closed_db(s, geom: G.ArrayGeometry, theta0_deg: float, mode: str) -> float:
     """What the correlation peak loses in the beam's own direction to the steering's frequency response: the
-    raised-cosine spectrum weighted by arraytx's ``beam_response`` (1 everywhere for true time delay)."""
+    raised-cosine spectrum, under the setup's range window, weighted by arraytx's ``beam_response`` (1 everywhere for
+    true time delay)."""
     f = np.linspace(-1.0, 1.0, 4001)
-    g = B.rc_spectrum(f, s.rolloff.value)
+    g = B.rc_spectrum(f, s.rolloff.value) * B.range_window_gain(f, s.rolloff.value, s.range_window)
     h = BM.beam_response(geom, theta0_deg, f * s.chip_rate_hz.value, mode)
     return -2.0 * db(abs(np.trapezoid(g * h, f)) / np.trapezoid(g, f))
 
@@ -310,7 +311,9 @@ def render(t: dict | None = None) -> str:
     w(f"{'field':>12s} {'steered to':>12s} {'steering':>10s} {'peak lost: closed':>20s} {'waveform':>10s}")
     for q in sq:
         w(f"{q['field']:>12s} {q['theta_deg']:8.1f} deg {q['mode']:>10s} {q['closed_db']:17.4f} dB {q['sim_db']:7.4f} dB")
-    w("  closed: the raised-cosine spectrum weighted by the steering's response in the beam's direction; waveform: the field driven element by element and summed in the far field")
+    win = t["setup"].range_window
+    under = "" if win == "rect" else f", under the range window ({win}: the band's edges, where the squint is, weigh less)"
+    w(f"  closed: the raised-cosine spectrum{under} weighted by the steering's response in the beam's direction; waveform: the field driven element by element and summed in the far field")
     w("")
     w("== 4. the link on the two roads at the array that reaches the communication limit (no leakage) ==")
     for q in t["roads"]:

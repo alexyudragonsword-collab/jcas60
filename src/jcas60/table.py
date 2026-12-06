@@ -142,7 +142,7 @@ def row_ay(s: Setup, bench: _Bench, kind: str, reading: R.Reading, pfa: Num, snr
     g = B.geometry(s, kind)
     lam = s.wavelength_m
     m, t_int = s.n_packets.value, s.interval_s.value
-    width_chips = B.width_at_half_power_chips(s.rolloff.value)
+    width_chips = B.width_at_half_power_chips(s.rolloff.value, s.range_window)
     zone_m = field.zero_sidelobe_chips * s.chip_m * 2.0            # of path length
     r_max = zone_m / 2.0 if kind == "monostatic" else (zone_m + g.baseline_m) / 2.0
     iso_best = fe.isolation_db[-1][1]
@@ -171,8 +171,8 @@ def row_ay(s: Setup, bench: _Bench, kind: str, reading: R.Reading, pfa: Num, snr
         "field": "TRN field" if on_trn else "L-CEF", "packet_s": s.packet_seconds(field),
         "bandwidth_hz": s.chip_rate_hz,
         "range_res_m": derive(s.chip_m / g.cos_half_beta, "c / (2 Rc cos(beta/2))", s.chip_rate_hz, s.bi_baseline_m if kind == "bistatic" else s.chip_rate_hz, unit="m"),
-        "range_width_m": derive(width_chips * s.chip_m / g.cos_half_beta, "-3 dB width of the raised-cosine pulse", s.chip_rate_hz, s.rolloff, unit="m"),
-        "range_window": "none (the pulse)",
+        "range_width_m": derive(width_chips * s.chip_m / g.cos_half_beta, "-3 dB width of the raised-cosine pulse under the range window", s.chip_rate_hz, s.rolloff, unit="m"),
+        "range_window": "none (the pulse)" if s.range_window == "rect" else s.range_window,
         "range_max_m": derive(r_max, "cyclic prefix x c / Rc" + (" / 2" if kind == "monostatic" else ", as distance from both devices"),
                               *((s.chip_rate_hz,) if kind == "monostatic" else (s.chip_rate_hz, s.bi_baseline_m)), unit="m"),
         "range_max_why": f"the {field.zero_sidelobe_chips}-chip " + ("guard block either side of the correlated blocks" if on_trn else "cyclic prefix"),
@@ -350,18 +350,21 @@ def a_leakage() -> dict:
 
 def cfar_check(s: Setup, pfa: Num, need: Num) -> dict:
     """The ay rows' detection criterion on its second road: the CA-CFAR itself (fmcw_radar's ``ca_cfar_2d``) run on
-    maps of the ay map's shape -- white noise through the Doppler window, chip-spaced lags independent -- for the
-    false-alarm rate, and on the same noise with steady targets at the required SNR for the detection probability."""
+    maps of the ay map's shape -- white noise through the Doppler window and, along range, through the pulse under the
+    range window as chip-spaced lags see it (``budget.range_cells``: independent without a window) -- for the
+    false-alarm rate, and on the same noise with steady targets at the required SNR for the detection probability.
+    The targets have the signal's own response along range, which the closed form approximates by the noise's."""
     key = "jcas60.cfar_monte_carlo"
     maps, nr, step = (int(S.num(f"{key}#{k}").value) for k in ("maps", "range_cells", "target_spacing_cells"))
     guard, train = int(s.sim["cfar_guard"]), int(s.sim["cfar_train"])
     wd, m, h = _window(s.doppler_window, int(s.n_packets.value)), int(s.n_packets.value), guard + train
     st = B.cfar_statistics(s, pfa.value)
-    amp = math.sqrt(10.0 ** (need.value / 10.0) * float(np.sum(wd ** 2)) * nr) / (float(np.sum(wd)) * nr)
+    wn, ws = B.range_cells(s.rolloff.value, s.range_window, nr)
+    amp = math.sqrt(10.0 ** (need.value / 10.0) * float(np.sum(wd ** 2)) * float(np.sum(wn ** 2))) / (float(np.sum(wd)) * float(np.sum(ws)))
     kd, kr = np.arange(step // 2, m - h, step), np.arange(step // 2, nr - h, step)
     tone = amp * np.exp(2j * np.pi * kd[:, None, None, None] * np.arange(m)[None, None, :, None] / m) \
         * np.exp(2j * np.pi * kr[None, :, None, None] * np.arange(nr)[None, None, None, :] / nr)
-    tone = tone.sum(axis=(0, 1))
+    tone = tone.sum(axis=(0, 1)) * ws[None, :]
     rng = np.random.default_rng(int(S.num(f"{key}#seed").value))
     false = cells = hits = trials = 0
 
@@ -369,7 +372,7 @@ def cfar_check(s: Setup, pfa: Num, need: Num) -> dict:
         y = np.fft.fft(np.fft.fft(x, axis=1) * wd[:, None], axis=0)
         return _cfar.ca_cfar_2d(np.abs(y) ** 2, guard, train, pfa.value)[1]
     for _ in range(maps):
-        x = (rng.standard_normal((m, nr)) + 1j * rng.standard_normal((m, nr))) / math.sqrt(2.0)
+        x = (rng.standard_normal((m, nr)) + 1j * rng.standard_normal((m, nr))) / math.sqrt(2.0) * wn[None, :]
         inner = detect(x)[h:-h, h:-h]                              # away from the edges, where the windows are whole
         false, cells = false + int(inner.sum()), cells + inner.size
         got = detect(x + tone)[np.ix_(kd, kr)]
@@ -385,8 +388,11 @@ def golay_under_doppler(s: Setup, bench: _Bench, velocities, sim=None, span_chip
     noise, the target on a chip: what the pair's complementarity is worth when the target moves.  The last column
     is the carrier's turn over ``span_chips`` (default: one correlation window of the simulator's field).  A level
     under the arithmetic's rounding (``Simulator.rounding_dbc``) is reported as that bound: at rest the pair cancels
-    exactly and what is left is not a reading."""
+    exactly and what is left is not a reading.  Read without the range window: these are the sequences' own
+    sidelobes, and under the window its skirts -- the same for any sequence -- stand over them next to the target."""
     sim, out = sim or bench.sim, []
+    if sim.range_window != "rect":
+        sim = W.Simulator(sim.s, sim.field, range_window="rect")
     span = len(sim.field.windows[0][1]) if span_chips is None else span_chips
     delay_chips = round(B.geometry(s, "monostatic").delay_s * s.chip_rate_hz.value)
     for v in velocities:
@@ -402,7 +408,7 @@ def golay_under_doppler(s: Setup, bench: _Bench, velocities, sim=None, span_chip
 
 
 def pulse_sidelobes(s: Setup, bench: _Bench) -> list:
-    """The range response between the chips: the raised-cosine pulse's own sidelobes at 1.5, 2.5, 3.5 chips."""
+    """The range response between the chips, as processed: the pulse under the range window at 1.5, 2.5, 3.5 chips."""
     sim = bench.sim
     delay_chips = round(B.geometry(s, "monostatic").delay_s * s.chip_rate_hz.value)
     fr = sim.frame([W.Path(0.0, delay_chips / s.chip_rate_hz.value, 0.0)], W.Options(noise=False, n_packets=1))
@@ -411,12 +417,48 @@ def pulse_sidelobes(s: Setup, bench: _Bench) -> list:
     return [(k / sim.osr, db(float(h[j + k]) / float(h[j]))) for k in (3, 5, 7)]
 
 
+def response_offsets() -> np.ndarray:
+    """The offsets the range response is scanned on, in chips from the target (example 01 section 9's scan)."""
+    step = S.num("jcas60.studies#scan_step_chip").value
+    return np.arange(0.0, max(float(x) for x in S.raw("jcas60.studies#mask_offsets_chips")) + 1.0 + step / 2, step)
+
+
+def response_sim(s, sim, offsets) -> np.ndarray:
+    """The range response at ``offsets`` chips from a target, normalised to its peak: one lag's reading as a
+    noise-free target is moved the other way (the lag grid is half a chip; the target is not bound to it)."""
+    g = B.geometry(s, "monostatic")
+    chips = round(g.delay_s * s.chip_rate_hz.value)
+    j = chips * sim.osr - sim.lag_lo
+    p = np.array([abs(sim.frame([W.Path(0.0, (chips - d) / s.chip_rate_hz.value, 0.0)], W.Options(noise=False, n_packets=1)).cir[0][j]) ** 2
+                  for d in offsets])
+    return p / p[0]
+
+
+def response_shape(offsets, resp) -> dict:
+    """-3 dB width (both sides) and the highest sidelobe past the first null, from a response sampled from 0 outward."""
+    half = float(np.interp(0.5, resp[::-1][-np.argmax(resp < 0.5) - 1:][:2], offsets[::-1][-np.argmax(resp < 0.5) - 1:][:2])) \
+        if np.any(resp < 0.5) else float("nan")
+    k = 1
+    while k < len(resp) - 1 and resp[k + 1] < resp[k]:
+        k += 1                                                   # the first minimum
+    return {"width_chips": 2.0 * half, "sidelobe_db": db(float(resp[k:].max())), "first_null_chips": float(offsets[k])}
+
+
+def range_sidelobe(s: Setup, bench: _Bench) -> dict:
+    """The highest range sidelobe past the first null, as processed, on both roads.  Under a window the lobes are no
+    longer half-way between the chips (``pulse_sidelobes``'s readings), so this is the figure to hold against row A's."""
+    offsets = response_offsets()
+    closed = response_shape(offsets, B.range_response(offsets, s.rolloff.value, s.range_window))
+    got = response_shape(offsets, response_sim(s, bench.sim, offsets))
+    return {"closed_db": closed["sidelobe_db"], "sim_db": got["sidelobe_db"], "first_null_chips": closed["first_null_chips"]}
+
+
 def measured_width_chips(s: Setup, bench: _Bench) -> float:
     """-3 dB width of the range response, measured: one lag's reading as a noise-free target is moved past it."""
     sim = bench.sim
     delay_chips = round(B.geometry(s, "monostatic").delay_s * s.chip_rate_hz.value)
     j = delay_chips * sim.osr - sim.lag_lo
-    offs = np.linspace(-0.75, 0.75, 97)
+    offs = np.linspace(-0.75, 0.75, 97) * (1.0 if s.range_window == "rect" else 2.0)       # the window widens the lobe
     resp = np.array([abs(sim.frame([W.Path(0.0, (delay_chips + d) / s.chip_rate_hz.value, 0.0)], W.Options(noise=False, n_packets=1)).cir[0][j]) ** 2
                      for d in offs])
     y = 10.0 * np.log10(resp / resp.max())
@@ -458,7 +500,10 @@ def sensitivity(s: Setup, reading: R.Reading, pfa: float) -> list:
     rcs_hi = S.num("target_rcs.deep2019_pedestrian_77g#co_pol_max_dbsm").value - s.rcs_dbsm.value
     rows = [
         ("packets per frame x 2 (jcas60.sensing_burst)", db(2.0), "velocity resolution twice as fine, air time x 2"),
-        ("rectangular Doppler window (jcas60.doppler_window)", B.link(s, "monostatic", reading.eirp_dbm).window_loss_db.value, "Doppler sidelobes -13 dB instead of -31 dB"),
+        ("rectangular Doppler window (jcas60.doppler_window)", B.link(s, "monostatic", reading.eirp_dbm).doppler_loss_db.value, "Doppler sidelobes -13 dB instead of -31 dB"),
+        ("no range window (jcas60.range_window)", B.link(s, "monostatic", reading.eirp_dbm).range_loss_db.value,
+         f"-3 dB width {B.width_at_half_power_chips(s.rolloff.value) * s.chip_m * 100:.2f} cm instead of {B.width_at_half_power_chips(s.rolloff.value, s.range_window) * s.chip_m * 100:.2f}, "
+         "range sidelobes those of the pulse alone (example 01)"),
         ("the L-STF correlated as well (jcas60.sensing_field)", db((stf + s.field.n_correlated) / s.field.n_correlated), "its composition has no public source"),
         ("RCS at the top of the pedestrian range (target_rcs.deep2019_pedestrian_77g#co_pol_max_dbsm)", rcs_hi, "all three rows move together"),
         ("the communication transceiver's numbers (rx60.comm_asada2011: antenna, NF, TX P1dB)", d_ant + d_nf + d_tx,
@@ -498,7 +543,7 @@ def build() -> dict:
         "rounding_dbc": {"l_cef": bench.sim.rounding_dbc, "trn": bench.sim_trn.rounding_dbc},
         "golay_trn_all_blocks": golay_under_doppler(s, bench, (0.0,), W.Simulator(s, _all_blocks(s)))[0][1],
         "trn_sweep": trn_sweep(s, comm, a["snr_db"].value),
-        "pulse_sidelobes": pulse_sidelobes(s, bench), "width_measured_chips": measured_width_chips(s, bench),
+        "pulse_sidelobes": pulse_sidelobes(s, bench), "range_sidelobe": range_sidelobe(s, bench), "width_measured_chips": measured_width_chips(s, bench),
         "sensitivity": sensitivity(s, comm, a["pfa"].value),
         "bf": bf.checks(s),
         "snr_required_db": a["snr_required_db"].value, "snr_required_ay_db": need.value,
@@ -560,10 +605,14 @@ def render(t: dict | None = None) -> str:
     wm = t["width_measured_chips"]
     w(f"  clean range: A by {a['range_max_why']}; the ay rows by {rows[1]['range_max_why']} (beyond it a window no longer holds a cyclic shift of its sequence; "
       f"the sequences themselves repeat after {len(s.field.windows[0][1])} chips = {len(s.field.windows[0][1]) * s.chip_m:.1f} m)")
-    w(f"  ay -3 dB width: closed form {B.width_at_half_power_chips(s.rolloff.value):.4f} chips, waveform simulation {wm:.4f} chips ({wm * s.chip_m * 100:.2f} cm monostatic); "
+    w(f"  ay -3 dB width: closed form {B.width_at_half_power_chips(s.rolloff.value, s.range_window):.4f} chips, waveform simulation {wm:.4f} chips ({wm * s.chip_m * 100:.2f} cm monostatic); "
       f"roll-off {s.rolloff.show('g')} (assumed.ay_sc_pulse, mmw60_trx)")
-    w(f"  range sidelobes: A {a['range_sidelobe_db'].value:.1f} dB ({a['range_window']} window); ay, between the chips, the pulse's own: "
-      + ", ".join(f"{lvl:.1f} dB at {off:g} chips" for off, lvl in t["pulse_sidelobes"]) + " (waveform simulation; no range window is applied)")
+    sl = t["range_sidelobe"]
+    w(f"  range sidelobes: A {a['range_sidelobe_db'].value:.1f} dB ({a['range_window']} window); ay, "
+      + ("between the chips, the pulse's own: " + ", ".join(f"{lvl:.1f} dB at {off:g} chips" for off, lvl in t["pulse_sidelobes"]) + " (waveform simulation; no range window is applied)"
+         if s.range_window == "rect" else
+         f"the pulse under the same window ({s.range_window}, across the occupied band, behind the matched filter; jcas60.range_window): the highest past the first null "
+         f"({sl['first_null_chips']:.2f} chips) {sl['closed_db']:.1f} dB closed form / {sl['sim_db']:.1f} dB waveform simulation; inside that null a second target stands on the main lobe (example 01, section 9)"))
     w(f"  the TRN rows (B and C sensed on an EDMG TRN-R field of {s.trn_units.show('g')} units, TRN_BL = {s.trn_bl.value:g}, = {s.trn_field.chips.size} chips behind the same packet) have these same figures: the field changes the gain, "
       f"not the pulse or the burst; their clean range is by {rows[5]['range_max_why']} ({rows[5]['range_max_m'].value:.2f} m)")
     w(f"  bistatic (C): legs {s.bi_r_tx_m.value:g} m and {s.bi_r_rx_m.value:g} m, baseline {s.bi_baseline_m.value:g} m, bistatic angle "
@@ -585,8 +634,9 @@ def render(t: dict | None = None) -> str:
     cf = t["cfar"]
     w(f"  one criterion, each row on its own map (CA-CFAR, guard {cf['guard']}, {cf['train']} training cells a side, {cf['n_train']} in all): row A needs {a['snr_required_db'].value:.2f} dB -- "
       f"{a['cfar_loss_db'].value:.2f} dB over a known noise level: its windows and its x{a['cfar_range_pad']} range padding leave {a['cfar_n_train_eff'].value:.1f} independent training cells of {a['cfar_n_train']} (its report)")
-    w(f"      the ay rows need {cf['need_db'].show('.2f')} dB -- {cf['loss_db']:.2f} dB over: the Doppler window alone correlates the cells ({cf['n_train_eff']:.1f} of {cf['n_train']}), "
-      f"the chip-spaced lags are independent; with the noise level known the range is {(t['range_known_noise_m'] / rows[1]['range_pd_m'].value - 1.0) * 100:.1f} % longer (row B; {t['range_known_noise_m']:.2f} m)")
+    w(f"      the ay rows need {cf['need_db'].show('.2f')} dB -- {cf['loss_db']:.2f} dB over: the Doppler window {'alone ' if s.range_window == 'rect' else ''}correlates the cells ({cf['n_train_eff']:.1f} of {cf['n_train']}), "
+      + ("the chip-spaced lags are independent" if s.range_window == "rect" else f"and so does the range window along the lags ({s.range_window}: the lobe is wider than a chip)")
+      + f"; with the noise level known the range is {(t['range_known_noise_m'] / rows[1]['range_pd_m'].value - 1.0) * 100:.1f} % longer (row B; {t['range_known_noise_m']:.2f} m)")
     w(f"      second road, the CA-CFAR run on {cf['maps']} maps of that shape: false alarms per cell {cf['pfa_cell_sim']:.3e} +- {cf['pfa_cell_sim_sigma']:.1e} (closed form {cf['pfa_cell_closed']:.3e}; "
       f"{cf['false_alarms']} in {cf['cells']} cells); Pd at {cf['need_db'].value:.2f} dB: {cf['pd_sim']:.4f} +- {cf['pd_sim_sigma']:.4f} ({cf['trials']} targets)")
     for r in (rows[1], rows[2]):
@@ -706,7 +756,8 @@ def render(t: dict | None = None) -> str:
       f"{x.reply_after_s.value * 1e6:g} us (BRPIFS), the other device's frame ({sb.packet_chips.value:g} chips, {sb.packet_s.value * 1e6:.2f} us), one SIFS: {ex.value * 1e3:.3f} ms on the medium, both devices'.  "
       "The L-CEF rows of C read the L-CEF of these same packets: they pay the same air time as the TRN rows")
     w("")
-    w("== 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip) ==")
+    w("== 7. a Golay pair's sidelobes when the target moves (waveform simulation: one packet, no noise, target on a chip"
+      + ("" if s.range_window == "rect" else "; read without the range window, whose own skirts are section 1's") + ") ==")
     w(f"{'radial velocity [m/s]':>24s} {'peak sidelobe in the zero zone [dBc]':>40s} {'peak [dB]':>12s} {'carrier turn over one sequence [rad]':>40s}")
     for v, side, peak, turn in t["golay"]:
         w(f"{v:24.1f} {side:40.1f} {peak:12.4f} {turn:40.2e}")
@@ -723,7 +774,10 @@ def render(t: dict | None = None) -> str:
     w("== 8. sensitivity: row B under the communication limit, closed form, one choice changed at a time ==")
     for what, d, snr, note in t["sensitivity"]:
         w(f"  {what:92s} {d:+6.2f} dB -> SNR(cell) {snr:6.2f} dB   {note}")
-    w(f"  the TRN field's length, closed form, communication limit (TRN_BL = {s.trn_bl.value:g}; the table uses {s.trn_units.value:g} units: the fewest that reach row A's SNR):")
+    fewest = next((units for units, _, _, over, _, _ in t["trn_sweep"] if over >= 0.0), None)
+    w(f"  the TRN field's length, closed form, communication limit (TRN_BL = {s.trn_bl.value:g}; the table uses {s.trn_units.value:g} units"
+      + (": the fewest that reach row A's SNR" if fewest == s.trn_units.value else
+         f", the field length settled with TRN_BL (jcas60.trn_sensing); the fewest that reach row A's SNR under the range window: {fewest if fewest is not None else 'none here'}") + "):")
     w(f"      {'TRN units':>10s} {'correlated chips':>17s} {'SNR(cell) [dB]':>15s} {'over row A [dB]':>16s} {'packet [us]':>12s} {'air time [%]':>13s}")
     for units, chips, snr, over, t_pkt, share in t["trn_sweep"]:
         w(f"      {units:10d} {chips:17d} {snr:15.2f} {over:+16.2f} {t_pkt * 1e6:12.2f} {share * 100:13.2f}")

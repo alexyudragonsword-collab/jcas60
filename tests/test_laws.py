@@ -166,6 +166,31 @@ def test_law2_every_row_reads_one_lo_file_and_what_row_a_adds_to_it_is_in_the_ta
     assert "what the rows still do not share" in text and lo["added"] in text
 
 
+
+def test_law2_both_sides_read_range_through_one_window(t):
+    """Row A's report names the window it reads range through; the ay rows take the same one by name, the closed form
+    and the waveform simulation both from the setup, and what it costs is in the table for both to see."""
+    from jcas60 import wavesim
+    s = t["setup"]
+    name = A.get("radar.range_window")
+    assert s.range_window == str(S.raw("jcas60.range_window")) == name == "hann" and s.bistatic.range_window == name
+    assert S.entry("jcas60.range_window").source == "assumed" and "radar.range_window" in S.entry("jcas60.range_window").cite
+    assert [r["range_window"] for r in t["rows"]] == [name] * len(t["rows"])
+    sim = wavesim.Simulator(s)
+    assert sim.range_window == name and wavesim.Simulator(s, s.trn_field).range_window == name
+    # the simulator's receive filter is the matched filter under that window: a unit target still peaks at 1
+    bare = wavesim.Simulator(s, range_window="rect")
+    assert bare.rx is bare.rrc and not np.allclose(sim.rx, sim.rrc) and np.allclose(sim.rrc, bare.rrc)
+    assert float(np.sum(sim.rx * sim.rrc)) == pytest.approx(float(np.sum(bare.rrc ** 2)), rel=1e-9)
+    # the closed form charges every ay row for it, beside the Doppler window both sides also share
+    for r in t["rows"][1:]:
+        link = r["link"]
+        assert link.range_loss_db.value == pytest.approx(budget.range_window_loss_db(s.rolloff.value, name), abs=1e-12)
+        assert link.window_loss_db.value == pytest.approx(link.doppler_loss_db.value + link.range_loss_db.value, abs=1e-12)
+    assert budget.range_window_loss_db(s.rolloff.value, name) == pytest.approx(0.95, abs=0.006)
+    text = table.render(t)
+    assert "the pulse under the same window (hann" in text and "no range window is applied" not in text
+
 # ----------------------------------------------------------------------------- law 3: each row at its own limit, both in the table
 def test_law3_every_row_states_its_rule_and_limit_and_both_readings_are_rows(t):
     rows = t["rows"]

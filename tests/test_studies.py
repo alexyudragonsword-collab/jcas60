@@ -42,12 +42,12 @@ def test_the_knee_moves_the_sensitivity_criterion_and_hardly_the_ghost(st):
     need = [r["need_closed_db"] for r in knees]
     assert need == sorted(need) and need[2] - need[0] > 7.0                        # a soft knee is 8 dB kinder to the sensitivity ...
     ghost = [r["ghost_sim_db"] for r in knees]
-    assert max(ghost) - min(ghost) < 2.0                                           # ... and 1.4 dB kinder to the ghost
+    assert max(ghost) - min(ghost) == pytest.approx(2.37, abs=0.02)                # ... and 2.4 dB kinder to the ghost (1.4 dB without the range window)
     for r in knees:
         assert abs(r["need_sim_db"] - r["need_closed_db"]) < 0.3
         assert r["image_sim_dbc"] < r["image_bound_dbc"] and r["ghost_sim_db"] < r["ghost_closed_db"]     # the closed form bounds the image
         assert r["image_sim_dbc"] > r["floor_dbc"]                                 # at 40 dB of isolation the ghost shows, whatever the knee
-    assert [round(x, 1) for x in need] == [37.0, 43.3, 45.0] and [round(x, 1) for x in ghost] == [47.2, 48.6, 48.6]
+    assert [round(x, 1) for x in need] == [37.0, 43.3, 45.0] and [round(x, 1) for x in ghost] == [45.7, 47.7, 48.1]
 
 
 # ----------------------------------------------------------------------------- 2. the gain setting
@@ -65,11 +65,11 @@ def test_the_gain_setting_with_the_leakage_there_both_roads(st):
         assert r["need_db"] == max(r["need_compression_db"], r["need_pn_db"], r["need_adc_db"])
     best = rows[gs["best"][1]]
     # on the table's LO (the x10 file); on the model the ay rows stood on before, 25.99 dB at the same setting
-    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(27.02, abs=0.006)
-    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(4.55, abs=0.006)
-    assert rows[2]["have"][1]["snr_closed_db"] == pytest.approx(26.19, abs=0.006)                # the table's own setting: 0.83 dB under the best
+    assert best["gain_db"] == 36.0 and best["have"][1]["snr_closed_db"] == pytest.approx(26.65, abs=0.006)
+    assert gs["snr_no_leak_max_db"] - best["have"][1]["snr_closed_db"] == pytest.approx(4.30, abs=0.006)
+    assert rows[2]["have"][1]["snr_closed_db"] == pytest.approx(25.89, abs=0.006)                # the table's own setting: 0.76 dB under the best
     # the thresholds flatter a noisy setting: 30 dB of gain passes all three at 40 dB of isolation and still is not
-    # the best.  The 36 dB setting passes all three too (37.9 / 38.8 / 39.7 dB: the ADC's is the tightest); the 40 dB
+    # the best.  The 36 dB setting passes all three too (37.9 / 37.2 / 39.7 dB: the ADC's is the tightest); the 40 dB
     # setting does not, by compression
     assert rows[0]["need_db"] < rows[1]["need_db"] < 40.0 < rows[2]["need_db"] and rows[0]["have"][1]["snr_closed_db"] < best["have"][1]["snr_closed_db"]
     assert rows[1]["need_db"] == pytest.approx(39.7, abs=0.06) and rows[1]["binding"] == "ADC quantisation"
@@ -88,13 +88,19 @@ def test_a_target_beyond_the_window_lands_where_the_chips_say(st):
             if r["lag_sim"] != r["lag_closed"]:
                 # the same lag unless the chips tie: at 384 chips the 256-chip field leaves 861 of 20480 at lags
                 # 19, 25 and 37 alike, and which of them a road names is its own rounding
-                prof = studies._chip_profile(field, r["delay_chips"] + field.zero_sidelobe_chips)
+                prof = studies._chip_profile(st["setup"], field, r["delay_chips"] + field.zero_sidelobe_chips)
                 at_sim_lag = prof[r["lag_sim"] - r["delay_chips"] + prof.size - 1]
                 assert at_sim_lag == pytest.approx(r["level_closed"], rel=1e-12), (f["name"], r)
         inside = min(rows)                                                          # the first delay of each list is inside the window
         assert inside < f["window_chips"] and rows[inside]["lag_sim"] == inside and db(rows[inside]["level_sim"]) == pytest.approx(0.0, abs=0.01)
         edge = f["window_chips"]
-        assert rows[edge]["lag_sim"] is None and db(rows[edge]["level_sim"]) < -200  # the window's far edge is an exact cancellation
+        # at the window's far edge the sequences cancel exactly -- the chips alone, as example 00's section 7 reads them --
+        bare = studies._chip_profile(s, field, edge + field.zero_sidelobe_chips, bare=True)
+        assert studies._ghost(bare, edge, f["read_to_chips"])[0] < 1e-20
+        # and what is read there under the range window is a pulse's skirt: the target's own, 9 chips from the last lags
+        # read (the L-CEF), or its sidelobes' just outside the zone, laid on lag 0 (the TRN field)
+        assert rows[edge]["lag_sim"] == rows[edge]["lag_closed"] == {"L-CEF": 119, "TRN field": 0}[f["name"]]
+        assert db(rows[edge]["level_sim"]) == pytest.approx({"L-CEF": -65.5, "TRN field": -61.8}[f["name"]], abs=0.06)
     # the table's TRN field is on TRN_BL = 256 (2026-12-05): its window is twice the L-CEF's, and a target at 128 chips is inside it
     assert (lcef["window_chips"], trn["window_chips"]) == (128, 256) and trn["window_m"] == pytest.approx(21.80, abs=0.006)
     t = {r["delay_chips"]: r for r in trn["rows"]}
@@ -121,7 +127,13 @@ def test_inside_the_window_the_two_roads_agree_out_to_its_edge(st):
     read_to = {f["name"]: f["read_to_chips"] for f in st["beyond"]["fields"]}
     assert read_to == {"L-CEF": 120, "TRN field": 248}
     for r in rs:
-        assert abs(r["snr_sim_db"] - r["snr_closed_db"]) < 0.4, r
+        # the L-CEF at 10 m (17.4 dB of SNR, 2.6 chips from the last lag read) reads +0.59 dB on the table's seed: one
+        # reading of 4 frames.  Over 8 seeds it is +0.18 dB in the mean, +-0.17 (8 m: -0.14 +- 0.06) -- cairn/LOG.md
+        # 2026-12-06; inside law 4's 1 dB, held as measured
+        if (r["field"], r["range_m"]) == ("L-CEF", 10.0):
+            assert r["snr_sim_db"] - r["snr_closed_db"] == pytest.approx(0.59, abs=0.01), r
+        else:
+            assert abs(r["snr_sim_db"] - r["snr_closed_db"]) < 0.4, r
         assert r["delay_chips"] < read_to[r["field"]]
 
 
@@ -130,7 +142,9 @@ def test_the_in_packet_loss_is_a_closed_form(st):
     lcef, trn = st["fast"]["fields"]
     for f in (lcef, trn):
         for r in f["rows"]:
-            assert r["loss_sim_db"] == pytest.approx(r["loss_closed_db"], abs=1e-3), (f["name"], r)
+            # under the range window the pulse is wider than a chip, and what the Doppler leaves of the pair's sidelobes on
+            # the neighbouring lags comes into the peak: 0.0010 dB at 200 m/s on either field, as the velocity squared
+            assert r["loss_sim_db"] - r["loss_closed_db"] == pytest.approx(1.0e-3 * (r["velocity_mps"] / 200.0) ** 2, abs=2e-4), (f["name"], r)
     assert st["fast"]["v_unambiguous_mps"] == pytest.approx(12.4, abs=0.05)
     by = {round(r["velocity_mps"], 1): r["loss_closed_db"] for r in trn["rows"]}
     assert by[2.0] < 0.01 and by[12.4] == pytest.approx(0.109, abs=0.001) and by[50.0] == pytest.approx(1.848, abs=0.001)     # 1.849 on 128-chip blocks: the windows sit a little differently
@@ -163,12 +177,13 @@ def test_the_phase_noise_residue_against_the_leakage_delay_and_a_second_path(st)
     for r in rows:
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                     # law 4
     need = [r["need_pn_db"] for r in rows]
-    assert need == sorted(need) and need[1] - need[0] == pytest.approx(5.5, abs=0.1)
-    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(48.96, abs=0.06)     # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
+    assert need == sorted(need) and need[1] - need[0] == pytest.approx(5.66, abs=0.1)
+    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(49.05, abs=0.06)     # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
     rf = lk["reflector"]
     assert rf["need_pn_min_db"] < rf["need_pn_alone_db"] < rf["need_pn_average_db"] < rf["need_pn_db"] <= rf["need_pn_max_db"]
-    assert rf["need_pn_db"] == pytest.approx(43.1, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(40.6, abs=0.06)
-    assert abs(rf["rise_sim_db"] - rf["rise_closed_db"]) < 0.3 and rf["rise_closed_db"] > rf["rise_alone_closed_db"] + 1.0
+    assert rf["need_pn_db"] == pytest.approx(41.6, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(39.1, abs=0.06)
+    # the reflector adds 0.81 dB of floor rise (1.39 against 0.58 dB; under the range window both are smaller)
+    assert abs(rf["rise_sim_db"] - rf["rise_closed_db"]) < 0.3 and rf["rise_closed_db"] - rf["rise_alone_closed_db"] == pytest.approx(0.81, abs=0.01)
 
 
 def test_two_paths_off_one_lo_reduce_to_one():
@@ -195,11 +210,13 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     x10, model = lo["rows"]
     assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
     assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.5, abs=0.05), pytest.approx(-93.0, abs=0.05))
-    assert model["need_pn_db"] == pytest.approx(43.0, abs=0.06) and x10["need_pn_db"] == pytest.approx(39.0, abs=0.06)
-    # on the table's LO row B is bound by compression and is 1.90 dB short of the 40 dB found; on the model the ay
-    # rows stood on until 2026-12-05 the phase noise bound it, 2.98 dB short
-    assert (x10["binding"], model["binding"]) == ("in-band compression", "LO phase noise on the leakage")
-    assert model["need_db"] == model["need_pn_db"] == pytest.approx(42.98, abs=0.006) and x10["need_db"] == pytest.approx(41.90, abs=0.006) and x10["need_db"] > x10["need_pn_db"]
+    assert model["need_pn_db"] == pytest.approx(41.4, abs=0.06) and x10["need_pn_db"] == pytest.approx(37.4, abs=0.06)       # 43.0 / 39.0 without the range window
+    # under the range window compression binds row B on both LOs, 1.90 dB short of the 40 dB found: the model's phase
+    # noise needs 41.40 dB, 0.50 dB under it.  (Without the window the model's phase noise bound it: 42.98 dB, 2.98 dB
+    # short -- what the ay rows stood on until 2026-12-05.)
+    assert (x10["binding"], model["binding"]) == ("in-band compression", "in-band compression")
+    assert model["need_db"] == x10["need_db"] == pytest.approx(41.90, abs=0.006) and model["need_pn_db"] == pytest.approx(41.40, abs=0.006)
+    assert x10["need_db"] > model["need_pn_db"] > x10["need_pn_db"]
     for r in (x10, model):
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                   # law 4, monostatic
         lcef, trn = r["bistatic"]
@@ -209,13 +226,13 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
         # 0.34 in the mean: measured 2026-12-05 on the model, six seeds).  The simulation reads under the closed form,
         # by 0.26 dB in the mean of six seeds there; law 4's line is 1 dB
         assert -0.5 < trn["rise_sim_db"] - trn["rise_closed_db"] < 0.05, trn
-    # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.93 / 1.26 dB on the model
+    # row C's floor rise from the direct path's phase noise: 0.22 / 0.34 dB on the table's LO, 0.98 / 1.32 dB on the model
     lcef, trn = x10["bistatic"]
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.21, abs=0.006), pytest.approx(0.33, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.22, abs=0.006), pytest.approx(0.34, abs=0.006))
     # one window of the table's TRN field is four blocks of 256 chips: twice the L-CEF's, and the residue is 1.5 dB more
     lcef, trn = model["bistatic"]
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.93, abs=0.006), pytest.approx(1.26, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.98, abs=0.006), pytest.approx(1.32, abs=0.006))
     # what the closed form said while it referenced over the whole correlated span: still above the simulation on the TRN field
     assert trn["rise_whole_field_closed_db"] - trn["rise_sim_db"] > 0.8 and trn["span_s"] > 25 * trn["reference_s"]
 
@@ -259,13 +276,13 @@ def test_on_the_exchanges_burst_the_direct_paths_sidelobes_land_on_the_target(st
     """Not in the expectation of 2026-12-05.  Row C's packets follow one another at 28.78 us, so the burst is 1.84 ms
     and the target at 2 m/s is 1.29 Doppler cells from zero: its peak is in cell 1, one of the three cells (0, +-1) a
     path that stands still fills under the Hann window.  Without an offset the pair's zero zone still keeps the
-    direct path out of the target's delay (-64.7 dBc of the target); a carrier offset left between the devices breaks
+    direct path out of the target's delay (-78.6 dBc of the target under the range window; -64.7 without it); a carrier offset left between the devices breaks
     the pair inside a packet and the direct path -- 35 dB over the target -- comes up there.  Spread out at a packet
     every 100 us the target was in cell 4, where a static path leaves nothing at all."""
     lcef, trn = st["sync"]["fields"]
     for f in (lcef, trn):
         assert f["target_bins"] == pytest.approx(1.287, abs=1e-3) and f["spread"]["target_bins"] == pytest.approx(4.473, abs=1e-3)
-        assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01) and f["direct_clean_dbc"] == pytest.approx(-64.7, abs=0.1)
+        assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01) and f["direct_clean_dbc"] == pytest.approx(-78.6, abs=0.1)
         # nothing at all is reported as the simulator's rounding bound, referred to the target: what an exact
         # cancellation leaves (-245 ... -328 dBc here) is the processor's, and two CI runners had it differ in the
         # sixth digit
@@ -275,15 +292,16 @@ def test_on_the_exchanges_burst_the_direct_paths_sidelobes_land_on_the_target(st
         up = [f["direct_clean_dbc"]] + [r["direct_at_target_dbc"] for r in f["rows"]]
         assert up == sorted(up)                                                      # the larger the offset, the higher the sidelobes
     got = {(f["name"], round(r["cfo_hz"])): r["direct_at_target_dbc"] for f in (lcef, trn) for r in f["rows"]}
-    want = {("L-CEF", 5000): -50.3, ("L-CEF", 50000): -28.9, ("L-CEF", 2420000): 1.0, ("TRN field", 5000): -50.4, ("TRN field", 50000): -45.9, ("TRN field", 2420000): -26.2}
+    want = {("L-CEF", 5000): -48.6, ("L-CEF", 50000): -28.4, ("L-CEF", 2420000): 0.9, ("TRN field", 5000): -48.7, ("TRN field", 50000): -45.3, ("TRN field", 2420000): -27.1}
     assert got == pytest.approx(want, abs=0.1)
 
 
 # ----------------------------------------------------------------------------- 9. a range window
 def test_the_range_window_trades_sidelobes_for_width_on_both_roads(st):
     rw = st["window"]
-    plain, hann = rw["cases"]
-    assert (rw["window"], plain["window"], hann["window"]) == ("hann", "none", "hann")          # row A's own window, by name
+    hann, plain = rw["cases"]                                                       # the table's own, then the pulse alone beside it
+    assert (rw["window"], hann["window"], plain["window"]) == ("hann", "hann", "none")          # row A's own window, by name
+    assert rw["the_tables"] == "hann" and hann["the_tables"] and not plain["the_tables"]
     for c in (plain, hann):
         assert c["sim"]["width_chips"] == pytest.approx(c["closed"]["width_chips"], rel=1e-3)
         assert c["sim"]["sidelobe_db"] == pytest.approx(c["closed"]["sidelobe_db"], abs=0.05)
@@ -338,7 +356,8 @@ def test_the_designed_waveform_against_the_standard_subfield(st):
     # every block between the guards, a whole number of periods; the clean zone is the table's subfield's since that is on TRN_BL = 256
     assert (std["correlated_chips"], new["correlated_chips"]) == (20480, 29 * 1024) and dw["gain_db"] == pytest.approx(1.61, abs=0.006)
     assert (std["clean_chips"], new["clean_chips"]) == (256, 256) and new["clean_m"] == pytest.approx(21.80, abs=0.006)
-    assert dw["table"] == {"trn_bl": 256, "ghost_delay_chips": 512, "ghost_level": pytest.approx((39 / 80) ** 2), "fold_chips": 1536}
+    # the ghost is read through the pulse under the range window: 2.6e-6 off the chips' own (39 / 80)^2
+    assert dw["table"] == {"trn_bl": 256, "ghost_delay_chips": 512, "ghost_level": pytest.approx((39 / 80) ** 2, rel=1e-5), "fold_chips": 1536}
     for r in (std, new):
         assert abs(r["snr_sim_db"] - r["snr_grid_db"]) < 0.15                       # law 4
         assert r["sidelobe_rest_dbc"] < -200.0 and r["sidelobe_moving_dbc"] < -75.0
@@ -359,7 +378,9 @@ def test_the_designed_waveform_against_the_standard_subfield(st):
         assert db(r["level_sim"]) == pytest.approx(db(r["level_closed"]), abs=0.01)
     for d in (58, 128, 160, 192):                                                   # inside the window: each target where it is
         assert rows[d]["lag_sim"] == d and db(rows[d]["level_sim"]) == pytest.approx(0.0, abs=0.01)
-    assert rows[256]["lag_sim"] is None and all(db(rows[d]["level_sim"]) < -20.0 for d in (314, 384, 512, 640, 768, 826))
+    # at the zone's edge the sequences cancel exactly (the first zone above, on the chips alone); what a target there
+    # shows under the range window is its pulse's skirt, 8 chips from the last lag read
+    assert db(rows[256]["level_sim"]) == pytest.approx(-56.0, abs=0.06) and all(db(rows[d]["level_sim"]) < -20.0 for d in (314, 384, 512, 640, 768, 826))
 
 
 def test_the_designed_pattern_is_built_on_the_perfect_sequence():
@@ -397,7 +418,7 @@ def test_both_measured_curves_bend_more_gently_than_the_placeholder(st):
 
 
 def test_law4_on_the_tables_lo_compression_binds_at_the_receivers_knee_and_the_placeholders(st):
-    """On the table's LO the phase noise needs 39.02 dB, so compression binds at the placeholder's knee and at the
+    """On the table's LO the phase noise needs 37.40 dB (39.02 without the range window), so compression binds at the placeholder's knee and at the
     table's own (the receiver curve's); only the amplifier curve's gentle knee leaves another criterion binding, the
     ADC's.  (On the model the ay rows stood on until 2026-12-05 the phase noise, 42.98 dB, bound every row but the
     placeholder's.)  The table's row is the receiver curve's knee at the ADC's rate (41.90 dB); the curve's own row
@@ -406,7 +427,7 @@ def test_law4_on_the_tables_lo_compression_binds_at_the_receivers_knee_and_the_p
     ph, tb = kn["placeholder"], kn["table"]
     assert ph["binding"] == "in-band compression" and ph["need_db"] == pytest.approx(43.24, abs=0.006)
     assert tb["binding"] == "in-band compression" and tb["need_db"] == tb["need_compression_db"] == pytest.approx(41.90, abs=0.006)
-    assert tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(39.02, abs=0.006)
+    assert tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(37.40, abs=0.006)
     for r, want, binding in zip(kn["rows"], (35.45, 41.93), ("ADC quantisation", "in-band compression")):
         q = r["roads"]
         assert q["need_closed_db"] == pytest.approx(want, abs=0.006) and abs(q["need_sim_db"] - q["need_closed_db"]) < 0.3      # law 4
@@ -453,10 +474,17 @@ def test_law4_the_two_sequence_lengths_differ_in_the_window_not_in_length_or_snr
     by = {r["delay_chips"]: r for r in lt["beyond"]}                                     # the 128-chip field past its window
     for r in lt["beyond"]:                                                               # the chips and the waveform, lag by lag
         assert abs(db(r["level_sim"]) - db(r["level_closed"])) < 0.01
-    assert by[128]["lag_closed"] is None and db(by[128]["level_closed"]) < -200.0        # clean to the window's edge
-    assert by[256]["level_closed"] == pytest.approx((79 / 160) ** 2) and by[256]["lag_closed"] == 0      # the ghost, half as far as the table's field's
-    assert by[768]["level_closed"] == pytest.approx((39 / 40) ** 2) and lt["subfield_chips"] == 768      # folds back whole
-    assert max(db(by[d]["level_closed"]) for d in (160, 192, 384, 512, 640)) < -16.0
+    # clean to the window's edge on the chips alone (rounding, as section 7 of example 00 reads it); under the range
+    # window a target there shows the skirts of its sidelobes just past the zone, on lag 0
+    from jcas60 import field as F
+    from jcas60 import sources as S
+    beside_field = F.trn(lt["beside_units"], tuple(int(b) for b in S.raw("jcas60.trn_sensing#correlated_blocks")), "normal")
+    assert studies._ghost(studies._chip_profile(st["setup"], beside_field, 128 + 128, bare=True), 128, 120)[0] < 1e-20
+    assert by[128]["lag_closed"] == 0 and db(by[128]["level_closed"]) == pytest.approx(-55.9, abs=0.06)
+    # the levels are read through the pulse under the window: about one part in 100 000 off the chips' own
+    assert by[256]["level_closed"] == pytest.approx((79 / 160) ** 2, rel=1e-4) and by[256]["lag_closed"] == 0      # the ghost, half as far as the table's field's
+    assert by[768]["level_closed"] == pytest.approx((39 / 40) ** 2, rel=1e-4) and lt["subfield_chips"] == 768      # folds back whole
+    assert max(db(by[d]["level_closed"]) for d in (160, 192, 384, 512, 640)) < -15.0       # -15.5 dB at 512 chips through the windowed pulse; -16.1 on the chips alone
 
 
 def test_the_field_beside_the_table_must_be_of_the_tables_length(monkeypatch):
