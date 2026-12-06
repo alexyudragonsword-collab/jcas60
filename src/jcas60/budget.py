@@ -419,7 +419,7 @@ def monostatic_cost(s: Setup, eirp: Num, env_unit: np.ndarray) -> Monostatic:
     leak_max = allowed.value + (db(1.5) + 2.0 * db(2.0) * enob.value - s.adc_backoff_db.value) + db(s.adc_osr.value)
     adc = derive(cond.value - leak_max, "P_tx - (N_allowed + SQNR + 10 log10(samples per chip))", cond, allowed, enob, s.adc_backoff_db, s.adc_osr, unit="dB")
     res = pn_residual_shared(s, s.leak_delay_s.value)
-    res_dbc = derive(db(res), "Int 4 sin^2(pi f tau) S_phi(f) W(f) df", fe.pn_psd0_dbchz, s.leak_delay_s, s.rolloff, unit="dBc")
+    res_dbc = derive(db(res), "Int 4 sin^2(pi f tau) S_phi(f) W(f) df", fe.pn_basis, s.leak_delay_s, s.rolloff, unit="dBc")
     pn = derive(cond.value + res_dbc.value - allowed.value, "P_tx + residual PN - N_allowed", cond, res_dbc, allowed, unit="dB")
     needs = {"in-band compression": comp, "ADC quantisation": adc, "LO phase noise on the leakage": pn}
     binding = max(needs, key=lambda k: needs[k].value)

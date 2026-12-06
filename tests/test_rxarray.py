@@ -100,30 +100,32 @@ def test_law4_the_direction_from_one_frame_meets_the_cramer_rao_bound(rx):
 
 
 def test_law4_the_leakage_in_every_chain(rx):
-    """Each chain has its own limiter and ADC, so alone it needs one antenna's isolation (the LO phase noise's 42.98
-    dB since the knee is 1.618; by compression 41.90 dB, the part no combiner relaxes); combined, the phase-noise
-    residue follows the leakage through the combiner.  Closed form against the simulated chains in three cases."""
+    """Each chain has its own limiter and ADC, so alone it needs one antenna's isolation (41.90 dB, by compression:
+    the part no combiner relaxes; the LO's phase noise alone 39.02 dB on the table's LO, 42.98 on the TGad model
+    beside it); combined, the phase-noise residue follows the leakage through the combiner.  Closed form against
+    the simulated chains in three cases."""
     k = rx["leakage"]
     t = table.build()
     cost = t["monostatic"][0]["cost"]
-    assert k["need_db"] == cost.need_db.value == pytest.approx(42.98, abs=0.006) and k["binding"] == cost.binding == "LO phase noise on the leakage"
-    assert k["need_compression_db"] == cost.need_compression_db.value == pytest.approx(41.90, abs=0.006)
+    assert k["need_db"] == cost.need_db.value == pytest.approx(41.90, abs=0.006) and k["binding"] == cost.binding == "in-band compression"
+    assert k["need_compression_db"] == cost.need_compression_db.value == k["need_db"]
+    assert k["need_pn_db"] == cost.need_pn_db.value == pytest.approx(39.02, abs=0.006)
     assert abs(k["no_leak_sim_db"] - k["no_leak_closed_db"]) < 0.3
-    # one chain with the leakage sits at 10 dB of SNR, where the simulated peak reads high (1.03 dB here, over law 4's
-    # line; 1.77 dB with the placeholder knee: cairn/LOG.md 2026-12-04); with the target 20 dB up the roads agree and
-    # the floor does not move
-    assert k["one_chain_sim_db"] - k["one_chain_closed_db"] == pytest.approx(1.03, abs=0.01)
+    # one chain with the leakage sits at 12 dB of SNR, where the simulated peak reads high (+0.84 dB here; +1.03 on
+    # the former LO at 10 dB of SNR: cairn/LOG.md 2026-12-04); with the target 20 dB up the roads agree and the
+    # floor does not move
+    assert k["one_chain_sim_db"] - k["one_chain_closed_db"] == pytest.approx(0.84, abs=0.01)
     assert abs(k["one_chain_loud_sim_db"] - k["one_chain_loud_closed_db"]) < 0.2 and abs(k["one_chain_floor_moves_db"]) < 0.05
     look, skirt, null = k["cases"]
-    # law 4's line.  The three cases average 4 frames (per-frame scatter about 0.6 dB): +0.92 / -0.52 / -0.37 dB here;
-    # the same road over 16 frames reads -0.39 / -0.16 dB on the skirt and in the null (cairn/LOG.md 2026-12-05)
+    # law 4's line.  The three cases average 4 frames (per-frame scatter about 0.6 dB): +0.51 / -0.03 / -0.17 dB here
+    # (+0.92 / -0.52 / -0.37 on the former LO, 4 dB more phase noise on the leakage: cairn/LOG.md 2026-12-06)
     for q in k["cases"]:
         assert abs(q["snr_sim_db"] - q["snr_closed_db"]) < 1.0, q["name"]
-    assert [round(q["snr_sim_db"] - q["snr_closed_db"], 2) for q in k["cases"]] == [0.92, -0.52, -0.37]
+    assert [round(q["snr_sim_db"] - q["snr_closed_db"], 2) for q in k["cases"]] == [0.51, -0.03, -0.17]
     assert (look["share"], skirt["share"], null["share"]) == (1.0, 1.0 / 8, 0.0) and look["direction_deg"] == 20.0 < skirt["direction_deg"] < null["direction_deg"]
     assert look["snr_closed_db"] < skirt["snr_closed_db"] < null["snr_closed_db"] < k["no_leak_closed_db"]
     gain = [q["snr_closed_db"] - k["one_chain_closed_db"] for q in k["cases"]]
-    assert gain == pytest.approx([3.33, 9.03, 11.17], abs=0.02)             # the array's 9.03 dB: less, all of it, more
+    assert gain == pytest.approx([5.19, 9.03, 10.01], abs=0.02)             # the array's 9.03 dB: less, all of it, more
     assert skirt["snr_closed_db"] - k["one_chain_closed_db"] == pytest.approx(db(8), abs=1e-6)
     # the skirt's direction is where arraytx's array factor has fallen to 1 / N
     from jcas60.vendor.mmw60.arraytx import beam as BM
@@ -152,8 +154,9 @@ def _null_row(rx, share):
 
 def test_law4_three_combiners_on_the_same_frames(rx):
     """Closed form against the simulated chains for every combiner at every share of the leakage: within law 4's 1 dB.
-    Under 16 dB of SNR the simulated peak reads high (section 3; the most +0.97 dB); from 19 dB up the 4 frames read
-    0.35 to 0.70 dB low -- their scatter (0.6 dB a frame) and a part not found yet (ROADMAP; LOG 2026-12-05)."""
+    Under 18 dB of SNR the simulated peak reads high (section 3; the most +0.53 dB); from 18.5 dB up the 4 frames
+    read 0.03 to 0.30 dB low -- inside their scatter (0.6 dB a frame).  On the former LO, with 4 dB more phase noise
+    on the leakage, they read 0.35 to 0.70 dB low: that part went with the phase noise (LOG 2026-12-06)."""
     z = rx["nulling"]
     assert [r["share"] for r in z["rows"]] == [1.0, 0.9, 0.5, 0.125, 0.0] and z["floor_cells"] > 1000 * z["n"]
     for r in z["rows"]:
@@ -163,9 +166,9 @@ def test_law4_three_combiners_on_the_same_frames(rx):
                 continue
             gap = m["snr_sim_db"] - m["snr_closed_db"]
             assert abs(gap) < 1.0, (r["share"], how)
-            assert (gap > -0.1 if m["snr_closed_db"] < 16.0 else gap < 0.5), (r["share"], how)     # which way each kind errs
+            assert (gap > -0.1 if m["snr_closed_db"] < 18.0 else gap < 0.1), (r["share"], how)     # which way each kind errs
     conv = [_null_row(rx, x)["methods"]["conventional"]["snr_closed_db"] for x in (1.0, 0.5, 0.125, 0.0)]
-    assert conv == pytest.approx([13.76, 16.11, 19.47, 21.60], abs=0.006)
+    assert conv == pytest.approx([16.78, 18.55, 20.62, 21.60], abs=0.006)
     # section 3's cases are these rows' conventional column
     for q in rx["leakage"]["cases"]:
         assert _null_row(rx, q["share"])["methods"]["conventional"]["snr_closed_db"] == pytest.approx(q["snr_closed_db"], abs=1e-9)
@@ -184,7 +187,7 @@ def test_the_projected_null_takes_the_leakage_out_and_pays_in_gain_at_the_look(r
             assert m["look_gain_db"] < -40.0 and r["look_gain_projected_closed_db"] is None
         assert r["methods"]["conventional"]["look_gain_db"] == 0.0
     gain = {x: _null_row(rx, x)["methods"]["projected"]["snr_closed_db"] - _null_row(rx, x)["methods"]["conventional"]["snr_closed_db"] for x in (0.9, 0.5, 0.125, 0.0)}
-    assert gain[0.9] == pytest.approx(-2.54, abs=0.02) and gain[0.5] == pytest.approx(2.48, abs=0.02) and gain[0.125] == pytest.approx(1.56, abs=0.02)
+    assert gain[0.9] == pytest.approx(-5.48, abs=0.02) and gain[0.5] == pytest.approx(0.04, abs=0.02) and gain[0.125] == pytest.approx(0.41, abs=0.02)
     assert gain[0.0] == pytest.approx(0.0, abs=1e-9)
 
 
@@ -200,7 +203,7 @@ def test_the_adaptive_combiner_is_never_under_the_other_two(rx):
         assert m["adaptive"]["snr_closed_db"] <= rx["nulling"]["null_limit_closed_db"] + 1e-9 < rx["nulling"]["no_leak_closed_db"]
     look = _null_row(rx, 1.0)["methods"]
     assert look["adaptive"]["snr_closed_db"] == pytest.approx(look["conventional"]["snr_closed_db"], abs=1e-9)
-    assert _null_row(rx, 0.5)["methods"]["adaptive"]["snr_closed_db"] == pytest.approx(19.26, abs=0.006)
+    assert _null_row(rx, 0.5)["methods"]["adaptive"]["snr_closed_db"] == pytest.approx(19.83, abs=0.006)
 
 
 def test_a_null_costs_one_beams_worth_whatever_the_leakage_looks_like(rx):
@@ -236,7 +239,7 @@ def test_law4_two_leakage_paths(rx):
     """Four combiners on the same frames, closed form against simulation within 0.5 dB; the rank read off the
     ridge the same on both roads, with the threshold between what one path and what a second one leave."""
     tp = rx["two_paths"]
-    assert tp["residue_correlation"] == pytest.approx(0.894, abs=0.001) and tp["residue_ratio_db"] == pytest.approx(-3.44, abs=0.01)
+    assert tp["residue_correlation"] == pytest.approx(0.893, abs=0.001) and tp["residue_ratio_db"] == pytest.approx(-3.45, abs=0.01)
     one, same, side, half = tp["rows"]
     for r in tp["rows"]:
         for how, m in r["methods"].items():
@@ -246,7 +249,7 @@ def test_law4_two_leakage_paths(rx):
     margin = tp["rank_floor_db"]
     assert -max(one["second_closed_db"], same["second_closed_db"]) - margin > 5.0 and margin + max(side["second_closed_db"], half["second_closed_db"]) > 5.0
     # a reflector from the same direction is one vector more: the projection does not care, the conventional combiner does
-    assert same["methods"]["conventional"]["snr_closed_db"] < one["methods"]["conventional"]["snr_closed_db"] - 1.5
+    assert same["methods"]["conventional"]["snr_closed_db"] < one["methods"]["conventional"]["snr_closed_db"] - 1.0   # 1.08 dB; 1.9 dB on the former LO
     assert abs(same["methods"]["projected"]["snr_closed_db"] - one["methods"]["projected"]["snr_closed_db"]) < 0.15
 
 
@@ -262,8 +265,8 @@ def test_taking_both_directions_out_costs_more_than_the_reflector_does(rx):
             for road in ("snr_closed_db", "snr_sim_db"):
                 assert m["subspace"][road] < m["projected"][road]
     half = rx["two_paths"]["rows"][3]["methods"]
-    assert half["projected"]["snr_closed_db"] - half["subspace"]["snr_closed_db"] == pytest.approx(2.92, abs=0.02)
-    assert half["adaptive"]["snr_closed_db"] == pytest.approx(21.99, abs=0.006)
+    assert half["projected"]["snr_closed_db"] - half["subspace"]["snr_closed_db"] == pytest.approx(4.10, abs=0.02)
+    assert half["adaptive"]["snr_closed_db"] == pytest.approx(22.82, abs=0.006)
 
 
 # ----------------------------------------------------------------------------- 6. the direction after a null
@@ -277,9 +280,9 @@ def test_law4_the_direction_after_a_null(rx):
         assert 0.7 < q["rms_sim_deg"] / q["rms_closed_deg"] < 1.3, how
         assert abs(q["mean_sim_deg"]) < 3.0 * q["rms_closed_deg"] / math.sqrt(an["trials"]), how
     c = {how: q["rms_closed_deg"] for how, q in an["angles"].items()}
-    assert c == pytest.approx({"conventional": 0.5752, "projected": 0.9638, "adaptive": 0.5341}, abs=5e-4)
+    assert c == pytest.approx({"conventional": 0.4511, "projected": 0.9624, "adaptive": 0.4417}, abs=5e-4)
     assert c["adaptive"] <= c["conventional"] < c["projected"] and c["projected"] / c["adaptive"] > 1.7
-    assert an["residue_per_chain_db"] == pytest.approx(-2.86, abs=0.01)
+    assert an["residue_per_chain_db"] == pytest.approx(-6.83, abs=0.01)
 
 
 # ----------------------------------------------------------------------------- 7. the target in its own training cells

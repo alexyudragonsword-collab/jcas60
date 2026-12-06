@@ -45,7 +45,7 @@ Pins
     printed: the ay_sc row's rate is read from it),
   - ``data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml`` (its x10 LO's
     phase-noise profile: the one fmcw_radar's ``radar_60g_x10lo.yaml`` reads,
-    for the study that gives every row that LO; the table's rows do not use it),
+    and the LO of every row of the table, ``frontend.LO``),
   - ``arraytx/geometry.py``, ``arraytx/beam.py`` (array_tx's array geometry and
     beam functions as mmw60_trx vendors them, at array_tx @ ``286609e``: their
     headers keep both attributions; numpy only, and each other.  The transmit
@@ -86,12 +86,14 @@ Pins
   - ``examples/expected/00_single_target_rd_map.txt`` (its example 00 as
     printed: the two engines' difference is read from it).
 
-  fmcw_radar's budget report of its default config is not a file of its
+  fmcw_radar's budget report of its ``radar_60g_x10lo.yaml`` (row A: its
+  default radar on the LO file every row reads) is not a file of its
   repository; it is regenerated from the pinned commit by
   ``tools/upstream_report.py`` and kept in ``jcas60/data/upstream/``, and so
-  are the reports of two other configs of the same commit: ``x10lo`` (every
-  row on one LO, a study) and ``leakage`` (the default radar with its leakage
-  model on, fmcw_radar#44: row A's leakage in the table's section 5).
+  are the reports of two other configs of the same commit: ``adpll`` (its
+  default config, the same radar on its own ADPLL: the row put beside) and
+  ``leakage`` (the default radar with its leakage model on, fmcw_radar#44:
+  row A's leakage in the table's section 5).
 
 Local changes
 -------------

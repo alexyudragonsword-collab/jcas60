@@ -159,34 +159,38 @@ def test_law4_the_link_on_two_roads_at_the_communication_limit(ar):
 
 
 def test_the_leakage_takes_most_of_the_arrays_gain_back(ar):
-    """With N PAs beside the receiver the monostatic row keeps +0.7 dB (leakages in phase) to +15.5 dB (their powers
-    add) of the array's 24.5 dB at the communication limit, and both roads say so.  (+1.3 / +16.1 dB while the
-    table's knee was the placeholder p = 2: one element's own SNR with leakage was 0.64 dB lower then.)"""
+    """With N PAs beside the receiver the monostatic row keeps +1.8 dB (leakages in phase) to +16.4 dB (their powers
+    add) of the array's 24.5 dB at the communication limit, and both roads say so.  (+0.7 / +15.5 dB while the
+    table's LO was the TGad evaluation model: 4 dB more phase noise on the leakage.)"""
     k = ar["leakage"]
     row = {(r["n"], r["limit"]): r for r in k["rows"]}
     comm, radar = k["limit"], next(r["limit"] for r in k["rows"] if r["limit"] != k["limit"])
     one, eight = row[(1, comm)], row[(32, comm)]
     assert one["sums"][0] == {**one["sums"][1], "sum": "sum of powers"}                  # one element: the two sums are one
-    assert one["sums"][0]["need_db"] == pytest.approx(42.98, abs=0.006)                  # the comparison table's own figure
+    assert one["sums"][0]["need_db"] == pytest.approx(41.90, abs=0.006)                  # the comparison table's own figure
     assert eight["snr_no_leak_db"] - one["snr_no_leak_db"] == pytest.approx(24.5, abs=0.006)
     gain = [q["snr_closed_db"] - one["sums"][0]["snr_closed_db"] for q in eight["sums"]]
-    assert gain[0] == pytest.approx(15.51, abs=0.02) and gain[1] == pytest.approx(0.71, abs=0.02)
+    assert gain[0] == pytest.approx(16.38, abs=0.02) and gain[1] == pytest.approx(1.78, abs=0.02)
     # the needed isolation follows the conducted power: +10 log10(N) (powers) or +20 log10(N) (in phase) at full power
     assert eight["sums"][0]["need_db"] - one["sums"][0]["need_db"] == pytest.approx(eight["eirp_dbm"] - 15.5 - db(32), abs=0.01)
     assert eight["sums"][1]["need_db"] - one["sums"][0]["need_db"] == pytest.approx(eight["eirp_dbm"] - 15.5, abs=0.01)
     # under the radar reading the array only backs the PAs off: the leakage falls by up to 10 log10(N) and the 40 dB found are enough
     assert row[(8, radar)]["sums"][0]["shortfall_db"] < 0.0 < row[(1, radar)]["sums"][0]["shortfall_db"]
     assert len({row[(n, radar)]["sums"][1]["need_db"] for n in (2, 4, 8, 16, 32)}) == 1          # in phase, capped: one leakage whatever N
-    assert all(q["binding"] == "LO phase noise on the leakage" for r in k["rows"] for q in r["sums"])   # since the knee is 1.618
+    assert all(q["binding"] == "in-band compression" for r in k["rows"] for q in r["sums"])   # on the table's LO (the x10 file) the phase noise needs 2.9 dB less
     powers, phase = k["roads"]
     for q, r in zip(k["roads"], eight["sums"]):                                          # law 4
         assert q["snr_closed_db"] == r["snr_closed_db"]
     assert abs(powers["snr_sim_db"] - powers["snr_closed_db"]) < 0.5
-    # the in-phase bound sits at an SNR of 12 dB, where the simulated peak reads high: +1.003 dB, on law 4's line
-    # (+0.99 with the placeholder knee).  Looked into, not tuned (cairn/LOG.md 2026-12-04): with the target 20 dB up
-    # the roads agree and the floor does not move -- the difference is the reading, not the closed form
-    assert phase["snr_sim_db"] - phase["snr_closed_db"] == pytest.approx(1.00, abs=0.01)
-    assert abs(phase["loud_snr_sim_db"] - phase["loud_snr_closed_db"]) < 0.2 and abs(phase["loud_floor_sim_dbm"] - phase["floor_sim_dbm"]) < 0.05
+    # the in-phase bound sits at an SNR of 14 dB and reads +1.01 dB, on law 4's line.  Looked into, not tuned
+    # (cairn/LOG.md 2026-12-06): 0.73 dB is the simulated peak reading high at this SNR -- with
+    # the target 20 dB up the floor does not move -- and 0.28 dB is the closed form, which stays with the loud target:
+    # it over-states the ADC's noise where only the phase noise dithers it and under-states the phase-noise residue
+    # behind the limiter; on the former LO the two cancelled (-0.11 dB).  Held as measured; the closed form is in the
+    # ROADMAP
+    assert phase["snr_sim_db"] - phase["snr_closed_db"] == pytest.approx(1.01, abs=0.02)
+    assert phase["loud_snr_sim_db"] - phase["loud_snr_closed_db"] == pytest.approx(0.28, abs=0.03)
+    assert abs(phase["loud_floor_sim_dbm"] - phase["floor_sim_dbm"]) < 0.05
     assert abs(k["snr_no_leak_sim_db"] - k["snr_no_leak_closed_db"]) < 0.3
 
 

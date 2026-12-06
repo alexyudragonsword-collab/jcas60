@@ -7,10 +7,16 @@ hands the same object to every budget and simulation.  Row A is fmcw_radar's
 own report; a test holds its inputs equal to this instance, field by field.
 
 Milestone 0's boundary: the same *numbers*, not mmw60_trx's ``Frontend60``
-object (which stands on its whole wifitrx chain and is not vendored).  The
-one number that cannot be the same is the LO: an FMCW radar's LO is the
-chirping synthesiser itself, so row A keeps fmcw_radar's ADPLL and the
-phase-noise model here serves the ay rows only (``jcas60.lo_phase_noise``).
+object (which stands on its whole wifitrx chain and is not vendored).
+
+The LO is one file for every row (``jcas60.lo_phase_noise``): mmw60_trx's x10
+LO, vendored, read here for the ay rows; row A is fmcw_radar's report of its
+config on the same file.  What the rows still do not share is what making a
+chirp adds: an FMCW radar's chirp comes out of a modulated synthesiser, and
+fmcw_radar lays its generator's TDC and DCO quantisation over the file.  The
+table says so.  The model the ay rows stood on until 2026-12-05
+(``tgad_em.pn_params``) stays in the instance for the row put beside
+(``with_model_lo``).
 """
 from __future__ import annotations
 
@@ -31,10 +37,13 @@ class FrontEnd:
     rx_gain_db: Num            # the receiver's gain setting ...
     p1db_inband_dbm: Num       # ... and the in-band input compression point at that setting
     isolation_db: tuple        # ((label, Num), ...): what the literature offers for TX-RX isolation
-    pn_psd0_dbchz: Num         # the ay rows' LO: PSD0 (1 + (f/fz)^2) / (1 + (f/fp)^2)
+    pn_psd0_dbchz: Num         # the model put beside the table's LO: PSD0 (1 + (f/fz)^2) / (1 + (f/fp)^2)
     pn_f_pole_hz: Num
     pn_f_zero_hz: Num
-    pn_profile: tuple | None = None   # ((offsets [Hz]), (L(f) [dBc/Hz])): a tabulated LO instead of the model (the studies' x10 LO)
+    pn_profile: tuple | None = None   # ((offsets [Hz]), (L(f) [dBc/Hz])): the table's LO, a tabulated file; None reads the model
+    pn_file: Num | None = None        # ... and what it rests on: L(f) at the offset the table quotes it at, tagged as the choice is
+    pn_name: str = ""                 # the file's name ...
+    pn_origin: str = ""               # ... and what the file says it is (its ``source`` line), for the table and for law 2
 
     @property
     def eirp_max_dbm(self) -> Num:
@@ -54,8 +63,13 @@ class FrontEnd:
     def noise_density_dbm_hz(self) -> Num:
         return derive(KT0_DBM_HZ + self.nf_db.value, "k T0 F", self.nf_db, unit="dBm/Hz")
 
+    @property
+    def pn_basis(self) -> Num:
+        """What the LO's phase noise rests on (the file, or the model's PSD0): an input of whatever is derived from it."""
+        return self.pn_psd0_dbchz if self.pn_profile is None else self.pn_file
+
     def pn_dbchz(self, f_hz):
-        """The LO's phase-noise PSD at offset ``f_hz`` (array or scalar), dBc/Hz: tgad_em.pn_model_shape."""
+        """The LO's phase-noise PSD at offset ``f_hz`` (array or scalar), dBc/Hz: the file, or tgad_em.pn_model_shape."""
         import numpy as np
         f = np.abs(np.asarray(f_hz, dtype=float))
         if self.pn_profile is not None:                      # log-frequency interpolation, held flat past either end
@@ -80,7 +94,27 @@ def shared() -> FrontEnd:
         pn_psd0_dbchz=S.num("tgad_em.pn_params#psd0_dbchz", "dBc/Hz"),
         pn_f_pole_hz=S.num("tgad_em.pn_params#f_pole_hz", "Hz"),
         pn_f_zero_hz=S.num("tgad_em.pn_params#f_zero_hz", "Hz"),
+        **_lo_file(),
     )
+
+
+LO = "jcas60.lo_phase_noise"
+
+
+def _lo_file() -> dict:
+    """The table's LO: the vendored profile the entry names -- L(f) as tabulated, its spurs left out (this engine draws
+    no spur conclusions) -- and its level at the offset the table quotes it at, as a number that carries the choice's tag."""
+    from pathlib import Path
+
+    import numpy as np
+    import yaml
+    path = Path(__file__).resolve().parent / "vendor" / str(S.raw(LO + "#profile"))
+    d = yaml.safe_load(path.read_text(encoding="utf-8"))
+    f, l = tuple(float(x) for x in d["f_hz"]), tuple(float(x) for x in d["l_dbc_hz"])
+    at = S.num(LO + "#quoted_at_hz", "Hz")
+    n = Num(float(np.interp(np.log10(at.value), np.log10(f), l)), S.entry(LO).source, f"{LO}#profile: L(f) at {at.value:g} Hz", "dBc/Hz")
+    S.TRACE[n.ref] = n
+    return {"pn_profile": (f, l), "pn_file": n, "pn_name": path.name, "pn_origin": str(d["source"])}
 
 
 ELEMENT = "jcas60.array_element"
@@ -113,15 +147,8 @@ def array_element(fe: FrontEnd, case: int = 0) -> FrontEnd:
     return dataclasses.replace(fe, tx_gain_dbi=tx, rx_gain_dbi=rx)
 
 
-X10_PROFILE = "mmw60/data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml"
-
-
-def with_x10_lo(fe: FrontEnd) -> FrontEnd:
-    """The same front end with mmw60_trx's x10 LO (the profile fmcw_radar's ``radar_60g_x10lo.yaml`` reads) in the
-    place of the phase-noise model: L(f) as tabulated, its spurs left out (this engine draws no spur conclusions)."""
+def with_model_lo(fe: FrontEnd) -> FrontEnd:
+    """The same front end on the phase-noise model the ay rows used until 2026-12-05 (``tgad_em.pn_params``) in the
+    place of the table's file: the row the studies put beside."""
     import dataclasses
-    from pathlib import Path
-
-    import yaml
-    d = yaml.safe_load((Path(__file__).resolve().parent / "vendor" / X10_PROFILE).read_text(encoding="utf-8"))
-    return dataclasses.replace(fe, pn_profile=(tuple(float(x) for x in d["f_hz"]), tuple(float(x) for x in d["l_dbc_hz"])))
+    return dataclasses.replace(fe, pn_profile=None, pn_file=None, pn_name="", pn_origin="")

@@ -34,7 +34,7 @@
 ## 项目铁律（每条都有测试守着；论证见 `cairn/architecture-invariants.md`）
 
 1. **外部数字只从 spec_sources 进来，带出处标签**（spec / survey / assumed / derived）。本库自己的取舍在 `data/assumed.yaml`（`jcas60.*`），全部标 assumed，note 写明“换了会动什么”；代码里不写物理数字，只按键读（`tests/test_laws.py::test_law1_*`）。
-2. **两种感知方式用同一套前端数字**：发射功率、PA 回退（一条规则：回退到该行的 EIRP 上限）、接收噪声系数、天线增益、带内压缩点、收发隔离、本振相噪，只在 `frontend.py` 一处配置，一个实例交给每一行；A 行的输入与它逐项相等。唯一不能相同的是本振（FMCW 的本振就是出 chirp 的 ADPLL），表里标明（`test_law2_*`）。
+2. **两种感知方式用同一套前端数字**：发射功率、PA 回退（一条规则：回退到该行的 EIRP 上限）、接收噪声系数、天线增益、带内压缩点、收发隔离、本振相噪，只在 `frontend.py` 一处配置，一个实例交给每一行；A 行的输入与它逐项相等。本振是同一个文件（mmw60_trx 的 ×10 本振）；不能相同的只剩 A 行在它上面出 chirp 的量化噪声，表里标明（`test_law2_*`）。
 3. **各自按自己适用的法规上限比**，两个上限都在表里写明；不许拿一方的满功率比另一方的合规功率。通信设备顺带感知适用哪一款没有定论之前，ay 的每一行出两个版本（`test_law3_*`）。
 4. **一个结论至少有两条独立的路**：闭式预算（`budget.py`）与波形级仿真（`wavesim.py`），差多少进表；差超过 1 dB 先查原因、写进 LOG，不调参数凑（`test_law4_*`）。只有一条路的结论在表里写明“只有闭式”。
 5. **数值指纹**：重构用 `tools/fingerprint.py` 证明逐位不变；记录入库（`tools/fingerprint.json`），CI 比较 base 与 head，`(numbers-move: 为什么)` 是逃生口（`tests/test_fingerprint.py`）。

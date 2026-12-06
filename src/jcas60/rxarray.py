@@ -315,7 +315,7 @@ def leakage(s, bench) -> dict:
     up = S.num(AR.KEY + "#check_target_up_db").value                # the same chain with the target this much stronger
     loud = one_chain(W.Path(target.power_dbm + up, target.delay_s, target.path_rate_mps, target.name))
     return {"n": n, "theta_deg": theta, "frames": frames, "isolation_label": label, "isolation_db": isolation.value, "leak_dbm": level,
-            "need_db": cost.need_db.value, "binding": cost.binding, "need_compression_db": cost.need_compression_db.value,
+            "need_db": cost.need_db.value, "binding": cost.binding, "need_compression_db": cost.need_compression_db.value, "need_pn_db": cost.need_pn_db.value,
             "one_chain_no_leak_db": no_leak, "one_chain_closed_db": no_leak + c["snr_change_db"], "one_chain_sim_db": db(float(one[0] / one[1])),
             "up_db": up, "one_chain_loud_closed_db": no_leak + up + c["snr_change_db"], "one_chain_loud_sim_db": db(float(loud[0] / loud[1])),
             "one_chain_floor_moves_db": db(float(loud[1] / one[1])),
@@ -742,7 +742,8 @@ def render(t: dict | None = None) -> str:
     w(f"== 3. the leakage in every chain (one transmit element, N = {k['n']}; each chain at {k['isolation_db']:g} dB of isolation, {k['isolation_label']}: leakage {k['leak_dbm']:g} dBm; "
       f"limiter, LO phase noise and ADC on; {k['frames']} frames) ==")
     w(f"  each chain has its own limiter and ADC: alone it needs one antenna's isolation, {k['need_db']:.2f} dB ({k['binding']}); "
-      f"by compression alone {k['need_compression_db']:.2f} dB, and that part no combiner relaxes")
+      + (f"no combiner relaxes that part; the LO phase noise on the leakage, which a combiner can reach, needs {k['need_pn_db']:.2f} dB alone"
+         if k['need_db'] == k['need_compression_db'] else f"by compression alone {k['need_compression_db']:.2f} dB, and that part no combiner relaxes"))
     w(f"  one chain: without leakage {k['one_chain_no_leak_db']:.2f} dB; with it, closed {k['one_chain_closed_db']:.2f} dB, simulated {k['one_chain_sim_db']:.2f} dB "
       f"(echo {k['echo_db']:+.2f} dB, phase noise {k['pn_over_thermal_db']:+.2f} dB and ADC {k['adc_over_thermal_db']:+.2f} dB against the thermal floor)")
     w(f"  the same chain with the target {k['up_db']:g} dB stronger: closed {k['one_chain_loud_closed_db']:.2f} dB, simulated {k['one_chain_loud_sim_db']:.2f} dB "

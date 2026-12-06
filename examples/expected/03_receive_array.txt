@@ -29,14 +29,14 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   the direction from one frame (the combined cell at its largest, searched inside the 13.63 deg beam): rms error 0.3586 deg, mean +0.0600 deg; Cramer-Rao bound 0.3438 deg
 
 == 3. the leakage in every chain (one transmit element, N = 8; each chain at 40 dB of isolation, antenna arrays with EBG: leakage -28 dBm; limiter, LO phase noise and ADC on; 4 frames) ==
-  each chain has its own limiter and ADC: alone it needs one antenna's isolation, 42.98 dB (LO phase noise on the leakage); by compression alone 41.90 dB, and that part no combiner relaxes
-  one chain: without leakage 15.79 dB; with it, closed 10.44 dB, simulated 11.47 dB (echo -8.63 dB, phase noise -0.35 dB and ADC -3.46 dB against the thermal floor)
-  the same chain with the target 20 dB stronger: closed 30.44 dB, simulated 30.45 dB (+0.01 dB; the floor moves -0.01 dB): at 10 dB of SNR the simulated peak reads high, the floor does not
+  each chain has its own limiter and ADC: alone it needs one antenna's isolation, 41.90 dB (in-band compression); no combiner relaxes that part; the LO phase noise on the leakage, which a combiner can reach, needs 39.02 dB alone
+  one chain: without leakage 15.79 dB; with it, closed 11.59 dB, simulated 12.43 dB (echo -8.63 dB, phase noise -4.32 dB and ADC -3.46 dB against the thermal floor)
+  the same chain with the target 20 dB stronger: closed 31.59 dB, simulated 31.60 dB (+0.01 dB; the floor moves +0.03 dB): at 10 dB of SNR the simulated peak reads high, the floor does not
   combined, without leakage: closed 24.82 dB, simulated 24.84 dB
     the leakage comes through the combiner   as if from   left of it   SNR closed   simulated   difference
-                               at the look    20.00 deg        1.000     13.76 dB    14.69 dB     +0.92 dB
-                  on the skirt, 1 / N left    31.37 deg        0.125     19.47 dB    18.95 dB     -0.52 dB
-                         in the first null    36.30 deg        0.000     21.60 dB    21.23 dB     -0.37 dB
+                               at the look    20.00 deg        1.000     16.78 dB    17.28 dB     +0.51 dB
+                  on the skirt, 1 / N left    31.37 deg        0.125     20.62 dB    20.58 dB     -0.03 dB
+                         in the first null    36.30 deg        0.000     21.60 dB    21.43 dB     -0.17 dB
   combined, the echo adds in amplitude; each chain's thermal and ADC noise in power; the phase-noise residue is the same in every chain (one LO, one waveform) and follows the leakage
   through the combiner.  The leakage's phases across the elements are not modelled: the three rows span what they can do
 
@@ -45,11 +45,11 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   adaptive: R^-1 a, R the chains' covariance over the map's 11200 floor cells (no ridge, no leakage lags, no target)
    leakage left by the      as if           conventional              projected               adaptive    gain at the look, projected   adaptive   leakage left: projected   adaptive
  conventional combiner       from     closed / simulated     closed / simulated     closed / simulated             closed / simulated
-                 1.000  20.00 deg     13.76 /  14.69 dB     blind /  blind dB     13.76 /  14.73 dB             blind / -44.32 dB   -0.43 dB                  -44.3 dB    -0.4 dB
-                 0.900  22.76 deg     14.14 /  14.79 dB     11.60 /  12.29 dB     15.55 /  16.05 dB            -10.00 / -10.00 dB   -3.27 dB                  -43.4 dB    -7.4 dB
-                 0.500  26.97 deg     16.11 /  16.51 dB     18.59 /  18.57 dB     19.26 /  19.36 dB             -3.01 /  -3.01 dB   -1.86 dB                  -42.5 dB   -15.2 dB
-                 0.125  31.37 deg     19.47 /  18.95 dB     21.03 /  20.33 dB     21.13 /  20.57 dB             -0.58 /  -0.58 dB   -0.44 dB                  -42.5 dB   -21.4 dB
-                 0.000  36.30 deg     21.60 /  21.23 dB     21.60 /  21.22 dB     21.60 /  21.25 dB              0.00 /  -0.00 dB   -0.02 dB                  -44.4 dB   -25.9 dB
+                 1.000  20.00 deg     16.78 /  17.28 dB     blind /  blind dB     16.78 /  17.31 dB             blind / -44.34 dB   -0.10 dB                  -44.3 dB    -0.1 dB
+                 0.900  22.76 deg     17.08 /  17.38 dB     11.60 /  11.83 dB     17.58 /  17.82 dB            -10.00 / -10.00 dB   -1.16 dB                  -43.4 dB    -3.3 dB
+                 0.500  26.97 deg     18.55 /  18.51 dB     18.59 /  18.29 dB     19.83 /  19.66 dB             -3.01 /  -3.01 dB   -1.02 dB                  -42.5 dB   -10.1 dB
+                 0.125  31.37 deg     20.62 /  20.58 dB     21.03 /  20.87 dB     21.22 /  21.16 dB             -0.58 /  -0.58 dB   -0.28 dB                  -42.5 dB   -17.7 dB
+                 0.000  36.30 deg     21.60 /  21.43 dB     21.60 /  21.43 dB     21.60 /  21.43 dB              0.00 /  -0.00 dB   -0.02 dB                  -44.4 dB   -27.7 dB
   without leakage 24.82 dB; the most a null can give back 21.60 dB (each chain's limiter has already taken its part: that is not undone)
   the projection is blind where the leakage sits at the look, and loses to the conventional combiner near it; the adaptive weights are never under either
   whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: a plane wave's phases: sum 1.000000, largest 0.978; random gains and phases: sum 1.000000, largest 0.271
@@ -59,27 +59,27 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   subspace: the leakage read off each chain's zero-Doppler row on 6 lags around it, the singular vectors within 24 dB of the largest taken out; the other three combiners as in section 4
                                              rank     2nd singular value           conventional              projected               subspace               adaptive
                                        closed/sim     closed / simulated     closed / simulated     closed / simulated     closed / simulated     closed / simulated
-                           direct only    1 / 1       -30.8 /  -30.8 dB     22.95 /  23.11 dB     24.10 /  24.09 dB     24.12 /  24.11 dB     24.33 /  24.35 dB
-       + reflector, the same direction    1 / 1       -30.9 /  -30.9 dB     21.02 /  21.24 dB     24.01 /  24.00 dB     24.07 /  24.06 dB     24.24 /  24.26 dB
-   + reflector, other side, 0.125 left    2 / 2       -18.1 /  -18.1 dB     21.03 /  21.22 dB     22.94 /  23.03 dB     22.51 /  22.46 dB     23.53 /  23.55 dB
-     + reflector, other side, 0.5 left    2 / 2       -18.2 /  -18.2 dB     19.12 /  19.42 dB     21.25 /  21.54 dB     18.33 /  18.39 dB     21.99 /  22.20 dB
-  without leakage 24.82 dB.  On one antenna the reflector's residue is -3.44 dB against the direct one's and 0.894 correlated with it (one LO): taking both directions out costs the look more
+                           direct only    1 / 1       -30.8 /  -30.8 dB     23.97 /  24.06 dB     24.18 /  24.17 dB     24.19 /  24.17 dB     24.45 /  24.48 dB
+       + reflector, the same direction    1 / 1       -30.9 /  -30.9 dB     22.89 /  23.00 dB     24.14 /  24.13 dB     24.17 /  24.15 dB     24.32 /  24.35 dB
+   + reflector, other side, 0.125 left    2 / 2       -18.1 /  -18.1 dB     22.89 /  22.99 dB     23.47 /  23.50 dB     22.53 /  22.47 dB     23.86 /  23.88 dB
+     + reflector, other side, 0.5 left    2 / 2       -18.2 /  -18.2 dB     21.62 /  21.77 dB     22.45 /  22.57 dB     18.35 /  18.41 dB     22.82 /  22.91 dB
+  without leakage 24.82 dB.  On one antenna the reflector's residue is -3.45 dB against the direct one's and 0.893 correlated with it (one LO): taking both directions out costs the look more
   gain than the reflector's residue costs it -- the subspace null loses to the one-vector projection; the adaptive weights take the balance, on top in every row
 
-== 6. the direction after a null (one leakage path, 0.5 of it through the conventional combiner: from 26.97 deg, the main lobe's edge; the residue -2.86 dB against a chain's thermal noise; 32 frames) ==
+== 6. the direction after a null (one leakage path, 0.5 of it through the conventional combiner: from 26.97 deg, the main lobe's edge; the residue -6.83 dB against a chain's thermal noise; 32 frames) ==
   without leakage: closed 0.3438 deg (section 2's Cramer-Rao bound: 0.3438 deg)
        estimator    rms error: closed   simulated       mean
-    conventional           0.5752 deg  0.6376 deg +0.2431 deg
-       projected           0.9638 deg  1.0029 deg -0.1574 deg
-        adaptive           0.5341 deg  0.5878 deg +0.1436 deg
+    conventional           0.4511 deg  0.5100 deg +0.1597 deg
+       projected           0.9624 deg  0.9985 deg -0.1524 deg
+        adaptive           0.4417 deg  0.5034 deg +0.1208 deg
   closed: first order, each estimator's metric applied to the derivative of the look and to the noise; the adaptive one (the inverse floor covariance) is the Cramer-Rao bound
   a hard null on the main lobe's edge takes the slope the direction is read on: the projected estimate is the worst, worse than ignoring the leakage
 
 == 7. the target in the adaptive weights' own training cells (the frames of section 6; its power spread over 3.05 cells' worth of 12320 training cells: 0.009 of a chain's thermal noise) ==
    beam off the target     trained without it: closed / simulated      with it: closed / simulated    what it costs: closed / simulated
-               0.0 deg                         22.57 /  22.60 dB               22.57 /  22.59 dB                    0.00 /  -0.02 dB
-               1.0 deg                         22.53 /  22.56 dB               22.52 /  22.54 dB                   -0.00 /  -0.02 dB
-               2.0 deg                         22.36 /  22.41 dB               22.34 /  22.37 dB                   -0.02 /  -0.04 dB
+               0.0 deg                         23.19 /  23.23 dB               23.19 /  23.21 dB                    0.00 /  -0.02 dB
+               1.0 deg                         23.14 /  23.18 dB               23.13 /  23.15 dB                   -0.01 /  -0.03 dB
+               2.0 deg                         22.94 /  23.00 dB               22.92 /  22.95 dB                   -0.03 /  -0.05 dB
   pointed at the target the weights cannot cancel it (its own signature is the one they keep); pointed off it, they treat it as interference -- the more, the further off
 
 == 8. the chains' gain and phase mismatch (section 2's 32 frames, each through an array of its own; Gaussian, fixed per chain; the target at 20 deg) ==

@@ -103,11 +103,11 @@ entries:
     note: "单站时发射泄漏到接收的路径时延：0.1 ns（约 3 cm 的片上 / 板上耦合路径）。换了会动什么：泄漏的本振相噪残余按时延的平方涨（共用本振时相噪相关抵消，残余 ∝ sin²(πfτ)）——0.2 ns 时需要的隔离度多 5.5 dB、0.05 ns 时少 5.9 dB（低频偏按时延平方走，远频偏处 sin² 已经饱和）；泄漏落在哪个时延格上也跟着动（0.1 ns 是 0.18 码片）。天线反射或罩子反射的路径更长，不在这一条里。"
 
   jcas60.lo_phase_noise:
-    value: "tgad_em.pn_params 的单极点单零点模型，每台设备一个本振"
-    unit: text
+    value: {profile: "mmw60/data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml", quoted_at_hz: 1.0e+6, beside: "the TGad evaluation model"}
+    unit: "vendored file (under src/jcas60/vendor/), Hz, text"
     source: assumed
-    cite: "本库；模型是 tgad_em.pn_model_shape / tgad_em.pn_params"
-    note: "B、C 两行的本振相噪取 TGad 评估方法学的模型（PSD0 −90 dBc/Hz，1 MHz 处 −93 dBc/Hz，与雷达芯片手册 1 MHz 处的数同量级）。单站收发共用一个本振，双站两台各一个、互不相关。A 行的本振是 fmcw_radar 自己的 ADPLL（要出 chirp，换不成固定本振）：这是三行里唯一不是同一个数的前端量，对照表里标明。换了会动什么：单站泄漏的相噪残余与双站直达径的相噪逐 dB 跟着 PSD 动；热噪声限的 SNR 不动。"
+    cite: "本库；文件是 mmw60_trx 的 ×10 本振（6.048 GHz 小数 N 锁相环经 ×10 倍频，底 −150 dBc/Hz：它的基线），逐字 vendor；旁边一行的模型是 tgad_em.pn_model_shape / tgad_em.pn_params"
+    note: "每一行的本振相噪都取这一个文件的 L(f)（杂散不取：本库不下杂散结论）；1 MHz 处 −98.5 dBc/Hz（quoted_at_hz 只是表里报数的频偏）。单站收发共用一个本振，双站两台各一个、互不相关。A 行读 fmcw_radar 对它 radar_60g_x10lo.yaml 的报告：噪声是同一个文件（它折到 60 GHz，差 0.07 dB），但 chirp 是它的两点调制 ADPLL 出的，发生器的 TDC 与 DCO 量化加在文件之上，带内是它定底——这是各行仍然不一样的那一项，是出 chirp 的代价，不是本振的取舍，对照表里标明。2026-12-05 以前 ay 各行用 TGad 评估方法学的模型（1 MHz 处 −93 dBc/Hz）、A 行用它默认配置的 ADPLL，现在这两个都在示例 01 §7 里并排留着（beside）。换了会动什么：单站泄漏的相噪残余与双站直达径的相噪逐 dB 跟着 PSD 动——换回 TGad 模型，B 行要的隔离从压缩定的 41.90 dB 变成相噪定的 42.98 dB，C 行直达径让噪底多抬 0.7–0.9 dB；热噪声限的 SNR 不动。"
 
   # ------------------------------------------------------------ 目标与检测
   jcas60.target:
