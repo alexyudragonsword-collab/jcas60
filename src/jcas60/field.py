@@ -134,9 +134,9 @@ def trn(units: int, blocks: tuple, seq_length: str = "normal") -> Field:
 
 
 @lru_cache(maxsize=4)
-def designed(units: int) -> Field:
-    """A waveform for the TRN field made for sensing (``jcas60.sensing_waveform``), as long as the TRN field of
-    ``units`` units: Ga / Gb alternating, the signs periodic over the pattern's blocks.  With the pattern built on
+def designed(field_chips: int) -> Field:
+    """A waveform for the TRN field made for sensing (``jcas60.sensing_waveform``), ``field_chips`` long (the TRN
+    field it would stand in for): Ga128 / Gb128 alternating, the signs periodic over the pattern's blocks.  With the pattern built on
     the length-4 perfect binary sequence the neighbours' cross-correlations cancel over one period, so every block is
     correlated -- all but the guard blocks at the two ends, chosen so that a whole number of periods is left (a
     partial period does not cancel).  The windows are one period long; the clean zone is ``clean_blocks`` blocks
@@ -146,9 +146,9 @@ def designed(units: int) -> Field:
     items = list(S.raw("jcas60.sensing_waveform#pattern"))
     guard = int(S.num("jcas60.sensing_waveform#guard_blocks").value)
     period = P.compose({"Ga_N": ga, "Gb_N": gb}, items)
-    blocks = int(units) * trn_r_subfields_per_unit() * len(S.raw("edmg.trn_field#basic_subfield"))
-    if blocks % len(items):
-        raise ValueError(f"the TRN field's {blocks} blocks are not a whole number of the pattern's {len(items)}")
+    blocks, rest = divmod(int(field_chips), n)
+    if rest or blocks % len(items):
+        raise ValueError(f"a TRN field of {field_chips} chips is not a whole number of the pattern's {len(items)} blocks of {n}")
     chips = P.rotate(np.tile(period, blocks // len(items)))
     chips.setflags(write=False)
     first, last = guard, blocks - guard

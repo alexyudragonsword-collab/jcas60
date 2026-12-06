@@ -37,12 +37,14 @@ where it draws a conclusion (law 4):
     window; in Doppler; and through the LO's phase noise.
 11. :func:`designed_waveform` -- a waveform made for sensing in the TRN
     field's place (the entries allow one, on four conditions): every block
-    correlated, the clean zone twice as long, against the standard subfield.
-12. :func:`measured_knee` -- the limiter's knee had no source: two measured
-    60 GHz compression curves fitted with the same Rapp model, and what each
-    knee makes of the compression criterion and the ghost.
-13. :func:`long_trn` -- the standard's long TRN subfield (TRN_BL = 256): the
-    same field length and SNR, twice the clean zone.
+    correlated, against the table's subfield.
+12. :func:`measured_knee` -- the limiter's knee from two measured 60 GHz
+    compression curves fitted with the same Rapp model (the table reads the
+    receiver's), and what each knee makes of the compression criterion and
+    the ghost.
+13. :func:`trn_lengths` -- the table's long TRN subfield (TRN_BL = 256)
+    beside the normal one: the same field length and SNR, twice the clean
+    zone, correlation windows twice as long.
 14. :func:`bistatic_exchange` -- row C laid on the exchange the 802.11bf
     entry has (BRP frames, SIFS, BRPIFS, a reply): closed form only.
 """
@@ -217,13 +219,21 @@ def _beyond_rows(s, prof, sim, delays, far) -> list:
     return rows
 
 
+def _beyond_delays(field) -> list:
+    """The delays a field is tried at: one list for a clean window of one normal block (the L-CEF's prefix, TRN_BL =
+    128), one reaching further for a longer window (TRN_BL = 256)."""
+    short = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)
+    return [int(d) for d in S.raw(KEY + ("#long_delays_chips" if field.zero_sidelobe_chips > short else "#beyond_delays_chips"))]
+
+
 def beyond_window(s, bench) -> dict:
-    delays = [int(d) for d in S.raw(KEY + "#beyond_delays_chips")]
+    short = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)
     margin = int(S.num(KEY + "#floor_margin_chips").value)
     long_buf = dataclasses.replace(s, sim={**s.sim, "buffer_chips": int(S.num(KEY + "#beyond_buffer_chips").value)})
     eirp = R.readings(s)[0].eirp_dbm
     out = {"fields": [], "ranges": []}
     for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field)):
+        delays = _beyond_delays(field)
         far = field.zero_sidelobe_chips - margin
         prof = _chip_profile(field, max(delays) + field.zero_sidelobe_chips)
         sim = W.Simulator(long_buf, field)
@@ -234,7 +244,7 @@ def beyond_window(s, bench) -> dict:
                               "read_to_chips": far, "rows": rows, "worst_level": worst[0], "worst_delay_chips": worst[1]})
         # inside the window, out to its edge: the two roads at several ranges
         sim_w = bench.sim_for(field)
-        for r in S.raw(KEY + "#window_ranges_m"):
+        for r in list(S.raw(KEY + "#window_ranges_m")) + (list(S.raw(KEY + "#window_ranges_long_m")) if field.zero_sidelobe_chips > short else []):
             link = B.link(s, "monostatic", eirp, float(r), field)
             g = B.geometry(s, "monostatic", float(r))
             tgt = W.Path(link.p_rx_dbm.value, g.delay_s, g.path_rate(s.velocity_mps.value), "target")
@@ -524,8 +534,8 @@ def _psd_10mhz(s, chips, width_hz) -> np.ndarray:
 
 
 def designed_waveform(s, bench) -> dict:
-    std, new = s.trn_field, F.designed(int(s.trn_units.value))
-    n = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)
+    std, new = s.trn_field, F.designed(int(s.trn_field.chips.size))
+    n = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)          # the designed waveform's blocks: Ga128 / Gb128
     eirp = R.readings(s)[0].eirp_dbm
     items = list(S.raw("jcas60.sensing_waveform#pattern"))
     kinds = [x.strip("+-") for x in items]
@@ -539,7 +549,7 @@ def designed_waveform(s, bench) -> dict:
     sim = W.Simulator(s, new)
     req = B.cfar_snr_required(s, A.rep("detection.pfa", "assumed"))
     rows = []
-    for name, field, fsim in (("standard TRN subfield, blocks 2-5", std, bench.sim_trn), ("designed, every block", new, sim)):
+    for name, field, fsim in ((f"the table's subfield (TRN_BL {s.trn_bl.value:g}), blocks 2-5", std, bench.sim_trn), ("designed, every block", new, sim)):
         link = B.link(s, "monostatic", eirp, field=field)
         g, tgt, _ = bench.paths("monostatic", link, 0.0)
         strong = T.strong_path_dbm(s, "monostatic", eirp, s.fe.isolation_db[-1][1])
@@ -558,7 +568,10 @@ def designed_waveform(s, bench) -> dict:
     k = np.arange(-(prof.size - 1), 1)
     zones = [{"from_chips": a, "to_chips": b, "level": max(float(prof[(k <= -a) & (k >= -b)].max()), undb(sim.rounding_dbc))}
              for a, b in ((1, new.zero_sidelobe_chips), (new.zero_sidelobe_chips + 1, n * (len(items) - 2)), (n * len(items), n * len(items)))]
+    bl, sub = int(s.trn_bl.value), len(S.raw("edmg.trn_field#basic_subfield")) * int(s.trn_bl.value)
+    ghost = _ghost(_chip_profile(std, 2 * bl + std.zero_sidelobe_chips), 2 * bl, std.zero_sidelobe_chips - margin)[0]
     return {"pattern": items, "guard_blocks": int(S.num("jcas60.sensing_waveform#guard_blocks").value), "period_chips": n * len(items),
+            "table": {"trn_bl": bl, "ghost_delay_chips": 2 * bl, "ghost_level": ghost, "fold_chips": sub},
             "conditions": conditions, "rows": rows, "beyond": beyond, "read_to_chips": far, "zones": zones, "gain_db": db(new.n_correlated / std.n_correlated)}
 
 
@@ -635,43 +648,46 @@ def measured_knee(s, bench) -> dict:
             "chip2": {"isolation_db": iso.value, "p1db_typ_dbm": S.num(CHIP2 + "#rx_p1db_dbm_typ").value, "spare_db": iso.value - cost.need_db.value}}
 
 
-# ----------------------------------------------------------------------------- 13. the long TRN subfield
-def long_trn(s, bench) -> dict:
-    """The other way to a longer clean window: TRN_SEQ_LENGTH = long, every block a Golay sequence of
-    256 chips (spec_sources#59 brought the pair).  Half as many units keep the field's length, so the air time and the
-    correlated chips stay what the table's TRN rows have."""
+# ----------------------------------------------------------------------------- 13. the TRN subfield's sequence length
+def trn_lengths(s, bench) -> dict:
+    """The table's TRN field beside the other sequence length (``jcas60.trn_sensing#beside``): TRN_SEQ_LENGTH long
+    makes every block a Golay sequence of 256 chips (spec_sources#59 brought the pair) and half as many units keep
+    the field's length, so the air time and the correlated chips are the same either way.  What differs is the clean
+    zone, where a target past it shows, and how long one correlation window is."""
     blocks = tuple(int(b) for b in S.raw("jcas60.trn_sensing#correlated_blocks"))
-    n_std = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=normal").value)
-    n_long = int(S.num("edmg.trn_field#trn_bl@trn_seq_length=long").value)
-    units = s.trn_units.value * n_std / n_long
-    if units != int(units):
-        raise ValueError("the table's TRN units do not make a whole number of long units of the same length")
-    std, new = s.trn_field, F.trn(int(units), blocks, "long")
+    beside = S.raw("jcas60.trn_sensing#beside")
+    units_b, seq_b = int(beside["units"]), str(beside["seq_length"])
+    n_tab, n_b = int(s.trn_bl.value), int(S.num(f"edmg.trn_field#trn_bl@trn_seq_length={seq_b}").value)
+    if units_b * n_b != s.trn_units.value * n_tab:
+        raise ValueError("jcas60.trn_sensing#beside is not a field of the table's length")
+    std, new = s.trn_field, F.trn(units_b, blocks, seq_b)
     long_buf = dataclasses.replace(s, sim={**s.sim, "buffer_chips": int(S.num(KEY + "#beyond_buffer_chips").value)})
     sim = W.Simulator(long_buf, new)
     eirp = R.readings(s)[0].eirp_dbm
     req = B.cfar_snr_required(s, A.rep("detection.pfa", "assumed"))
+    n_long = max(n_tab, n_b)
     ga, gb = F.tabulated(f"ga{n_long}"), F.tabulated(f"gb{n_long}")
     ra, rb = F.from_recursion(n_long)
     acf = np.correlate(ga, ga, "full") + np.correlate(gb, gb, "full")
     rows = []
-    for name, field, fsim in ((f"TRN_BL = {n_std}, {s.trn_units.value:g} units", std, bench.sim_trn), (f"TRN_BL = {n_long}, {units:g} units", new, sim)):
+    for name, field, fsim in ((f"the table: TRN_BL = {n_tab}, {s.trn_units.value:g} units", std, bench.sim_trn), (f"beside: TRN_BL = {n_b}, {units_b:g} units", new, sim)):
         link = B.link(s, "monostatic", eirp, field=field)
         g, tgt, _ = bench.paths("monostatic", link, 0.0)
         strong = T.strong_path_dbm(s, "monostatic", eirp, s.fe.isolation_db[-1][1])
         got = bench.read([tgt, _leak(s, strong.value)], bench.options("monostatic"), int(round(g.delay_s * fsim.fs)), sim=fsim)
         golay = T.golay_under_doppler(s, bench, (0.0, s.velocity_mps.value), fsim, field.chips.size)
-        rows.append({"name": name, "field_chips": int(field.chips.size), "correlated_chips": field.n_correlated, "clean_chips": field.zero_sidelobe_chips,
+        rows.append({"name": name, "trn_bl": field.zero_sidelobe_chips, "field_chips": int(field.chips.size), "correlated_chips": field.n_correlated,
+                     "clean_chips": field.zero_sidelobe_chips, "window_chips": len(field.windows[0][1]),
                      "clean_m": field.zero_sidelobe_chips * s.chip_m, "snr_cell_db": link.snr_cell_db.value, "snr_grid_db": link.snr_grid_db.value,
                      "snr_sim_db": got["snr_db"], "range_snr_m": B.detection_range_m(s, "monostatic", eirp, req, field).value,
                      "sidelobe_rest_dbc": golay[0][1], "sidelobe_moving_dbc": golay[1][1]})
     margin = int(S.num(KEY + "#floor_margin_chips").value)
-    delays = [int(d) for d in S.raw(KEY + "#long_delays_chips")]
+    delays = _beyond_delays(new)
     far = new.zero_sidelobe_chips - margin
     prof = _chip_profile(new, max(delays) + new.zero_sidelobe_chips)
     worst = max(((_ghost(prof, d, far)[0], d) for d in range(new.zero_sidelobe_chips + 1, max(delays) + 1)))
-    return {"rows": rows, "units": int(units), "beyond": _beyond_rows(s, prof, sim, delays, far), "read_to_chips": far,
-            "worst_level": worst[0], "worst_delay_chips": worst[1], "subfield_chips": len(S.raw("edmg.trn_field#basic_subfield")) * n_long,
+    return {"rows": rows, "beside_units": units_b, "beside_trn_bl": n_b, "beyond": _beyond_rows(s, prof, sim, delays, far), "read_to_chips": far,
+            "worst_level": worst[0], "worst_delay_chips": worst[1], "subfield_chips": len(S.raw("edmg.trn_field#basic_subfield")) * n_b,
             "pair": {"length": n_long, "recursion_equals_table": bool(np.array_equal(ra, ga) and np.array_equal(rb, gb)),
                      "acf_peak": float(acf[n_long - 1]), "acf_worst_sidelobe": float(np.abs(np.delete(acf, n_long - 1)).max())}}
 
@@ -718,7 +734,7 @@ def build() -> dict:
     return {"setup": s, "limiter": limiter(s, bench), "gains": gain_settings(s, bench), "beyond": beyond_window(s, bench),
             "fast": fast_targets(s, bench), "adc": undithered_adc(s, bench), "leak": leakage_paths(s, bench),
             "lo": same_lo(s, bench), "sync": bistatic_sync(s, bench), "window": range_window(s, bench), "second": second_target(s, bench),
-            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "long_trn": long_trn(s, bench), "exchange": bistatic_exchange(s)}
+            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s)}
 
 
 def _f(v, fmt="{:.2f}") -> str:
@@ -839,8 +855,9 @@ def render(t: dict | None = None) -> str:
           f"{r['rise_closed_db']:15.2f} / {r['rise_sim_db']:.2f} dB {c0['rise_closed_db']:13.2f} / {c0['rise_sim_db']:.2f} dB {c1['rise_closed_db']:17.2f} / {c1['rise_sim_db']:.2f} dB")
     for r in lo["rows"]:
         c0, c1 = r["bistatic"]
-        w(f"      {r['lo']}: B is bound by {r['binding']}; C's residue {c0['residual_dbc']:.1f} dBc, the phase noise less its mean over one correlation window "
-          f"({c0['reference_s'] * 1e6:.2f} us); taken over the whole correlated span instead the closed form would say {c0['rise_whole_field_closed_db']:.2f} dB "
+        w(f"      {r['lo']}: B is bound by {r['binding']}; C's residue is the phase noise less its mean over one correlation window: {c0['residual_dbc']:.1f} dBc on the L-CEF "
+          f"({c0['reference_s'] * 1e6:.2f} us), {c1['residual_dbc']:.1f} dBc on the TRN field ({c1['reference_s'] * 1e6:.2f} us, a window of TRN_BL = {s.trn_bl.value:g}); "
+          f"taken over the whole correlated span instead the closed form would say {c0['rise_whole_field_closed_db']:.2f} dB "
           f"(L-CEF, {c0['span_s'] * 1e6:.2f} us) and {c1['rise_whole_field_closed_db']:.2f} dB (TRN field, {c1['span_s'] * 1e6:.2f} us)")
     w("")
     sy = t["sync"]
@@ -893,14 +910,15 @@ def render(t: dict | None = None) -> str:
       f"worst error {cd['modulus_max_error']:.0e}): fits; at most {cd['consecutive_same_sequence'][1]} of one sequence in a row: {cd['consecutive_same_sequence'][0]}: fits")
     w(f"      spectral density averaged over {cd['psd_average_hz'] / 1e6:g} MHz, no higher than the TRN field's: {cd['psd_excess_max_db']:+.2f} dB at the worst frequency "
       f"({cd['psd_excess_min_db']:+.2f} dB at the best, {cd['psd_total_db']:+.2f} dB in all): does not fit as built -- the excess is where the TRN field's own spectrum dips")
-    w(f"      backed off by that {cd['psd_excess_max_db']:.2f} dB it fits, and the {dw['gain_db']:.2f} dB of more chips become {dw['gain_db'] - cd['psd_excess_max_db']:+.2f} dB against the standard subfield; "
+    w(f"      backed off by that {cd['psd_excess_max_db']:.2f} dB it fits, and the {dw['gain_db']:.2f} dB of more chips become {dw['gain_db'] - cd['psd_excess_max_db']:+.2f} dB against the table's subfield; "
       "the longer clean zone and what follows do not depend on the level")
     w("  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): "
       + "; ".join(f"{z['from_chips']}" + ("" if z['from_chips'] == z['to_chips'] else f"-{z['to_chips']}") + f": {db(z['level']):.1f} dB" for z in dw["zones"]))
     w(f"{'target at [chips]':>20s} {'range [m]':>10s} {'strongest on lags 0-' + str(dw['read_to_chips']) + ': chips road':>38s} {'simulation':>12s}")
     for r in dw["beyond"]:
         w(f"{r['delay_chips']:20d} {r['range_m']:10.2f} {db(r['level_closed']):35.1f} dB {db(r['level_sim']):9.1f} dB")
-    w("  against section 3: the standard subfield shows a target 256 chips past its place 6.1 dB down and folds at 768 chips; this one is clean to 256 chips, "
+    w(f"  against section 3: the table's subfield (TRN_BL = {dw['table']['trn_bl']}) is clean to {dw['table']['trn_bl']} chips, shows a target at {dw['table']['ghost_delay_chips']} chips "
+      f"{-db(dw['table']['ghost_level']):.1f} dB down and folds at {dw['table']['fold_chips']} chips; this one is clean to {dw['rows'][1]['clean_chips']} chips, "
       "noise-like about 21 dB down from there to 768, and folds at 1024 chips")
     w("")
     kn = t["knee"]
@@ -932,20 +950,23 @@ def render(t: dict | None = None) -> str:
     w(f"  another radar chip's datasheet ({CHIP2}): TX-to-RX isolation {c2['isolation_db']:g} dB typ at the die, package excluded -- {c2['spare_db']:+.2f} dB against the table's need; "
       f"its receiver's P1dB is {c2['p1db_typ_dbm']:g} dBm typ, one number, no curve")
     w("")
-    lt = t["long_trn"]
-    w(f"== 13. the long TRN subfield: TRN_BL = {lt['pair']['length']} (the pair is spec_sources#59's edmg.golay_sequences_long) ==")
+    lt = t["trn_lengths"]
+    w(f"== 13. the TRN subfield's sequence length: the table's TRN_BL = {lt['rows'][0]['trn_bl']} beside TRN_BL = {lt['beside_trn_bl']} "
+      f"(jcas60.trn_sensing; the long pair is spec_sources#59's edmg.golay_sequences_long) ==")
     w(f"  Ga{lt['pair']['length']} / Gb{lt['pair']['length']}: the entry's D and W through the recursion give the tabulated sequences: {'yes' if lt['pair']['recursion_equals_table'] else 'NO'}; "
       f"aperiodic autocorrelations summed: {lt['pair']['acf_peak']:g} at zero shift, {lt['pair']['acf_worst_sidelobe']:g} at the worst other")
-    w(f"{'':>28s} {'field':>12s} {'correlated chips':>18s} {'clean zone':>22s} {'SNR(cell)':>11s} {'on the grid: closed':>21s} {'simulated':>10s} {'range at Pd 0.9 by SNR':>24s} "
+    w(f"{'':>36s} {'field':>12s} {'correlated chips':>18s} {'one window':>12s} {'clean zone':>22s} {'SNR(cell)':>11s} {'on the grid: closed':>21s} {'simulated':>10s} {'range at Pd 0.9 by SNR':>24s} "
       f"{'sidelobes at rest':>19s} {'at 2 m/s':>10s}")
     for r in lt["rows"]:
-        w(f"{r['name']:>28s} {r['field_chips']:6d} chips {r['correlated_chips']:18d} {r['clean_chips']:6d} chips = {r['clean_m']:5.2f} m {r['snr_cell_db']:8.2f} dB {r['snr_grid_db']:18.2f} dB "
-          f"{r['snr_sim_db']:7.2f} dB {r['range_snr_m']:22.2f} m {r['sidelobe_rest_dbc']:15.1f} dBc {r['sidelobe_moving_dbc']:6.1f} dBc")
+        w(f"{r['name']:>36s} {r['field_chips']:6d} chips {r['correlated_chips']:18d} {r['window_chips']:6d} chips {r['clean_chips']:6d} chips = {r['clean_m']:5.2f} m {r['snr_cell_db']:8.2f} dB "
+          f"{r['snr_grid_db']:18.2f} dB {r['snr_sim_db']:7.2f} dB {r['range_snr_m']:22.2f} m {r['sidelobe_rest_dbc']:15.1f} dBc {r['sidelobe_moving_dbc']:6.1f} dBc")
+    w(f"  TRN_BL = {lt['beside_trn_bl']}, a target past its window (the table's own field is in section 3):")
     w(f"{'target at [chips]':>20s} {'range [m]':>10s} {'strongest on lags 0-' + str(lt['read_to_chips']) + ': chips road':>38s} {'simulation':>12s} {'shows at [chips]':>18s}")
     for r in lt["beyond"]:
         w(f"{r['delay_chips']:20d} {r['range_m']:10.2f} {db(r['level_closed']):35.1f} dB {db(r['level_sim']):9.1f} dB {_f(r['lag_closed'], '{:d}'):>18s}")
-    w(f"  the worst a target anywhere past the window does: {db(lt['worst_level']):.1f} dB, from {lt['worst_delay_chips']} chips; the subfield is {lt['subfield_chips']} chips, "
-      "where a target folds back whole.  The same field length, air time and SNR as the table's TRN rows, twice the clean zone, the ghost twice as far")
+    w(f"  the worst a target anywhere past that window does: {db(lt['worst_level']):.1f} dB, from {lt['worst_delay_chips']} chips; its subfield is {lt['subfield_chips']} chips, "
+      "where a target folds back whole.  The same field length, air time and SNR either way; the longer sequence has twice the clean zone, the ghost twice as far, "
+      "and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)")
     w("")
     ex = t["exchange"]
     xa, xb, xt = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["table"]

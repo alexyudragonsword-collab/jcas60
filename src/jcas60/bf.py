@@ -55,6 +55,11 @@ def checks(s: Setup) -> list[dict]:
     before_trn = int(s.packet_chips.value)                       # chips of the packet ahead of the TRN field
     bi_ppdu = " / ".join(S.raw(BI + "#ppdu"))
     brpifs_us = S.num("dmg.phy_timing#brpifs_s").value * 1e6
+    bl = int(s.trn_bl.value)
+    from .field import _golay_entry
+    pair_key = _golay_entry(bl)                                  # the entry that holds the pair of this length
+    # the entry's source on which lengths a device has to support (its quote; the value lists the three)
+    mandatory_normal_only = "Only the value of TRN_BL=0 is mandaroty" in S.entry(TRN).quote
     out = [
         {"row": "B", "item": "who transmits and who receives", "key": TYPES,
          "entry": f"monostatic: transmitter {_of_type('transmitter', 'monostatic')}, receiver {_of_type('receiver', 'monostatic')}",
@@ -75,10 +80,16 @@ def checks(s: Setup) -> list[dict]:
          "entry": f"EDMG_TRN_LEN at most {S.num(TRN + '#edmg_trn_len_max').value:g} units; a TRN-R packet's unit: {S.raw(TRN + '#trn_r_packet')}",
          "here": f"{s.trn_units.value:g} units of a TRN-R packet, {s.trn_field.chips.size} chips",
          "verdict": FITS if s.trn_units.value <= S.num(TRN + '#edmg_trn_len_max').value else DIFFERS},
+        {"row": "B, C", "item": "the TRN field's sequence length", "key": TRN,
+         "entry": "TRN_SEQ_LENGTH " + " / ".join(S.raw(TRN + "#trn_seq_length")) + " gives TRN_BL " + " / ".join(f"{x:g}" for x in S.raw(TRN + "#trn_bl"))
+                  + ("; its source: only the first is mandatory" if mandatory_normal_only else ""),
+         "here": f"{s.trn_seq_length}: TRN_BL = {bl}" + (" -- a capability the other device need not have" if mandatory_normal_only and s.trn_seq_length != "normal" else ""),
+         "verdict": FITS if s.trn_seq_length in S.raw(TRN + "#trn_seq_length") else DIFFERS},
         {"row": "B, C", "item": "the TRN field's Golay pair", "key": TRN,
-         "entry": f"blocks {' '.join(S.raw(TRN + '#basic_subfield'))} of length {S.raw(TRN + '#golay_length')}; first stream: {S.raw(TRN + '#stream1_golay')}",
-         "here": f"Ga128 / Gb128 read from {GOLAY} by key (the pair that entry holds since spec_sources#57)",
-         "verdict": FITS if GOLAY in str(S.raw(TRN + "#stream1_golay")) else OPEN},
+         "entry": f"blocks {' '.join(S.raw(TRN + '#basic_subfield'))} of length {S.raw(TRN + '#golay_length')}; first stream: {S.raw(TRN + '#stream1_golay')}"
+                  + (f"; {pair_key} holds stream {S.num(pair_key + '#stream').value:g}'s Ga{bl} / Gb{bl}" if pair_key != GOLAY else ""),
+         "here": f"Ga{bl} / Gb{bl} read from {pair_key} by key",
+         "verdict": FITS if (GOLAY in str(S.raw(TRN + "#stream1_golay")) if pair_key == GOLAY else S.num(pair_key + "#stream").value == 1) else OPEN},
         {"row": "B, C", "item": "the TRN field's rotation", "key": TRN,
          "entry": f"{S.raw(TRN + '#modulation')}; where the count of chips starts: {S.raw(TRN + '#rotation_origin')}",
          "here": f"a quarter turn a chip; the field starts at chip {before_trn} = 4 x {before_trn // 4} of the packet, so counting from the packet's "
@@ -109,7 +120,7 @@ def checks(s: Setup) -> list[dict]:
          "here": "SC", "verdict": FITS if "SC" in S.raw(BI + "#phy_modes") else DIFFERS},
         {"row": "C", "item": "the TRN field's format", "key": BI,
          "entry": f"set by {S.raw(BI + '#trn_format_set_by')}: no value is fixed",
-         "here": f"{s.trn_units.value:g} units of a TRN-R packet, Golay length 128 (jcas60.trn_sensing)", "verdict": FITS},
+         "here": f"{s.trn_units.value:g} units of a TRN-R packet, Golay length {bl} (jcas60.trn_sensing)", "verdict": FITS},
         {"row": "B, C", "item": "packets of one frame, start to start", "key": SCHED,
          "entry": f"intraburst interval: {S.num(SCHED + '#octets@field=intraburst_interval').value:g} octet, in us: at most {lim['intraburst_interval']} us",
          "here": f"{intra_us:g} us", "verdict": FITS if intra_us <= lim["intraburst_interval"] else DIFFERS},

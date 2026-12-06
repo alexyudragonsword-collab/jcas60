@@ -43,7 +43,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 4. the link on the two roads at the array that reaches the communication limit (no leakage) ==
   L-CEF      N = 32, communication limit, EIRP 40.00 dBm: closed on the grid 41.37 dB, simulated 41.42 dB, difference +0.05 dB
-  TRN field  N = 32, communication limit, EIRP 40.00 dBm: closed on the grid 54.38 dB, simulated 54.39 dB, difference +0.01 dB
+  TRN field  N = 32, communication limit, EIRP 40.00 dBm: closed on the grid 54.38 dB, simulated 54.38 dB, difference -0.00 dB
 
 == 5. the monostatic row: N power amplifiers beside the receiver (each element leaks at the isolation one antenna has; antenna arrays with EBG: 40 dB) ==
    N                  limit       EIRP  SNR, no leakage   sum of powers: leakage, isolation needed, short by, SNR left    all in phase: leakage, isolation needed, short by, SNR left
