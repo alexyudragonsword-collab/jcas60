@@ -1,9 +1,9 @@
 {
  "_provenance": {
-  "command": "python tools/budget_report.py configs/radar_60g_x10lo.yaml --json <out>",
-  "config": "configs/radar_60g_x10lo.yaml",
+  "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>",
+  "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
   "repo": "fmcw_radar",
-  "sha": "317beae11544c7860039ea5247f69e0af27dda7c"
+  "sha": "e5e3549bbaa327aaf1deb4266b48a0524212f882"
  },
  "report": {
   "angle": {},
@@ -41,17 +41,17 @@
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -53.10821704321796
+    "value": -57.10821704321796
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
     "unit": "dBm/Hz",
-    "value": -161.97518719422808
+    "value": -161.7751871942281
    },
    {
     "term": "thermal noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -121.97518719422808
+    "value": -125.7751871942281
    },
    {
     "term": "ADC quantisation noise density",
@@ -61,27 +61,27 @@
    {
     "term": "total noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -121.90728194549712
+    "value": -125.6140407253709
    },
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 68.79906490227916
+    "value": 68.50582368215294
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 27.038152311722342
+    "value": 26.744911091596123
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 43.339039461004404
+    "value": 43.045798240878185
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 46.86086464211803
+    "value": 46.56762342199181
    },
    {
     "term": "window loss",
@@ -91,7 +91,7 @@
    {
     "term": "in-band P1dB margin (input, target only)",
     "unit": "dB",
-    "value": 59.10821704321796
+    "value": 63.10821704321796
    }
   ],
   "budget_capped": [
@@ -128,17 +128,17 @@
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -53.10821704321796
+    "value": -57.10821704321796
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
     "unit": "dBm/Hz",
-    "value": -161.97518719422808
+    "value": -161.7751871942281
    },
    {
     "term": "thermal noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -121.97518719422808
+    "value": -125.7751871942281
    },
    {
     "term": "ADC quantisation noise density",
@@ -148,27 +148,27 @@
    {
     "term": "total noise density at the ADC",
     "unit": "dBm/Hz",
-    "value": -121.90728194549712
+    "value": -125.6140407253709
    },
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 68.79906490227916
+    "value": 68.50582368215294
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 27.038152311722342
+    "value": 26.744911091596123
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 43.339039461004404
+    "value": 43.045798240878185
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 46.86086464211803
+    "value": 46.56762342199181
    },
    {
     "term": "window loss",
@@ -178,7 +178,7 @@
    {
     "term": "in-band P1dB margin (input, target only)",
     "unit": "dB",
-    "value": 59.10821704321796
+    "value": 63.10821704321796
    }
   ],
   "cfar": {
@@ -188,79 +188,79 @@
    "correlation_length_range": 7.777777777777778,
    "cut_correlation": 0.015117294638725683,
    "false_alarm_cells_per_frame": 10.45096731176793,
-   "ghost_detections_per_frame": 0.5236080538960166,
+   "ghost_detections_per_frame": 0.45441777930367433,
    "ghosts": [
     {
-     "floor_dbc": -43.13500386074707,
+     "floor_dbc": -42.84187055317845,
      "in_view": false,
      "level_dbc": -34.072575267682005,
      "level_map_dbc": -34.072575267682005,
      "noise_shift_db": 0.0,
      "offset_m": -10.305365743749999,
-     "pd": 0.4037414462702014,
+     "pd": 0.3588305441860036,
      "pn_floor_dbc": -79.3272306031455,
      "range_m": -5.305365743749999,
-     "snr_db": 9.062428593065064
+     "snr_db": 8.769295285496447
     },
     {
-     "floor_dbc": -43.115852977303646,
+     "floor_dbc": -42.82396705502005,
      "in_view": true,
      "level_dbc": -35.18795936921869,
      "level_map_dbc": -35.18795936921869,
      "noise_shift_db": 0.0,
      "offset_m": 2.8105542937499997,
-     "pd": 0.24785340907593909,
+     "pd": 0.21595759513118323,
      "pn_floor_dbc": -66.45142080821105,
      "range_m": 7.81055429375,
-     "snr_db": 7.927893608084958
+     "snr_db": 7.63600768580136
     },
     {
-     "floor_dbc": -43.115852977303646,
+     "floor_dbc": -42.82396705502005,
      "in_view": true,
      "level_dbc": -35.474895114357196,
      "level_map_dbc": -35.474895114357196,
      "noise_shift_db": 0.0,
      "offset_m": -2.8105542937499997,
-     "pd": 0.21647031586900956,
+     "pd": 0.1878627871103024,
      "pn_floor_dbc": -66.45142080821105,
      "range_m": 2.1894457062500003,
-     "snr_db": 7.6409578629464505
+     "snr_db": 7.349071940662853
     },
     {
-     "floor_dbc": -43.11188375084004,
+     "floor_dbc": -42.82025571980494,
      "in_view": true,
      "level_dbc": -37.9641397016512,
      "level_map_dbc": -37.9641397016512,
      "noise_shift_db": 0.0,
      "offset_m": 4.68425715625,
-     "pd": 0.05928432895106797,
+     "pd": 0.05059739706218867,
      "pn_floor_dbc": -65.67013263195824,
      "range_m": 9.68425715625,
-     "snr_db": 5.147744049188844
+     "snr_db": 4.856116018153742
     },
     {
-     "floor_dbc": -43.11288665991887,
+     "floor_dbc": -42.82119348800744,
      "in_view": false,
      "level_dbc": -37.965441264486294,
      "level_map_dbc": -37.965441264486294,
      "noise_shift_db": 0.0,
      "offset_m": -15.9358428455625,
-     "pd": 0.05927472235551231,
+     "pd": 0.05058738793536337,
      "pn_floor_dbc": -65.85473346402141,
      "range_m": -10.9358428455625,
-     "snr_db": 5.147445395432577
+     "snr_db": 4.855752223521144
     },
     {
-     "floor_dbc": -43.1216827204336,
+     "floor_dbc": -42.82941762440465,
      "in_view": false,
      "level_dbc": -38.36148222417893,
      "level_map_dbc": -38.36148222417893,
      "noise_shift_db": 0.0,
      "offset_m": -12.179068606249999,
-     "pd": 0.04802544532255627,
+     "pd": 0.04096634993168449,
      "pn_floor_dbc": -67.93367058051668,
      "range_m": -7.179068606249999,
-     "snr_db": 4.760200496254669
+     "snr_db": 4.46793540022572
     }
    ],
    "ghosts_vouched": true,
@@ -277,7 +277,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 43.13604765241457,
+   "snr_look_db": 42.84284621000643,
    "snr_pd90_db": 12.239994299053524,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -360,12 +360,12 @@
    ],
    "rule": "47 CFR 15.255(c)(2)",
    "scenario": null,
-   "snr_cell_capped_db": 43.339039461004404,
-   "snr_cell_configured_db": 43.339039461004404,
+   "snr_cell_capped_db": 43.045798240878185,
+   "snr_cell_configured_db": 43.045798240878185,
    "sources": {
     "band": "spec",
-    "tx_backoff_db": "assumed",
-    "tx_gain_dbi": "assumed",
+    "tx_backoff_db": "config",
+    "tx_gain_dbi": "config",
     "tx_power_dbm": "spec"
    },
    "sweep_ghz": [
@@ -648,7 +648,7 @@
   "detection": {
    "pd": 1.0,
    "pfa": 0.0001,
-   "quant_share_db": 0.06790524873096615,
+   "quant_share_db": 0.16114646885719708,
    "range_at_pd": {
     "criterion": "the SNR of one look meets what the map's CA-CFAR needs for this Pd (cfar.snr_pd90_db: its threshold's fluctuation and the target's own leak into its training cells included)",
     "if_band_range_m": 14.9896229,
@@ -663,16 +663,16 @@
     "pd": 0.9,
     "pfa": 0.0001,
     "range_m": 14.9896229,
-    "snr_limited_range_m": 28.77591151711674,
+    "snr_limited_range_m": 28.31619063097257,
     "snr_required_db": 12.239994299053524
    },
-   "snr_cell_db": 43.339039461004404,
-   "snr_chirp_db": 27.038152311722342
+   "snr_cell_db": 43.045798240878185,
+   "snr_chirp_db": 26.744911091596123
   },
   "inputs": {
    "nf_db": {
     "source": "spec",
-    "value": 12.0
+    "value": 12.2
    },
    "oxygen_db_per_km": {
     "source": "derived",
@@ -680,7 +680,7 @@
    },
    "p1db_inband_dbm": {
     "source": "spec",
-    "value": -34.0
+    "value": -30.0
    },
    "range_m": {
     "source": "config",
@@ -691,19 +691,19 @@
     "value": -10.0
    },
    "rx_gain_db": {
-    "source": "assumed",
-    "value": 40.0
+    "source": "config",
+    "value": 36.0
    },
    "rx_gain_dbi": {
-    "source": "assumed",
+    "source": "config",
     "value": 10.0
    },
    "tx_backoff_db": {
-    "source": "assumed",
+    "source": "config",
     "value": 8.0
    },
    "tx_gain_dbi": {
-    "source": "assumed",
+    "source": "config",
     "value": 10.0
    },
    "tx_power_dbm": {
@@ -895,11 +895,11 @@
     "margin_db": null,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -53.10821704321796,
+    "ps_adc_dbm": -57.10821704321796,
     "range_m": 5.0,
     "rcs_dbsm": -10.0,
     "rcs_source": "spec",
-    "snr_cell_db": 43.339039461004404,
+    "snr_cell_db": 43.045798240878185,
     "velocity_mps": 2.0
    }
   ]

@@ -2,7 +2,7 @@
 """fmcw_radar's own budget report of its radar on the table's LO, kept as data (row A of the table).
 
 The table's row A is not computed here: its numbers are what fmcw_radar's
-``tools/budget_report.py configs/radar_60g_x10lo.yaml --json`` writes at the
+``tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json`` writes at the
 pinned commit.  That report is not a file of fmcw_radar's repository, so it
 cannot be vendored like one; this tool regenerates it from the pinned commit
 (exported with ``git archive`` into a temporary directory, so the sibling's
@@ -32,12 +32,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RECORD = REPO / "src" / "jcas60" / "data" / "upstream" / "fmcw_radar_budget.json"
-UPSTREAM = {"repo": "fmcw_radar", "sha": "317beae11544c7860039ea5247f69e0af27dda7c",
-            "config": "configs/radar_60g_x10lo.yaml",
-            "command": "python tools/budget_report.py configs/radar_60g_x10lo.yaml --json <out>"}
-#: other configs of the same pin, recorded beside row A's (the studies read them; row A never does): its default config
-#: (the same radar on its own ADPLL: the LO is the one field that differs) and the default with the leakage model on
-VARIANTS = {"adpll": "configs/radar_60g_sensing.yaml", "leakage": "configs/radar_60g_sensing_leakage.yaml"}
+UPSTREAM = {"repo": "fmcw_radar", "sha": "e5e3549bbaa327aaf1deb4266b48a0524212f882",
+            "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
+            "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>"}
+#: other configs of the same pin, recorded beside row A's (the studies read them; row A never does): the same sub-array
+#: radar at 36 dB on its own ADPLL (the LO is the one field that differs) and row A's config with the leakage model and
+#: its IF high-pass on, on the same x10 LO (fmcw_radar#50)
+VARIANTS = {"adpll": "configs/radar_60g_subarray_g36.yaml", "leakage": "configs/radar_60g_subarray_g36_x10lo_leakage.yaml"}
 ROOTS = ("/home/user", "/home/user/alexyudragonsword-collab")
 RTOL = 1e-9
 

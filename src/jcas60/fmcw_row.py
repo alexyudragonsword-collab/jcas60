@@ -2,13 +2,14 @@
 
 Nothing is recomputed: every number is read out of the budget report that
 ``tools/upstream_report.py`` regenerated from the pinned commit for its
-``configs/radar_60g_x10lo.yaml`` (``data/upstream/fmcw_radar_budget.json``):
-its default radar with mmw60_trx's x10 LO file for the LO's noise, which is
-the file every row of the table reads (``frontend.LO``).  The two
-engines' difference is out of its example 00 as printed (vendored), which is
-its default config -- the same radar on its own ADPLL; it prints no such line
-on the x10 LO.  A test holds every cell of the table's row A equal to the
-report, item by item.
+``configs/radar_60g_subarray_g36_x10lo.yaml`` (``data/upstream/fmcw_radar_budget.json``,
+fmcw_radar#50): its radar with 10 dBi antennas, 36 dB of receive gain and the
+noise figure off the receiver's figure at that gain, on mmw60_trx's x10 LO
+file, which is the file every row of the table reads (``frontend.LO``).  The
+two engines' difference is out of its example 00 as printed (vendored), which
+is its default config, not row A's (since 0.2.37 a 3.5 dBi element at 40 dB on
+its own ADPLL); it prints no such line for row A's config.  A test holds every
+cell of the table's row A equal to the report, item by item.
 
 Tags: the report's ``inputs`` carry their own (its ``config`` reads as this
 table's ``assumed``: fmcw_radar's design choice); the limits of its
@@ -36,7 +37,8 @@ def _loaded() -> dict:
 @lru_cache(maxsize=4)
 def variant(name: str) -> dict:
     """The report of another config of the same pinned commit (``tools/upstream_report.py``'s VARIANTS: ``adpll``,
-    its default config, and ``leakage``), for the studies and for row A's leakage; row A itself is never read from one."""
+    row A's radar on its own ADPLL, and ``leakage``, row A's with the leakage model on), for the studies and for row A's
+    leakage; row A itself is never read from one."""
     return json.loads(RECORD.with_name(f"fmcw_radar_budget_{name}.json").read_text(encoding="utf-8"))
 
 

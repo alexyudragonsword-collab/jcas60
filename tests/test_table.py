@@ -49,7 +49,7 @@ def test_row_a_cells_not_in_the_report_are_derived_from_it_and_say_so(t):
     for cell in ("processing_gain_db", "loss_mbps"):
         assert a[cell].tag == "derived" and "fmcw_radar report" not in a[cell].ref
     # the range at Pd 0.9 is read from the report since fmcw_radar#42; this library's old extrapolation -- the report's
-    # SNR carried out by R^4 and the oxygen term -- lands on the same figure (the default config has no IF high-pass)
+    # SNR carried out by R^4 and the oxygen term -- lands on the same figure (row A's config has no IF high-pass)
     r = a["range_pd_m"].value
     snr_there = a["snr_db"].value - 40 * __import__("math").log10(r / 5.0) - A.get("inputs.oxygen_db_per_km.value") * 2 * (r - 5.0) / 1e3
     assert snr_there == pytest.approx(a["snr_required_db"].value, abs=1e-6)
@@ -106,15 +106,16 @@ def test_law4_the_ay_maps_cfar_on_two_roads(t):
 
 
 def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
-    """Row A's leakage block is read, not computed: every number equals fmcw_radar's report of its default radar with
-    the leakage model on, whose inputs equal the default report's (fmcw_radar#44)."""
-    rep, base = A.variant("leakage")["report"], A.variant("adpll")["report"]
+    """Row A's leakage block is read, not computed: every number equals fmcw_radar's report of row A's radar with the
+    leakage model and its IF high-pass on, whose inputs equal row A's (fmcw_radar#44, #50)."""
+    rep, base = A.variant("leakage")["report"], A.report()
     al, k = t["a_leakage"], rep["leakage"]
-    assert al["inputs_equal_row_a"] and rep["inputs"] == base["inputs"] == A.report()["inputs"] and base["leakage"] is None and A.get("leakage") is None
-    # the leakage config is the default with the model on: it is on fmcw_radar's own ADPLL, not on the table's LO, and
-    # the table says so beside the lines it reads
-    assert not al["on_row_a_lo"] and al["lo_source"] == base["radar"]["lo_source"] != A.get("radar.lo_source")
-    assert "on fmcw_radar's own ADPLL, not the table's LO" in table.render(t)
+    assert al["inputs_equal_row_a"] and rep["inputs"] == base["inputs"] == A.variant("adpll")["report"]["inputs"]
+    assert base["leakage"] is None and A.variant("adpll")["report"]["leakage"] is None
+    # since fmcw_radar#50 the leakage config is row A's with the model on, on the same x10 LO (until then it was on
+    # fmcw_radar's own ADPLL, and the table said so); the table says which beside the lines it reads
+    assert al["on_row_a_lo"] and al["lo_source"] == A.get("radar.lo_source") != A.variant("adpll")["report"]["radar"]["lo_source"]
+    assert "on row A's LO, the table's" in table.render(t)
     for section in ("radar", "inputs", "target", "chirp", "nonlinearity", "angle"):
         assert rep[section] == base[section], section
     assert A.variant("leakage")["_provenance"]["sha"] == A.provenance()["sha"]
@@ -126,13 +127,18 @@ def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
         assert c["leak_allowed_dbm"].value == al["conducted_dbm"].value - c["need_db"].value and c["leak_allowed_dbm"].tag == "derived"
     hpf, bare = al["cases"]
     assert (hpf["p1db_kind"], bare["p1db_kind"]) == ("out of band", "in band")
-    assert hpf["need_db"].value == pytest.approx(12.39, abs=0.006) and bare["need_db"].value == pytest.approx(34.39, abs=0.006)
-    # the same front end without a filter, the same knee: compression allows the same leakage whichever waveform,
-    # within half a dB (on the table's LO row B's whole need is compression's too: the phase noise needs 39.0 dB)
+    assert hpf["need_db"].value == pytest.approx(12.89, abs=0.006) and bare["need_db"].value == pytest.approx(30.89, abs=0.006)
+    # the same front end without a filter, the same knee: compression allows about the same leakage whichever
+    # waveform.  At the 40 dB setting row A allowed 0.49 dB less than row B's compression alone; at 36 dB it is 0.99:
+    # both of row A's cases need 0.51 dB more than the 4 dB the in-band P1dB moved (12.39 -> 12.89, 34.39 -> 30.89),
+    # the share of its criterion that does not follow the compression point -- its 12-bit ADC sees the echo 4 dB lower.
+    # (row B on p = 2 needs 39.2 dB for compression, allows -27.2 dBm: the gap turns +0.31 and this goes red.)
     b = t["monostatic"][0]["cost"]
-    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_compression_db.value)) < 0.5
-    assert b.binding == "in-band compression" and b.need_pn_db.value < b.need_db.value == b.need_compression_db.value
-    assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(22.0, abs=0.05)
+    gap = bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_compression_db.value)
+    assert -1.0 < gap < 0.0 and gap == pytest.approx(-0.99, abs=0.006)
+    # row B's whole need is the ADC's since the 36 dB setting (compression 37.9, phase noise 37.2 dB)
+    assert b.binding == "ADC quantisation" and max(b.need_pn_db.value, b.need_compression_db.value) < b.need_db.value == b.need_adc_db.value
+    assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(18.0, abs=0.05)
 
 
 def test_the_recorded_report_is_what_the_pinned_fmcw_radar_writes():

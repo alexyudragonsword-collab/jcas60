@@ -18,11 +18,11 @@ entries:
     note: "收、发天线增益。A 行的数直接取 fmcw_radar 的报告，它用的是 10 dBi（它自己的占位），三行共用一套前端数字（铁律 2），所以 B、C 也取 10 dBi，测试核对与报告的输入相等。换了会动什么：每 1 dB 发射增益动三行的 EIRP 1 dB（已顶到法规上限的行不动 EIRP，改动回退），每 1 dB 接收增益动三行的 SNR 1 dB；A 行不再等于 fmcw_radar 的现成报告，得用它的工具带覆盖值重出一份。mmw60_trx 的通信前端预设是 2 dBi（封装内天线），示例 00 §8 有这一档的灵敏度行。"
 
   jcas60.rx_gain_db:
-    value: 40.0
+    value: 36.0
     unit: dB
     source: assumed
-    cite: "本库；等于 fmcw_radar 默认配置的接收增益档（它的报告 inputs.rx_gain_db）"
-    note: "接收机增益档。它决定带内 P1dB 取雷达芯片手册 Figure 7-2 的哪一点（40 dB 档 −34 dBm）。换了会动什么：单站感知的压缩判据——每降 1 dB 增益，带内 P1dB 高 1 dB，需要的隔离度少 1 dB；图上最低的 30 dB 档 NF 从 11.0 升到 15.6 dB（示例 00 §5 给每一档）。SNR 不随它动：三行的 NF 都取手册表里的典型值。"
+    cite: "本库（口径 4，2026-12-05 定）；等于 fmcw_radar 为本库出的 36 dB 子阵配置的接收增益档（radar_60g_subarray_g36_x10lo.yaml，它的报告 inputs.rx_gain_db；fmcw_radar#50）"
+    note: "接收机增益档。NF 与带内 P1dB 都读雷达芯片手册 Figure 7-2 在这一档的点（36 dB：NF 12.2 dB、−30 dBm；A 行的报告也是这两个数，标 spec）。取 36 dB 是因为带着 40 dB 隔离时它剩下的 SNR 最高（示例 01 §2，每一档都列着）；原来的 40 dB 是 fmcw_radar 默认配置的档，NF 用的是手册表里的典型值 12 dB、P1dB 却读图，不是同一张图上的数。换了会动什么：每降 1 dB 增益带内 P1dB 高 1 dB，压缩要的隔离少 1 dB；NF 沿图走（30 dB 档 15.6、40 dB 档 11.0、48 dB 档 10.3 dB），三行的 SNR 跟着动；ADC 与相噪的判据只随 NF 动。不在图的五档上的值读不出来（读取器按轴值查，不插值）；A 行得请 fmcw_radar 出那一档的报告。"
 
   # ------------------------------------------------------------ ay 感知波形
   jcas60.channel:
