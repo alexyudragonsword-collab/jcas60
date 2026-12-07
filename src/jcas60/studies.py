@@ -26,8 +26,8 @@ where it draws a conclusion (law 4):
 6. :func:`leakage_paths` -- the leakage's delay as a variable, and a near
    reflector as a second path whose phase-noise residue adds in amplitude.
 7. :func:`same_lo` -- every row on one LO (the table's, mmw60_trx's x10 LO
-   file), beside what each stood on before: fmcw_radar's report of its
-   default config (its own ADPLL) next to row A's, and the ay rows'
+   file), beside what each stood on before: fmcw_radar's report of the same
+   radar on its own ADPLL next to row A's, and the ay rows'
    phase-noise terms on the TGad evaluation model.
 8. :func:`bistatic_sync` -- what the two devices' leftover carrier offset
    costs inside a packet, and the direct path's phase noise on the TRN field.
@@ -395,7 +395,7 @@ def _bistatic_pn_read(sv, bench, field, sim) -> dict:
 
 def same_lo(s, bench) -> dict:
     """The table's LO (one file for every row) and, beside it, what each row stood on until 2026-12-05: the ay rows
-    on the TGad evaluation model, row A on fmcw_radar's own ADPLL (its default config's report)."""
+    on the TGad evaluation model, row A on fmcw_radar's own ADPLL (its report of the same config on that LO)."""
     sm = dataclasses.replace(s, fe=FE.with_model_lo(s.fe))
     eirp = R.readings(s)[0].eirp_dbm
     rep = {"table": A.report(), "adpll": A.variant("adpll")["report"]}
@@ -818,8 +818,8 @@ def render(t: dict | None = None) -> str:
     w("")
     gs = t["gains"]
     w(f"== 2. the receiver's gain setting as a variable ({FIG}; row B, L-CEF, communication limit) ==")
-    w(f"  the table's rows use the data sheet's typical noise figure ({gs['table_nf_db']:g} dB) with the {gs['table_gain_db']:g} dB setting's compression point; "
-      "here each setting has the noise figure of the same figure")
+    w(f"  every setting has its noise figure and compression point off the same figure; the table's rows are the {gs['table_gain_db']:g} dB setting's "
+      f"(NF {gs['table_nf_db']:g} dB), and so is row A's report")
     head = "".join(f" {'SNR with ' + format(h['isolation_db'], 'g') + ' dB isolation: closed / simulated':>50s}" for h in gs["rows"][0]["have"])
     w(f"{'gain':>8s} {'NF':>8s} {'P1dB in band':>14s} {'SNR, no leakage':>16s} {'isolation for 1 dB: compression / PN / ADC':>44s}{head}")
     for k, r in enumerate(gs["rows"]):
@@ -896,7 +896,7 @@ def render(t: dict | None = None) -> str:
     w("")
     lo = t["lo"]
     w("== 7. every row on one LO (mmw60_trx's x10 LO: the table's), beside what each row stood on before: the TGad evaluation model for the ay rows, its own ADPLL for row A ==")
-    for k, label in (("table", "A   its radar_60g_x10lo.yaml"), ("adpll", "A'  its default config")):
+    for k, label in (("table", "A   " + A.provenance()["config"].rpartition("/")[2]), ("adpll", "A'  " + A.variant("adpll")["_provenance"]["config"].rpartition("/")[2])):
         r = lo["row_a"][k]
         w(f"  {label:32s} SNR(cell) {r['snr_cell_db']:.2f} dB; LO {r['lo_rms_rad']:.3f} rad rms; phase-noise floor of the map: mean {r['pn_mean_cell_dbc']:.1f} dBc, "
           f"at the target {r['pn_local_cell_dbc']:.1f} dBc   ({r['lo_source']})")

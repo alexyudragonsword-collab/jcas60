@@ -25,7 +25,8 @@ def test_example_01_prints_the_expected_output(st):
 # ----------------------------------------------------------------------------- 1. the limiter
 def test_the_limiter_in_continuous_time_is_where_the_table_put_it(st):
     """Law 4 at every rate; and the answer to 'what is it in continuous time': converged by 4 samples a chip, 0.04 dB
-    from the table's two (41.94 against 41.90 dB at the table's knee, 1.618; 43.28 / 43.24 dB at the placeholder)."""
+    from the table's two (37.94 against 37.90 dB at the table's knee, 1.618; 39.28 / 39.24 dB at the placeholder; 4 dB
+    less at the 36 dB gain setting than at the 40 dB one, the 4 dB the in-band P1dB moved)."""
     by = {r["analog"]: r for r in st["limiter"]["by_rate"]}
     assert set(by) == {2, 4, 8}
     assert abs(by[4]["need_closed_db"] - by[8]["need_closed_db"]) < 0.01 and abs(by[4]["inverse_envelope_mean"] - by[8]["inverse_envelope_mean"]) < 1e-3
@@ -33,7 +34,7 @@ def test_the_limiter_in_continuous_time_is_where_the_table_put_it(st):
     assert by[2]["inverse_envelope_mean"] < by[8]["inverse_envelope_mean"]        # the ADC-rate samples sit where the envelope is high
     for r in by.values():
         assert abs(r["need_sim_db"] - r["need_closed_db"]) < 0.3 and r["image_sim_dbc"] < r["image_bound_dbc"]
-    assert by[8]["need_closed_db"] == pytest.approx(41.94, abs=0.006) and by[2]["need_closed_db"] == pytest.approx(41.90, abs=0.006)
+    assert by[8]["need_closed_db"] == pytest.approx(37.94, abs=0.006) and by[2]["need_closed_db"] == pytest.approx(37.90, abs=0.006)
 
 
 def test_the_knee_moves_the_sensitivity_criterion_and_hardly_the_ghost(st):
@@ -42,12 +43,12 @@ def test_the_knee_moves_the_sensitivity_criterion_and_hardly_the_ghost(st):
     need = [r["need_closed_db"] for r in knees]
     assert need == sorted(need) and need[2] - need[0] > 7.0                        # a soft knee is 8 dB kinder to the sensitivity ...
     ghost = [r["ghost_sim_db"] for r in knees]
-    assert max(ghost) - min(ghost) == pytest.approx(2.37, abs=0.02)                # ... and 2.4 dB kinder to the ghost (1.4 dB without the range window)
+    assert max(ghost) - min(ghost) == pytest.approx(2.46, abs=0.02)                # ... and 2.5 dB kinder to the ghost (2.4 at the 40 dB gain setting)
     for r in knees:
         assert abs(r["need_sim_db"] - r["need_closed_db"]) < 0.3
         assert r["image_sim_dbc"] < r["image_bound_dbc"] and r["ghost_sim_db"] < r["ghost_closed_db"]     # the closed form bounds the image
         assert r["image_sim_dbc"] > r["floor_dbc"]                                 # at 40 dB of isolation the ghost shows, whatever the knee
-    assert [round(x, 1) for x in need] == [37.0, 43.3, 45.0] and [round(x, 1) for x in ghost] == [45.7, 47.7, 48.1]
+    assert [round(x, 1) for x in need] == [33.0, 39.3, 41.0] and [round(x, 1) for x in ghost] == [41.6, 43.6, 44.0]
 
 
 # ----------------------------------------------------------------------------- 2. the gain setting
@@ -127,11 +128,11 @@ def test_inside_the_window_the_two_roads_agree_out_to_its_edge(st):
     read_to = {f["name"]: f["read_to_chips"] for f in st["beyond"]["fields"]}
     assert read_to == {"L-CEF": 120, "TRN field": 248}
     for r in rs:
-        # the L-CEF at 10 m (17.4 dB of SNR, 2.6 chips from the last lag read) reads +0.59 dB on the table's seed: one
-        # reading of 4 frames.  Over 8 seeds it is +0.18 dB in the mean, +-0.17 (8 m: -0.14 +- 0.06) -- cairn/LOG.md
-        # 2026-12-06; inside law 4's 1 dB, held as measured
+        # the L-CEF at 10 m (17.2 dB of SNR, 2.6 chips from the last lag read) reads +0.60 dB on the table's seed (+0.59
+        # at the 40 dB gain setting): one reading of 4 frames.  Over 8 seeds it is +0.18 dB in the mean, +-0.17 (8 m:
+        # -0.14 +- 0.06) -- cairn/LOG.md 2026-12-06; inside law 4's 1 dB, held as measured
         if (r["field"], r["range_m"]) == ("L-CEF", 10.0):
-            assert r["snr_sim_db"] - r["snr_closed_db"] == pytest.approx(0.59, abs=0.01), r
+            assert r["snr_sim_db"] - r["snr_closed_db"] == pytest.approx(0.60, abs=0.01), r
         else:
             assert abs(r["snr_sim_db"] - r["snr_closed_db"]) < 0.4, r
         assert r["delay_chips"] < read_to[r["field"]]
@@ -178,12 +179,13 @@ def test_the_phase_noise_residue_against_the_leakage_delay_and_a_second_path(st)
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                     # law 4
     need = [r["need_pn_db"] for r in rows]
     assert need == sorted(need) and need[1] - need[0] == pytest.approx(5.66, abs=0.1)
-    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(49.05, abs=0.06)     # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
+    assert need[3] - need[2] < 0.5 and need[3] == pytest.approx(48.85, abs=0.06)     # it saturates: beyond 0.5 ns the residue is the LO's own noise twice
     rf = lk["reflector"]
     assert rf["need_pn_min_db"] < rf["need_pn_alone_db"] < rf["need_pn_average_db"] < rf["need_pn_db"] <= rf["need_pn_max_db"]
-    assert rf["need_pn_db"] == pytest.approx(41.6, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(39.1, abs=0.06)
-    # the reflector adds 0.81 dB of floor rise (1.39 against 0.58 dB; under the range window both are smaller)
-    assert abs(rf["rise_sim_db"] - rf["rise_closed_db"]) < 0.3 and rf["rise_closed_db"] - rf["rise_alone_closed_db"] == pytest.approx(0.81, abs=0.01)
+    assert rf["need_pn_db"] == pytest.approx(41.4, abs=0.06) and rf["need_pn_average_db"] == pytest.approx(38.9, abs=0.06)
+    # the reflector adds 0.78 dB of floor rise (1.33 against 0.55 dB; 0.81 at the 40 dB gain setting, where the noise
+    # it rises over was 0.2 dB lower; under the range window both are smaller)
+    assert abs(rf["rise_sim_db"] - rf["rise_closed_db"]) < 0.3 and rf["rise_closed_db"] - rf["rise_alone_closed_db"] == pytest.approx(0.78, abs=0.01)
 
 
 def test_two_paths_off_one_lo_reduce_to_one():
@@ -210,13 +212,13 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     x10, model = lo["rows"]
     assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
     assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.5, abs=0.05), pytest.approx(-93.0, abs=0.05))
-    assert model["need_pn_db"] == pytest.approx(41.4, abs=0.06) and x10["need_pn_db"] == pytest.approx(37.4, abs=0.06)       # 43.0 / 39.0 without the range window
-    # under the range window compression binds row B on both LOs, 1.90 dB short of the 40 dB found: the model's phase
-    # noise needs 41.40 dB, 0.50 dB under it.  (Without the window the model's phase noise bound it: 42.98 dB, 2.98 dB
-    # short -- what the ay rows stood on until 2026-12-05.)
-    assert (x10["binding"], model["binding"]) == ("in-band compression", "in-band compression")
-    assert model["need_db"] == x10["need_db"] == pytest.approx(41.90, abs=0.006) and model["need_pn_db"] == pytest.approx(41.40, abs=0.006)
-    assert x10["need_db"] > model["need_pn_db"] > x10["need_pn_db"]
+    assert model["need_pn_db"] == pytest.approx(41.2, abs=0.06) and x10["need_pn_db"] == pytest.approx(37.2, abs=0.06)       # 0.2 dB under the 40 dB setting's, with the NF
+    # at the 36 dB gain setting the ADC binds row B on the table's LO, 39.68 dB, and 40 dB is enough by 0.32 dB; on the
+    # model the phase noise binds, 41.20 dB, 1.20 dB short.  (At the 40 dB setting compression bound on both LOs, 41.90
+    # dB; without the range window the model's phase noise bound it, 42.98 dB -- what the ay rows stood on until 2026-12-05.)
+    assert (x10["binding"], model["binding"]) == ("ADC quantisation", "LO phase noise on the leakage")
+    assert x10["need_db"] == pytest.approx(39.68, abs=0.006) and model["need_db"] == model["need_pn_db"] == pytest.approx(41.20, abs=0.006)
+    assert model["need_pn_db"] > x10["need_db"] > x10["need_pn_db"]
     for r in (x10, model):
         assert abs(r["rise_sim_db"] - r["rise_closed_db"]) < 0.2                   # law 4, monostatic
         lcef, trn = r["bistatic"]
@@ -226,13 +228,14 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
         # 0.34 in the mean: measured 2026-12-05 on the model, six seeds).  The simulation reads under the closed form,
         # by 0.26 dB in the mean of six seeds there; law 4's line is 1 dB
         assert -0.5 < trn["rise_sim_db"] - trn["rise_closed_db"] < 0.05, trn
-    # row C's floor rise from the direct path's phase noise: 0.22 / 0.34 dB on the table's LO, 0.98 / 1.32 dB on the model
+    # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.94 / 1.27 dB on the model
+    # (0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
     lcef, trn = x10["bistatic"]
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.22, abs=0.006), pytest.approx(0.34, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.21, abs=0.006), pytest.approx(0.33, abs=0.006))
     # one window of the table's TRN field is four blocks of 256 chips: twice the L-CEF's, and the residue is 1.5 dB more
     lcef, trn = model["bistatic"]
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.98, abs=0.006), pytest.approx(1.32, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.94, abs=0.006), pytest.approx(1.27, abs=0.006))
     # what the closed form said while it referenced over the whole correlated span: still above the simulation on the TRN field
     assert trn["rise_whole_field_closed_db"] - trn["rise_sim_db"] > 0.8 and trn["span_s"] > 25 * trn["reference_s"]
 
@@ -345,7 +348,7 @@ def test_what_a_strong_target_leaves_in_doppler_and_a_static_reflector(st):
     lv = [r["closed_db"] for r in moving["rows"]]
     assert lv == sorted(lv, reverse=True) and lv[0] > -32.0 and lv[1] < -48.0     # the window's sidelobes, falling away
     cl = sec["clutter"]
-    assert abs(cl["rise_sim_db"] - cl["rise_closed_db"]) < 0.2 and cl["rise_closed_db"] == pytest.approx(0.24, abs=0.006)
+    assert abs(cl["rise_sim_db"] - cl["rise_closed_db"]) < 0.2 and cl["rise_closed_db"] == pytest.approx(0.23, abs=0.006)
     assert abs(cl["snr_linear_db"] - cl["snr_alone_db"]) < 0.1                     # an ideal LO: the reflector costs the mover nothing
 
 
@@ -417,24 +420,25 @@ def test_both_measured_curves_bend_more_gently_than_the_placeholder(st):
     assert kn["table"]["compression_over_db"] == pytest.approx(2.33, abs=0.006) and kn["table"]["compression_over_db"] < kn["placeholder"]["compression_over_db"]
 
 
-def test_law4_on_the_tables_lo_compression_binds_at_the_receivers_knee_and_the_placeholders(st):
-    """On the table's LO the phase noise needs 37.40 dB (39.02 without the range window), so compression binds at the placeholder's knee and at the
-    table's own (the receiver curve's); only the amplifier curve's gentle knee leaves another criterion binding, the
-    ADC's.  (On the model the ay rows stood on until 2026-12-05 the phase noise, 42.98 dB, bound every row but the
-    placeholder's.)  The table's row is the receiver curve's knee at the ADC's rate (41.90 dB); the curve's own row
-    is the same knee at 4 samples a chip (41.93 dB) -- 0.03 dB of rate, section 1."""
+def test_law4_on_the_tables_lo_the_adc_binds_at_every_knee(st):
+    """At the 36 dB gain setting the ADC needs 39.68 dB and binds at every knee: the placeholder's (compression 39.24
+    dB), the table's own, the receiver curve's (37.90), and the amplifier curve's (31.45); the phase noise needs 37.20
+    dB.  (At the 40 dB setting compression bound at the placeholder's knee, 43.24 dB, and at the table's, 41.90; only
+    the amplifier curve's left the ADC binding.  On the model the ay rows stood on until 2026-12-05 the phase noise,
+    42.98 dB, bound every row but the placeholder's.)  The table's row is the receiver curve's knee at the ADC's rate
+    (37.90 dB); the curve's own row is the same knee at 4 samples a chip (37.93 dB) -- 0.03 dB of rate, section 1."""
     kn = st["knee"]
     ph, tb = kn["placeholder"], kn["table"]
-    assert ph["binding"] == "in-band compression" and ph["need_db"] == pytest.approx(43.24, abs=0.006)
-    assert tb["binding"] == "in-band compression" and tb["need_db"] == tb["need_compression_db"] == pytest.approx(41.90, abs=0.006)
-    assert tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(37.40, abs=0.006)
-    for r, want, binding in zip(kn["rows"], (35.45, 41.93), ("ADC quantisation", "in-band compression")):
+    assert ph["binding"] == "ADC quantisation" and ph["need_db"] == pytest.approx(39.68, abs=0.006) and ph["need_compression_db"] == pytest.approx(39.24, abs=0.006)
+    assert tb["binding"] == "ADC quantisation" and tb["need_db"] == pytest.approx(39.68, abs=0.006) and tb["need_compression_db"] == pytest.approx(37.90, abs=0.006)
+    assert tb["need_pn_db"] == ph["need_pn_db"] == pytest.approx(37.20, abs=0.006)
+    for r, want in zip(kn["rows"], (31.45, 37.93)):
         q = r["roads"]
         assert q["need_closed_db"] == pytest.approx(want, abs=0.006) and abs(q["need_sim_db"] - q["need_closed_db"]) < 0.3      # law 4
-        assert r["binding"] == binding and r["need_db"] == pytest.approx(max(want, 39.88), abs=0.006)
+        assert r["binding"] == "ADC quantisation" and r["need_db"] == pytest.approx(39.68, abs=0.006)
         assert q["ghost_sim_db"] < q["ghost_closed_db"] and q["ghost_sim_db"] > kn["isolation_best_db"]     # the bound; and 40 dB still shows the ghost
     assert abs(kn["rows"][1]["roads"]["need_closed_db"] - tb["need_compression_db"]) < 0.05
-    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(8.10, abs=0.006)
+    assert kn["chip2"]["isolation_db"] == 50.0 and kn["chip2"]["spare_db"] == pytest.approx(10.32, abs=0.006)
 
 
 def test_the_tables_knee_is_the_measured_receivers_the_one_fmcw_radar_reads(st):

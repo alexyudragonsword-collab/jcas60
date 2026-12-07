@@ -132,7 +132,8 @@ def test_law2_row_a_ran_on_the_same_numbers():
 def test_law2_front_end_numbers_are_read_in_one_module_only():
     """The front-end references appear in frontend.py and nowhere else in the library's own code."""
     keys = ("rx60.radar_iwr6843#tx_power_dbm", "rx60.radar_iwr6843#nf_db", "jcas60.antenna_gain_dbi", "jcas60.rx_gain_db",
-            "isolation.tx_rx", "tgad_em.pn_params", "jcas60.lo_phase_noise", "rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@")
+            "isolation.tx_rx", "tgad_em.pn_params", "jcas60.lo_phase_noise", "rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@",
+            "rx60.radar_iwr6843_fig7_2#nf_db@")
     for p in OWN:
         if p.name == "frontend.py":
             continue
@@ -151,7 +152,7 @@ def test_law2_every_row_reads_one_lo_file_and_what_row_a_adds_to_it_is_in_the_ta
     assert fe.pn_profile == (tuple(float(x) for x in d["f_hz"]), tuple(float(x) for x in d["l_dbc_hz"])) and fe.pn_name == path.name
     assert fe.pn_file.tag == "assumed" and fe.pn_basis is fe.pn_file and fe.pn_file.value == float(fe.pn_dbchz(S.num(frontend.LO + "#quoted_at_hz").value))
     lo = t["rows"][0]["lo"]
-    assert A.provenance()["config"] == "configs/radar_60g_x10lo.yaml"
+    assert A.provenance()["config"] == "configs/radar_60g_subarray_g36_x10lo.yaml"
     assert lo["same_file"] and lo["source"].startswith(path.name + ": " + d["source"]) and "chirp generator" in lo["added"]
     # the config row A stood on before is the same radar on its own ADPLL: the LO is what differs, and nothing the
     # table reads from the report does

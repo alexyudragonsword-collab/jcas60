@@ -41,7 +41,7 @@ def test_row_a_equals_fmcw_radars_report_item_by_item(t):
     assert a["rule"] == A.get("compliance.rule") and a["range_window"] == A.get("radar.range_window")
     assert a["off_time_have_s"].value == A.governing_tier()["off_time_have_s"] and a["tier"] == A.governing_tier()["label"]
     assert a["leakage"] is None and A.get("leakage") is None
-    assert a["paths_delta_db"].value == 0.03                     # fmcw_radar's example 00 as printed
+    assert a["paths_delta_db"].value == 0.05                     # fmcw_radar's example 00 as printed (its default configuration: fmcw_radar#53)
 
 
 def test_row_a_cells_not_in_the_report_are_derived_from_it_and_say_so(t):
@@ -49,7 +49,7 @@ def test_row_a_cells_not_in_the_report_are_derived_from_it_and_say_so(t):
     for cell in ("processing_gain_db", "loss_mbps"):
         assert a[cell].tag == "derived" and "fmcw_radar report" not in a[cell].ref
     # the range at Pd 0.9 is read from the report since fmcw_radar#42; this library's old extrapolation -- the report's
-    # SNR carried out by R^4 and the oxygen term -- lands on the same figure (the default config has no IF high-pass)
+    # SNR carried out by R^4 and the oxygen term -- lands on the same figure (row A's config has no IF high-pass)
     r = a["range_pd_m"].value
     snr_there = a["snr_db"].value - 40 * __import__("math").log10(r / 5.0) - A.get("inputs.oxygen_db_per_km.value") * 2 * (r - 5.0) / 1e3
     assert snr_there == pytest.approx(a["snr_required_db"].value, abs=1e-6)
@@ -106,15 +106,16 @@ def test_law4_the_ay_maps_cfar_on_two_roads(t):
 
 
 def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
-    """Row A's leakage block is read, not computed: every number equals fmcw_radar's report of its default radar with
-    the leakage model on, whose inputs equal the default report's (fmcw_radar#44)."""
-    rep, base = A.variant("leakage")["report"], A.variant("adpll")["report"]
+    """Row A's leakage block is read, not computed: every number equals fmcw_radar's report of row A's radar with the
+    leakage model and its IF high-pass on, whose inputs equal row A's (fmcw_radar#44, #50)."""
+    rep, base = A.variant("leakage")["report"], A.report()
     al, k = t["a_leakage"], rep["leakage"]
-    assert al["inputs_equal_row_a"] and rep["inputs"] == base["inputs"] == A.report()["inputs"] and base["leakage"] is None and A.get("leakage") is None
-    # the leakage config is the default with the model on: it is on fmcw_radar's own ADPLL, not on the table's LO, and
-    # the table says so beside the lines it reads
-    assert not al["on_row_a_lo"] and al["lo_source"] == base["radar"]["lo_source"] != A.get("radar.lo_source")
-    assert "on fmcw_radar's own ADPLL, not the table's LO" in table.render(t)
+    assert al["inputs_equal_row_a"] and rep["inputs"] == base["inputs"] == A.variant("adpll")["report"]["inputs"]
+    assert base["leakage"] is None and A.variant("adpll")["report"]["leakage"] is None
+    # since fmcw_radar#50 the leakage config is row A's with the model on, on the same x10 LO (until then it was on
+    # fmcw_radar's own ADPLL, and the table said so); the table says which beside the lines it reads
+    assert al["on_row_a_lo"] and al["lo_source"] == A.get("radar.lo_source") != A.variant("adpll")["report"]["radar"]["lo_source"]
+    assert "on row A's LO, the table's" in table.render(t)
     for section in ("radar", "inputs", "target", "chirp", "nonlinearity", "angle"):
         assert rep[section] == base[section], section
     assert A.variant("leakage")["_provenance"]["sha"] == A.provenance()["sha"]
@@ -126,13 +127,18 @@ def test_row_as_leakage_is_the_leakage_reports_item_by_item(t):
         assert c["leak_allowed_dbm"].value == al["conducted_dbm"].value - c["need_db"].value and c["leak_allowed_dbm"].tag == "derived"
     hpf, bare = al["cases"]
     assert (hpf["p1db_kind"], bare["p1db_kind"]) == ("out of band", "in band")
-    assert hpf["need_db"].value == pytest.approx(12.39, abs=0.006) and bare["need_db"].value == pytest.approx(34.39, abs=0.006)
-    # the same front end without a filter, the same knee: compression allows the same leakage whichever waveform,
-    # within half a dB (on the table's LO row B's whole need is compression's too: the phase noise needs 39.0 dB)
+    assert hpf["need_db"].value == pytest.approx(12.89, abs=0.006) and bare["need_db"].value == pytest.approx(30.89, abs=0.006)
+    # the same front end without a filter, the same knee: compression allows about the same leakage whichever
+    # waveform.  At the 40 dB setting row A allowed 0.49 dB less than row B's compression alone; at 36 dB it is 0.99:
+    # both of row A's cases need 0.51 dB more than the 4 dB the in-band P1dB moved (12.39 -> 12.89, 34.39 -> 30.89),
+    # the share of its criterion that does not follow the compression point -- its 12-bit ADC sees the echo 4 dB lower.
+    # (row B on p = 2 needs 39.2 dB for compression, allows -27.2 dBm: the gap turns +0.31 and this goes red.)
     b = t["monostatic"][0]["cost"]
-    assert abs(bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_compression_db.value)) < 0.5
-    assert b.binding == "in-band compression" and b.need_pn_db.value < b.need_db.value == b.need_compression_db.value
-    assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(22.0, abs=0.05)
+    gap = bare["leak_allowed_dbm"].value - (b.conducted_dbm.value - b.need_compression_db.value)
+    assert -1.0 < gap < 0.0 and gap == pytest.approx(-0.99, abs=0.006)
+    # row B's whole need is the ADC's since the 36 dB setting (compression 37.9, phase noise 37.2 dB)
+    assert b.binding == "ADC quantisation" and max(b.need_pn_db.value, b.need_compression_db.value) < b.need_db.value == b.need_adc_db.value
+    assert hpf["leak_allowed_dbm"].value - bare["leak_allowed_dbm"].value == pytest.approx(18.0, abs=0.05)
 
 
 def test_the_recorded_report_is_what_the_pinned_fmcw_radar_writes():
@@ -155,8 +161,8 @@ def test_the_numbers_the_conclusions_quote(t):
            "B trn snr": rows[5]["snr_db"].value, "B trn clean": rows[5]["range_max_m"].value, "B trn range": rows[5]["range_pd_m"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
-    want = {"A snr": 43.34, "B comm snr": 29.79, "B radar snr": 27.79, "B comm range": 13.86, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 10.19, "B clean": 10.90, "need": 41.90, "ghost": 47.4, "B trn snr": 42.80, "B trn clean": 21.80, "B trn range": 28.57, "B trn radar snr": 40.80, "air trn": 4.51, "comp 40": -1.60, "image 40": -15.7, "need adc": 39.9, "need pn": 37.4, "air": 1.16, "air A": 19.20}
+    want = {"A snr": 43.05, "B comm snr": 29.59, "B radar snr": 27.59, "B comm range": 13.70, "A range": 28.32, "B res cm": 8.52, "A res cm": 3.75,
+            "B width cm": 10.19, "B clean": 10.90, "need": 39.68, "ghost": 43.4, "B trn snr": 42.60, "B trn clean": 21.80, "B trn range": 28.26, "B trn radar snr": 40.60, "air trn": 4.51, "comp 40": -0.47, "image 40": -21.2, "need adc": 39.68, "need pn": 37.2, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0
@@ -221,12 +227,13 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
     assert worst == 76.0
     assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] == pytest.approx(-80.2, abs=0.06) and t["golay_trn"][1][2] > -0.01
     # the number of units was settled with TRN_BL as the fewest that reach row A under the communication limit (no
-    # range window then).  Under the window both sides now share, two units are 0.54 dB short and the fewest is three:
+    # range window then).  Under the window both sides now share, two units are 0.44 dB short (0.54 at the 40 dB gain
+    # setting) and the fewest is three:
     # the table keeps the two that were settled and prints the fewest, computed
     a = t["rows"][0]["snr_db"].value
     sweep = {u: snr for u, _, snr, *_ in t["trn_sweep"]}
     units = int(s.trn_units.value)
-    assert sweep[units] - a == pytest.approx(-0.54, abs=0.006) and sweep[units + 1] >= a > sweep[units]
+    assert sweep[units] - a == pytest.approx(-0.44, abs=0.006) and sweep[units + 1] >= a > sweep[units]
     assert sweep[units] + t["rows"][5]["link"].range_loss_db.value >= a            # without the range window two units reach it
     assert "the fewest that reach row A's SNR under the range window: 3" in table.render(t)
     assert sweep[units] == pytest.approx(t["rows"][5]["snr_db"].value, abs=1e-9)
@@ -299,7 +306,7 @@ def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
     assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0451, abs=5e-5)
     assert rows[1]["velocity_res_mps"].value == pytest.approx(0.387, abs=1e-3)
     got = [round(rows[k]["two_paths"]["closed_grid_db"].value, 2) for k in (3, 4, 7, 8)]
-    assert got == [29.19, 27.19, 42.20, 40.20]
+    assert got == [28.99, 26.99, 42.00, 40.00]                                    # 0.2 dB under the 40 dB setting's: the NF
     # under the radar reading the device that sounds is on for 1.84 ms a frame: more off-time than the spread-out burst left
     assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(31.16e-3, abs=1e-5)
     assert rows[4]["tier"] == rows[2]["tier"] and rows[4]["cap_dbm"].value == rows[2]["cap_dbm"].value == 20.0

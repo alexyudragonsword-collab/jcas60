@@ -86,7 +86,7 @@ def shared() -> FrontEnd:
         tx_power_dbm=S.num("rx60.radar_iwr6843#tx_power_dbm", "dBm"),
         tx_gain_dbi=S.num("jcas60.antenna_gain_dbi#tx", "dBi"),
         rx_gain_dbi=S.num("jcas60.antenna_gain_dbi#rx", "dBi"),
-        nf_db=S.num("rx60.radar_iwr6843#nf_db", "dB"),
+        nf_db=S.num(f"rx60.radar_iwr6843_fig7_2#nf_db@gain_db={gain.value:g}", "dB"),
         rx_gain_db=gain,
         p1db_inband_dbm=S.num(f"rx60.radar_iwr6843_fig7_2#p1db_inband_dbm@gain_db={gain.value:g}", "dBm"),
         isolation_db=(("antenna arrays without EBG (low end)", S.num("isolation.tx_rx_tue2018_no_ebg_min_db", "dB")),

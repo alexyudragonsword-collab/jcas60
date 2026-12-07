@@ -3,18 +3,18 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 1. the limiter in continuous time, and its knee (row B, L-CEF, communication limit) ==
  samples a chip ahead of the ADC  mean 1/envelope   isolation for 1 dB: closed  simulated  hard-limit SNR loss    image at 40 dB: bound  simulated
-                               2           1.0266                     41.90 dB   41.99 dB              3.10 dB                 -3.8 dBc  -15.7 dBc
-                               4           1.0362                     41.94 dB   41.99 dB              3.14 dB                 -4.0 dBc  -14.9 dBc
-                               8           1.0364                     41.94 dB   42.04 dB              3.14 dB                 -4.0 dBc  -14.9 dBc
+                               2           1.0266                     37.90 dB   37.99 dB              3.10 dB                -10.3 dBc  -21.2 dBc
+                               4           1.0362                     37.94 dB   37.99 dB              3.14 dB                -10.3 dBc  -21.2 dBc
+                               8           1.0364                     37.94 dB   38.04 dB              3.14 dB                -10.3 dBc  -21.1 dBc
   the first row is the table's own (the ADC's rate); the limiter (jcas60.rx_rapp_p = 1.618) acts on the leakage delayed by 0.176 chip
-  the knee, at 4 samples a chip (the map's floor for this target is -29.2 dBc):
+  the knee, at 4 samples a chip (the map's floor for this target is -29.0 dBc):
                           Rapp p   isolation for 1 dB: closed  simulated    image at 40 dB: bound  simulated    isolation for the image under the floor: closed (bound)  simulated
-                               1                     37.04 dB   37.05 dB                 -9.7 dBc  -20.6 dBc                                                   51.56 dB   45.68 dB
-                               2                     43.28 dB   43.35 dB                 -2.3 dBc  -13.3 dBc                                                   50.68 dB   47.71 dB
-                               3                     45.00 dB   45.09 dB                 -0.6 dBc  -11.6 dBc                                                   50.04 dB   48.06 dB
+                               1                     33.04 dB   33.05 dB                -15.6 dBc  -26.4 dBc                                                   47.46 dB   41.56 dB
+                               2                     39.28 dB   39.35 dB                 -8.2 dBc  -19.0 dBc                                                   46.62 dB   43.64 dB
+                               3                     41.00 dB   41.09 dB                 -4.8 dBc  -15.8 dBc                                                   46.01 dB   44.02 dB
 
 == 2. the receiver's gain setting as a variable (rx60.radar_iwr6843_fig7_2; row B, L-CEF, communication limit) ==
-  the table's rows use the data sheet's typical noise figure (12 dB) with the 40 dB setting's compression point; here each setting has the noise figure of the same figure
+  every setting has its noise figure and compression point off the same figure; the table's rows are the 36 dB setting's (NF 12.2 dB), and so is row A's report
     gain       NF   P1dB in band  SNR, no leakage   isolation for 1 dB: compression / PN / ADC       SNR with 20 dB isolation: closed / simulated       SNR with 40 dB isolation: closed / simulated
    30 dB  15.6 dB        -24 dBm         25.65 dB                         31.9 / 33.8 / 36.3 dB                                 7.43 /   9.70 dB                                 24.89 /  24.92 dB 
    36 dB  12.2 dB        -30 dBm         29.05 dB                         37.9 / 37.2 / 39.7 dB                                 7.45 /   9.87 dB                                 26.65 /  26.65 dB*
@@ -59,16 +59,16 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   at the far edge of the window the sequences cancel exactly (example 00, section 7, read without the range window); what is read for a target there is the skirt of its pulse under the range window, several chips from the last lag read (section 9)
   the L-CEF has nothing ahead of its cyclic prefix here; in a packet the STF is there (its layout: spec_sources#59), so its figures past 128 chips are this model's, not a packet's
   inside the window, the two roads (closed form on the grid against the waveform simulation):
-    L-CEF        2.0 m (  23.5 chips): closed  45.61 dB, simulated  45.70 dB, difference +0.09 dB
-    L-CEF        5.0 m (  58.7 chips): closed  29.25 dB, simulated  29.39 dB, difference +0.14 dB
-    L-CEF        8.0 m (  93.9 chips): closed  21.38 dB, simulated  21.44 dB, difference +0.06 dB
-    L-CEF       10.0 m ( 117.4 chips): closed  17.44 dB, simulated  18.03 dB, difference +0.59 dB
-    TRN field    2.0 m (  23.5 chips): closed  58.62 dB, simulated  58.64 dB, difference +0.01 dB
-    TRN field    5.0 m (  58.7 chips): closed  42.26 dB, simulated  42.26 dB, difference -0.00 dB
-    TRN field    8.0 m (  93.9 chips): closed  34.39 dB, simulated  34.23 dB, difference -0.16 dB
-    TRN field   10.0 m ( 117.4 chips): closed  30.45 dB, simulated  30.57 dB, difference +0.12 dB
-    TRN field   15.0 m ( 176.1 chips): closed  22.94 dB, simulated  23.27 dB, difference +0.33 dB
-    TRN field   20.0 m ( 234.8 chips): closed  18.04 dB, simulated  17.78 dB, difference -0.26 dB
+    L-CEF        2.0 m (  23.5 chips): closed  45.41 dB, simulated  45.50 dB, difference +0.09 dB
+    L-CEF        5.0 m (  58.7 chips): closed  29.05 dB, simulated  29.19 dB, difference +0.14 dB
+    L-CEF        8.0 m (  93.9 chips): closed  21.18 dB, simulated  21.24 dB, difference +0.06 dB
+    L-CEF       10.0 m ( 117.4 chips): closed  17.24 dB, simulated  17.84 dB, difference +0.60 dB
+    TRN field    2.0 m (  23.5 chips): closed  58.42 dB, simulated  58.44 dB, difference +0.01 dB
+    TRN field    5.0 m (  58.7 chips): closed  42.06 dB, simulated  42.06 dB, difference -0.00 dB
+    TRN field    8.0 m (  93.9 chips): closed  34.19 dB, simulated  34.03 dB, difference -0.16 dB
+    TRN field   10.0 m ( 117.4 chips): closed  30.25 dB, simulated  30.37 dB, difference +0.12 dB
+    TRN field   15.0 m ( 176.1 chips): closed  22.74 dB, simulated  23.08 dB, difference +0.33 dB
+    TRN field   20.0 m ( 234.8 chips): closed  17.84 dB, simulated  17.57 dB, difference -0.27 dB
 
 == 4. what a fast target loses inside one packet (one packet, no noise, the target on a chip; unambiguous velocity 12.4 m/s) ==
   L-CEF: the correlated chips span 0.58 us
@@ -87,31 +87,31 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 5. the ADC that nothing dithers (20 dB of isolation: leakage -8 dBm; linear receiver; the target moved over delays 1.37 chip apart) ==
   dither [LSB rms]  delays   error the same in every packet   floor rise: closed  simulated    zero-Doppler ridge under the target: median (min ... max)    the peak moves: rms (min ... max)   SNR change
-              0.00      16                             64 %             14.18 dB   10.60 dB                                   -2.7 dB (  -8.9 ...    4.6)             1.02 dB (+0.53 ... +1.44)     -9.64 dB
-              0.25       8                              5 %             16.54 dB   16.83 dB                                  -11.5 dB ( -15.8 ...   -8.9)             1.29 dB (-0.40 ... +2.10)    -15.90 dB
-              0.50       8                              0 %             20.07 dB   20.16 dB                                   -9.1 dB ( -17.2 ...   -6.5)             0.95 dB (-0.03 ... +1.68)    -19.69 dB
+              0.00      16                             64 %             13.99 dB   10.49 dB                                   -2.6 dB (  -8.9 ...    4.5)             1.03 dB (+0.60 ... +1.40)     -9.51 dB
+              0.25       8                              5 %             16.34 dB   16.63 dB                                  -11.6 dB ( -15.7 ...   -8.7)             1.27 dB (-0.42 ... +2.04)    -15.72 dB
+              0.50       8                              0 %             19.87 dB   19.97 dB                                   -9.4 dB ( -17.1 ...   -6.5)             0.95 dB (+0.01 ... +1.70)    -19.50 dB
   thermal noise is 0.06 LSB rms; the dither is Gaussian, added ahead of the quantiser and not taken out again; the closed form counts the quantiser's 1/12 LSB^2 and the dither as noise
 
 == 6. the leakage's delay, and a near reflector (shared LO; floor rise at 40 dB of isolation, leakage -28 dBm) ==
   leakage delay [ns]    phase-noise residue   isolation for 1 dB   floor rise: closed  simulated
-                0.10              -50.0 dBc              37.4 dB              0.58 dB    0.70 dB
-                0.20              -44.3 dBc              43.1 dB              1.83 dB    1.93 dB
-                0.50              -38.8 dBc              48.6 dB              4.60 dB    4.69 dB
-                1.00              -38.3 dBc              49.1 dB              4.89 dB    4.98 dB
+                0.10              -50.0 dBc              37.2 dB              0.55 dB    0.68 dB
+                0.20              -44.3 dBc              42.9 dB              1.76 dB    1.86 dB
+                0.50              -38.8 dBc              48.4 dB              4.47 dB    4.56 dB
+                1.00              -38.3 dBc              48.9 dB              4.75 dB    4.85 dB
   a reflector 2 cm out, -10 dB under the direct leakage (delay 0.233 ns, 8.07 carrier turns behind it): the two residues come from one LO and add in amplitude
-      isolation for 1 dB: 37.4 dB without it; 41.6 dB with it at this phase; 30.3 ... 41.8 dB over the phase between the paths, 39.1 dB on average
-      floor rise with it: closed 1.39 dB / simulated 1.52 dB (without it: 0.58 dB)
+      isolation for 1 dB: 37.2 dB without it; 41.4 dB with it at this phase; 30.1 ... 41.6 dB over the phase between the paths, 38.9 dB on average
+      floor rise with it: closed 1.33 dB / simulated 1.47 dB (without it: 0.55 dB)
 
 == 7. every row on one LO (mmw60_trx's x10 LO: the table's), beside what each row stood on before: the TGad evaluation model for the ay rows, its own ADPLL for row A ==
-  A   its radar_60g_x10lo.yaml     SNR(cell) 43.34 dB; LO 0.273 rad rms; phase-noise floor of the map: mean -66.6 dBc, at the target -81.8 dBc   (pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze()))
-  A'  its default config           SNR(cell) 43.34 dB; LO 0.319 rad rms; phase-noise floor of the map: mean -65.0 dBc, at the target -80.4 dBc   (vendored ADPLL analyze() at 15 GHz x4, the DCO alone above fref/2 (source: assumed))
+  A   radar_60g_subarray_g36_x10lo.yaml SNR(cell) 43.05 dB; LO 0.273 rad rms; phase-noise floor of the map: mean -66.6 dBc, at the target -81.8 dBc   (pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze()))
+  A'  radar_60g_subarray_g36.yaml  SNR(cell) 43.05 dB; LO 0.319 rad rms; phase-noise floor of the map: mean -65.0 dBc, at the target -80.4 dBc   (vendored ADPLL analyze() at 15 GHz x4, the DCO alone above fref/2 (source: assumed))
   A and A' are one radar: their inputs are equal and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)
   the ay rows (communication limit; floor rises at 40 dB of isolation for B, on the direct path for C):
                                           LO   L(1 MHz)  L(100 MHz)   B: residue   isolation for 1 dB   of all three    floor rise closed / sim   C, L-CEF: closed / sim   C, TRN field: closed / sim
-             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -50.0 dBc              37.4 dB        41.9 dB            0.58 / 0.70 dB          0.22 / 0.33 dB              0.34 / 0.10 dB
-           beside: the TGad evaluation model      -93.0      -127.0    -46.0 dBc              41.4 dB        41.9 dB            1.33 / 1.44 dB          0.98 / 1.02 dB              1.32 / 0.95 dB
-      the table's: mmw60_trx's x10 LO: B is bound by in-band compression; C's residue is the phase noise less its mean over one correlation window: -32.2 dBc on the L-CEF (0.29 us), -30.2 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.34 dB (L-CEF, 0.58 us) and 0.71 dB (TRN field, 17.16 us)
-      beside: the TGad evaluation model: B is bound by in-band compression; C's residue is the phase noise less its mean over one correlation window: -25.4 dBc on the L-CEF (0.29 us), -23.9 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.32 dB (L-CEF, 0.58 us) and 1.94 dB (TRN field, 17.16 us)
+             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -50.0 dBc              37.2 dB        39.7 dB            0.55 / 0.68 dB          0.21 / 0.32 dB              0.33 / 0.09 dB
+           beside: the TGad evaluation model      -93.0      -127.0    -46.0 dBc              41.2 dB        41.2 dB            1.27 / 1.39 dB          0.94 / 0.98 dB              1.27 / 0.90 dB
+      the table's: mmw60_trx's x10 LO: B is bound by ADC quantisation; C's residue is the phase noise less its mean over one correlation window: -32.2 dBc on the L-CEF (0.29 us), -30.2 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.33 dB (L-CEF, 0.58 us) and 0.68 dB (TRN field, 17.16 us)
+      beside: the TGad evaluation model: B is bound by LO phase noise on the leakage; C's residue is the phase noise less its mean over one correlation window: -25.4 dBc on the L-CEF (0.29 us), -23.9 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.27 dB (L-CEF, 0.58 us) and 1.87 dB (TRN field, 17.16 us)
 
 == 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==
   L-CEF:
@@ -148,13 +148,13 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
     static 0 m/s        +0.00                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB                  -240.8 / -240.8 dB
     moving 2 m/s        +0.16                   -28.8 /  -28.6 dB                   -50.5 /  -50.3 dB                   -69.6 /  -69.4 dB                   -88.3 /  -88.1 dB
   a static path sits on a bin and the window's nulls fall on every other bin: past the main lobe it leaves the arithmetic's rounding; a mover is off its bin and leaves the window's sidelobes
-  a static reflector 40 dB over the target, at 3 m (-45.2 dBm): linear receiver and ideal LO, the target's SNR is 29.35 dB (alone: 29.39 dB); with the shared LO's phase noise (residue -36.8 dBc at that delay) the floor rises 0.24 dB closed / 0.29 dB simulated
+  a static reflector 40 dB over the target, at 3 m (-45.2 dBm): linear receiver and ideal LO, the target's SNR is 29.15 dB (alone: 29.19 dB); with the shared LO's phase noise (residue -36.8 dBc at that delay) the floor rises 0.23 dB closed / 0.28 dB simulated
 
 == 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions) ==
   one period: +Ga_N +Gb_N +Ga_N -Gb_N +Ga_N +Gb_N -Ga_N +Gb_N (1024 chips); 4 guard blocks at each end, every block between them correlated
                                        correlated chips             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s   in-packet loss at v_max
-the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 21.80 m    42.80 dB              42.26 dB   42.26 dB                  28.57 m          -216.7 dBc  -80.2 dBc                  0.109 dB
-               designed, every block              29696    256 chips = 21.80 m    44.41 dB              43.87 dB   43.84 dB                  31.21 m          -216.7 dBc  -80.1 dBc                  0.102 dB
+the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 21.80 m    42.60 dB              42.06 dB   42.06 dB                  28.26 m          -216.7 dBc  -80.2 dBc                  0.109 dB
+               designed, every block              29696    256 chips = 21.80 m    44.21 dB              43.67 dB   43.64 dB                  30.87 m          -216.7 dBc  -80.1 dBc                  0.102 dB
   the entry's conditions: length 30720 chips against the TRN field's 30720: fits; power over every 128 Tc: the same (unit modulus, worst error 0e+00): fits; at most 6 of one sequence in a row: 1: fits
       spectral density averaged over 10 MHz, no higher than the TRN field's: +0.79 dB at the worst frequency (-0.88 dB at the best, +0.00 dB in all): does not fit as built -- the excess is where the TRN field's own spectrum dips
       backed off by that 0.79 dB it fits, and the 1.61 dB of more chips become +0.83 dB against the table's subfield; the longer clean zone and what follows do not depend on the level
@@ -181,21 +181,21 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
   until 2026-12-05 it was the placeholder p = 2 (fmcw_radar's too): 2.61 dB at that point.  Both measured curves bend more gently than that
   what each knee makes of row B (communication limit; the radar chip's own P1dB kept, only the shape exchanged; 4 samples a chip):
                                 knee   compression needs: closed  simulated  phase noise       ADC   isolation needed                     what binds   against 40 dB   ghost under the floor: bound  simulated
-               p = 1.618 (the table)                    41.90 dB                37.40 dB  39.88 dB           41.90 dB            in-band compression        +1.90 dB
-             p = 2 (the placeholder)                    43.24 dB                37.40 dB  39.88 dB           43.24 dB            in-band compression        +3.24 dB
-            p = 0.898 (an amplifier)                    35.45 dB   35.45 dB     37.40 dB  39.88 dB           39.88 dB               ADC quantisation        -0.12 dB                       51.60 dB   45.05 dB
-              p = 1.618 (a receiver)                    41.93 dB   41.99 dB     37.40 dB  39.88 dB           41.93 dB            in-band compression        +1.93 dB                       51.01 dB   47.34 dB
+               p = 1.618 (the table)                    37.90 dB                37.20 dB  39.68 dB           39.68 dB               ADC quantisation        -0.32 dB
+             p = 2 (the placeholder)                    39.24 dB                37.20 dB  39.68 dB           39.68 dB               ADC quantisation        -0.32 dB
+            p = 0.898 (an amplifier)                    31.45 dB   31.45 dB     37.20 dB  39.68 dB           39.68 dB               ADC quantisation        -0.32 dB                       47.48 dB   40.92 dB
+              p = 1.618 (a receiver)                    37.93 dB   37.99 dB     37.20 dB  39.68 dB           39.68 dB               ADC quantisation        -0.32 dB                       46.94 dB   43.27 dB
   the ghost's closed form is the small-signal image, an upper bound once the leakage is deep in the limiter (the table's section 5); the simulated figure is the reading
   a gentler knee lets the compression criterion go and leaves the LO's phase noise on the leakage as what binds: the isolation needed hardly moves, the reason does
   the table's row is at the ADC's rate, the curves' rows at the rate named above: the same knee read twice differs by what the rate does (section 1)
   not known from these curves: AM/PM (neither paper gives it), memory, and whether the radar chip's receiver bends like either device
-  another radar chip's datasheet (rx60.radar_bgt60tr13c): TX-to-RX isolation 50 dB typ at the die, package excluded -- +8.10 dB against the table's need; its receiver's P1dB is -5 dBm typ, one number, no curve
+  another radar chip's datasheet (rx60.radar_bgt60tr13c): TX-to-RX isolation 50 dB typ at the die, package excluded -- +10.32 dB against the table's need; its receiver's P1dB is -5 dBm typ, one number, no curve
 
 == 13. the TRN subfield's sequence length: the table's TRN_BL = 256 beside TRN_BL = 128 (jcas60.trn_sensing; the long pair is spec_sources#59's edmg.golay_sequences_long) ==
   Ga256 / Gb256: the entry's D and W through the recursion give the tabulated sequences: yes; aperiodic autocorrelations summed: 512 at zero shift, 0 at the worst other
                                             field   correlated chips   one window             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s
-    the table: TRN_BL = 256, 2 units  30720 chips              20480   1024 chips    256 chips = 21.80 m    42.80 dB              42.26 dB   42.26 dB                  28.57 m          -216.7 dBc  -80.2 dBc
-       beside: TRN_BL = 128, 4 units  30720 chips              20480    512 chips    128 chips = 10.90 m    42.80 dB              42.26 dB   42.22 dB                  28.57 m          -216.7 dBc  -84.4 dBc
+    the table: TRN_BL = 256, 2 units  30720 chips              20480   1024 chips    256 chips = 21.80 m    42.60 dB              42.06 dB   42.06 dB                  28.26 m          -216.7 dBc  -80.2 dBc
+       beside: TRN_BL = 128, 4 units  30720 chips              20480    512 chips    128 chips = 10.90 m    42.60 dB              42.06 dB   42.02 dB                  28.26 m          -216.7 dBc  -84.4 dBc
   TRN_BL = 128, a target past its window (the table's own field is in section 3):
    target at [chips]  range [m]    strongest on lags 0-120: chips road   simulation   shows at [chips]
                   58       4.94                                 0.0 dB       0.0 dB                 58

@@ -60,9 +60,13 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``317beae11544c7860039ea5247f69e0af27dda7c`` (0.2.36: its
-  receiver's Rapp knee is spec_sources' fit to a measured receiver, 1.618, and
-  its report gives the chirp's occupied band as 47 CFR 2.1049 measures it):
+* ``fmcw_radar/`` -- fmcw_radar @ ``e5e3549bbaa327aaf1deb4266b48a0524212f882`` (0.2.38: its
+  noise figure can be read off the receiver's NF-vs-gain figure at the
+  config's gain, ``frontend.nf_from: figure``, and it carries the three 10 dBi
+  sub-array configs at 36 dB of gain this library asked for in
+  fmcw_radar#50.  Since 0.2.37 its default antennas are one element's
+  3.5 dBi; the table's single-antenna rows stay at 10 dBi, so row A reads a
+  sub-array config.  The seven modules below are the same text as at 0.2.36):
 
   - ``processing/detection.py``, ``processing/cfar.py``,
     ``processing/windows.py`` (verbatim),
@@ -84,15 +88,18 @@ Pins
     simulation puts in the receiver and the small-signal theory the closed
     form uses for the same thing),
   - ``examples/expected/00_single_target_rd_map.txt`` (its example 00 as
-    printed: the two engines' difference is read from it).
+    printed: the two engines' difference is read from it.  It runs on its
+    default config -- since 0.2.37 the 3.5 dBi element at 40 dB on its own
+    ADPLL -- not on row A's).
 
-  fmcw_radar's budget report of its ``radar_60g_x10lo.yaml`` (row A: its
-  default radar on the LO file every row reads) is not a file of its
-  repository; it is regenerated from the pinned commit by
-  ``tools/upstream_report.py`` and kept in ``jcas60/data/upstream/``, and so
-  are the reports of two other configs of the same commit: ``adpll`` (its
-  default config, the same radar on its own ADPLL: the row put beside) and
-  ``leakage`` (the default radar with its leakage model on, fmcw_radar#44:
+  fmcw_radar's budget report of its ``radar_60g_subarray_g36_x10lo.yaml``
+  (row A: its 10 dBi sub-array radar at 36 dB of gain on the LO file every row
+  reads) is not a file of its repository; it is regenerated from the pinned
+  commit by ``tools/upstream_report.py`` and kept in ``jcas60/data/upstream/``,
+  and so are the reports of two other configs of the same commit: ``adpll``
+  (``radar_60g_subarray_g36.yaml``, the same radar on its own ADPLL: the row
+  put beside) and ``leakage`` (``radar_60g_subarray_g36_x10lo_leakage.yaml``,
+  row A with its leakage model and IF high-pass on, on the same x10 LO:
   row A's leakage in the table's section 5).
 
 Local changes

@@ -2,7 +2,7 @@
 
 Five rows on one target and one set of front-end numbers:
 
-    A        fmcw_radar's radar on the table's LO (its radar_60g_x10lo.yaml), as it reports itself (nothing recomputed);
+    A        fmcw_radar's radar on the table's LO (its radar_60g_subarray_g36_x10lo.yaml), as it reports itself (nothing recomputed);
     B        the ay single-carrier Golay training field, monostatic -- under the communication limit and
              under the radar limit (the rule does not say which applies: both are rows);
     C        the same, bistatic -- under both limits.
@@ -319,11 +319,12 @@ def row_a_lo() -> dict:
 
 
 def a_leakage() -> dict:
-    """Row A's leakage, as fmcw_radar reports it for its default radar with the leakage model on and the IF high-pass
-    an FMCW radar meets it with (``radar_60g_sensing_leakage.yaml``, fmcw_radar#44: three config fields differ from the
-    default's, the nine inputs do not), and the same without the filter.  Nothing is recomputed; tags are the report's.
-    That config is on fmcw_radar's own ADPLL, not on the table's LO (it has none with both): ``lo_source`` says so and
-    the table prints it.  What is read here -- levels, compression, ADC headroom -- has no LO in it in that report."""
+    """Row A's leakage, as fmcw_radar reports it for row A's radar with the leakage model on and the IF high-pass an
+    FMCW radar meets it with (``radar_60g_subarray_g36_x10lo_leakage.yaml``, fmcw_radar#50: three config fields differ
+    from row A's, the nine inputs do not, and the LO is the same file), and the same without the filter.  Nothing is
+    recomputed; tags are the report's.  ``on_row_a_lo`` holds that the LO is row A's and the table prints it; until
+    fmcw_radar#50 that config was on its own ADPLL.  What is read here -- levels, compression, ADC headroom -- has no
+    LO in it in that report."""
     rep = A.variant("leakage")
     k = rep["report"]["leakage"]
     where = f"fmcw_radar report ({rep['_provenance']['config']}): leakage."
@@ -658,7 +659,8 @@ def render(t: dict | None = None) -> str:
         tp = r["two_paths"]
         if tp is None:
             w(f"{r['name']:34s} {r['limit']:>20s} {'—':>22s} {'—':>22s} {r['paths_delta_db'].value:+10.2f} dB {'':>10s} {'':>26s} {'':>9s}  "
-              f"fmcw_radar's own two engines (time - statistical), from its example 00 as printed (its default config: this radar on its own ADPLL; it prints no such line on the table's LO)")
+              f"fmcw_radar's own two engines (time - statistical), from its example 00 as printed: its default config, not row A's (the 3.5 dBi element at 40 dB "
+              f"on its own ADPLL; it prints no such line for row A's config)")
             continue
         w(f"{r['name']:34s} {r['limit']:>20s} {tp['closed_grid_db'].value:19.2f} dB {tp['sim_db'].value:19.2f} dB {r['paths_delta_db'].value:+10.2f} dB "
           f"{tp['straddle_db'].value:7.2f} dB {format(tp['range_read_m'], '.3f') + ' m, ' + format(tp['velocity_read_mps'], '+.2f') + ' m/s':>26s} "
@@ -688,7 +690,7 @@ def render(t: dict | None = None) -> str:
     al = t["a_leakage"]
     w(f"  A: its leakage budget is {'not in its report (the model is off in that config)' if a['leakage'] is None else 'in its report'}; fmcw_radar reports it for the same radar with the model on "
       f"({al['config']}; the nine inputs {'equal' if al['inputs_equal_row_a'] else 'DO NOT equal'} row A's; "
-      + ("on row A's LO" if al['on_row_a_lo'] else "on fmcw_radar's own ADPLL, not the table's LO -- it has no config with both; the lines read here are levels, compression and ADC headroom") + "):")
+      + ("on row A's LO, the table's" if al['on_row_a_lo'] else "NOT ON ROW A'S LO; the lines read here are levels, compression and ADC headroom") + "):")
     w(f"      conducted {al['conducted_dbm'].value:g} dBm, isolation {al['isolation_db'].show('g')} dB, leakage {al['level_rx_dbm'].value:g} dBm at the receiver, "
       f"path delay {al['path_delay_s'].value * 1e9:g} ns {al['path_delay_s'].label}: it beats at {al['beat_hz'].value / 1e3:g} kHz")
     for c in al["cases"]:
