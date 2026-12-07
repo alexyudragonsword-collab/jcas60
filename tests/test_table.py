@@ -41,7 +41,7 @@ def test_row_a_equals_fmcw_radars_report_item_by_item(t):
     assert a["rule"] == A.get("compliance.rule") and a["range_window"] == A.get("radar.range_window")
     assert a["off_time_have_s"].value == A.governing_tier()["off_time_have_s"] and a["tier"] == A.governing_tier()["label"]
     assert a["leakage"] is None and A.get("leakage") is None
-    assert a["paths_delta_db"].value == 0.03                     # fmcw_radar's example 00 as printed
+    assert a["paths_delta_db"].value == 0.05                     # fmcw_radar's example 00 as printed (its default configuration: fmcw_radar#53)
 
 
 def test_row_a_cells_not_in_the_report_are_derived_from_it_and_say_so(t):
@@ -161,8 +161,8 @@ def test_the_numbers_the_conclusions_quote(t):
            "B trn snr": rows[5]["snr_db"].value, "B trn clean": rows[5]["range_max_m"].value, "B trn range": rows[5]["range_pd_m"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
-    want = {"A snr": 43.34, "B comm snr": 29.79, "B radar snr": 27.79, "B comm range": 13.86, "A range": 28.78, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 10.19, "B clean": 10.90, "need": 41.90, "ghost": 47.4, "B trn snr": 42.80, "B trn clean": 21.80, "B trn range": 28.57, "B trn radar snr": 40.80, "air trn": 4.51, "comp 40": -1.60, "image 40": -15.7, "need adc": 39.9, "need pn": 37.4, "air": 1.16, "air A": 19.20}
+    want = {"A snr": 43.05, "B comm snr": 29.59, "B radar snr": 27.59, "B comm range": 13.70, "A range": 28.32, "B res cm": 8.52, "A res cm": 3.75,
+            "B width cm": 10.19, "B clean": 10.90, "need": 39.68, "ghost": 43.4, "B trn snr": 42.60, "B trn clean": 21.80, "B trn range": 28.26, "B trn radar snr": 40.60, "air trn": 4.51, "comp 40": -0.47, "image 40": -21.2, "need adc": 39.68, "need pn": 37.2, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0
@@ -227,12 +227,13 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
     assert worst == 76.0
     assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] == pytest.approx(-80.2, abs=0.06) and t["golay_trn"][1][2] > -0.01
     # the number of units was settled with TRN_BL as the fewest that reach row A under the communication limit (no
-    # range window then).  Under the window both sides now share, two units are 0.54 dB short and the fewest is three:
+    # range window then).  Under the window both sides now share, two units are 0.44 dB short (0.54 at the 40 dB gain
+    # setting) and the fewest is three:
     # the table keeps the two that were settled and prints the fewest, computed
     a = t["rows"][0]["snr_db"].value
     sweep = {u: snr for u, _, snr, *_ in t["trn_sweep"]}
     units = int(s.trn_units.value)
-    assert sweep[units] - a == pytest.approx(-0.54, abs=0.006) and sweep[units + 1] >= a > sweep[units]
+    assert sweep[units] - a == pytest.approx(-0.44, abs=0.006) and sweep[units + 1] >= a > sweep[units]
     assert sweep[units] + t["rows"][5]["link"].range_loss_db.value >= a            # without the range window two units reach it
     assert "the fewest that reach row A's SNR under the range window: 3" in table.render(t)
     assert sweep[units] == pytest.approx(t["rows"][5]["snr_db"].value, abs=1e-9)
@@ -305,7 +306,7 @@ def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
     assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0451, abs=5e-5)
     assert rows[1]["velocity_res_mps"].value == pytest.approx(0.387, abs=1e-3)
     got = [round(rows[k]["two_paths"]["closed_grid_db"].value, 2) for k in (3, 4, 7, 8)]
-    assert got == [29.19, 27.19, 42.20, 40.20]
+    assert got == [28.99, 26.99, 42.00, 40.00]                                    # 0.2 dB under the 40 dB setting's: the NF
     # under the radar reading the device that sounds is on for 1.84 ms a frame: more off-time than the spread-out burst left
     assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(31.16e-3, abs=1e-5)
     assert rows[4]["tier"] == rows[2]["tier"] and rows[4]["cap_dbm"].value == rows[2]["cap_dbm"].value == 20.0

@@ -108,7 +108,7 @@ def test_law4_the_leakage_in_every_chain(rx):
     t = table.build()
     cost = t["monostatic"][0]["cost"]
     assert k["need_db"] == cost.need_db.value == pytest.approx(39.68, abs=0.006) and k["binding"] == cost.binding == "ADC quantisation"
-    assert k["need_compression_db"] == cost.need_compression_db.value == pytest.approx(37.90, abs=0.006) < k["need_db"]
+    assert k["need_compression_db"] == cost.need_compression_db.value == pytest.approx(37.90, abs=0.006) and k["need_compression_db"] < k["need_db"]
     assert k["need_pn_db"] == cost.need_pn_db.value == pytest.approx(37.20, abs=0.006)
     assert abs(k["no_leak_sim_db"] - k["no_leak_closed_db"]) < 0.3
     # one chain with the leakage sits at 12.6 dB of SNR, where the simulated peak reads high (+0.80 dB here; +0.52 at
