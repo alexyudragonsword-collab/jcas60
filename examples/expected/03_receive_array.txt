@@ -8,18 +8,18 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   both: N transmit elements swept, N receive chains
   communication limit:
      N  beams        one element            rx only           tx swept    tx swept, same air time               both
-     1      1  16.59 / 29.60 dB  16.59 / 29.60 dB  16.59 / 29.60 dB          16.59 / 29.60 dB  16.59 / 29.60 dB
-     2      2  16.59 / 29.60 dB  19.60 / 32.61 dB  22.61 / 35.62 dB          19.60 / 32.61 dB  25.62 / 38.63 dB
-     4      4  16.59 / 29.60 dB  22.61 / 35.62 dB  28.63 / 41.64 dB          22.61 / 35.62 dB  34.65 / 47.66 dB
-     8      8  16.59 / 29.60 dB  25.62 / 38.63 dB  34.65 / 47.66 dB          25.62 / 38.63 dB  43.68 / 56.69 dB
-    16     16  16.59 / 29.60 dB  28.63 / 41.64 dB  40.67 / 53.68 dB          28.63 / 41.64 dB  52.71 / 65.72 dB
+     1      1  16.59 / 31.36 dB  16.59 / 31.36 dB  16.59 / 31.36 dB          16.59 / 31.36 dB  16.59 / 31.36 dB
+     2      2  16.59 / 31.36 dB  19.60 / 34.37 dB  22.61 / 37.38 dB          19.60 / 34.37 dB  25.62 / 40.39 dB
+     4      4  16.59 / 31.36 dB  22.61 / 37.38 dB  28.63 / 43.40 dB          22.61 / 37.38 dB  34.65 / 49.42 dB
+     8      8  16.59 / 31.36 dB  25.62 / 40.39 dB  34.65 / 49.42 dB          25.62 / 40.39 dB  43.68 / 58.45 dB
+    16     16  16.59 / 31.36 dB  28.63 / 43.40 dB  40.67 / 55.44 dB          28.63 / 43.40 dB  52.71 / 67.49 dB
   radar limit:
      N  beams        one element            rx only           tx swept    tx swept, same air time               both
-     1      1  16.59 / 29.60 dB  16.59 / 29.60 dB  16.59 / 29.60 dB          16.59 / 29.60 dB  16.59 / 29.60 dB
-     2      2  16.59 / 29.60 dB  19.60 / 32.61 dB  21.09 / 34.10 dB          18.08 / 31.09 dB  24.10 / 37.11 dB
-     4      4  16.59 / 29.60 dB  22.61 / 35.62 dB  21.09 / 34.10 dB          15.07 / 28.08 dB  27.11 / 40.12 dB
-     8      8  16.59 / 29.60 dB  25.62 / 38.63 dB  21.09 / 34.10 dB          12.06 / 25.07 dB  30.12 / 43.13 dB
-    16     16  16.59 / 29.60 dB  28.63 / 41.64 dB  21.09 / 34.10 dB           9.05 / 22.06 dB  33.13 / 46.14 dB
+     1      1  16.59 / 31.36 dB  16.59 / 31.36 dB  16.59 / 31.36 dB          16.59 / 31.36 dB  16.59 / 31.36 dB
+     2      2  16.59 / 31.36 dB  19.60 / 34.37 dB  21.09 / 35.86 dB          18.08 / 32.85 dB  24.10 / 38.87 dB
+     4      4  16.59 / 31.36 dB  22.61 / 37.38 dB  21.09 / 35.86 dB          15.07 / 29.84 dB  27.11 / 41.88 dB
+     8      8  16.59 / 31.36 dB  25.62 / 40.39 dB  21.09 / 35.86 dB          12.06 / 26.83 dB  30.12 / 44.89 dB
+    16     16  16.59 / 31.36 dB  28.63 / 43.40 dB  21.09 / 35.86 dB           9.05 / 23.82 dB  33.13 / 47.90 dB
   air time: rx only x1, tx swept and both x beams.  Velocity resolution 0.39 m/s; tx swept at the same air time, N = 8: 3.10 m/s
   receive chains: rx only and both N, tx swept 1; each is the table's receiver and ADC (3.52 GS/s complex, ENOB 9.09)
 
