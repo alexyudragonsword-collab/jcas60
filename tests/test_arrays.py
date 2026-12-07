@@ -86,7 +86,7 @@ def test_law3_each_reading_caps_the_array_at_its_own_limit(ar):
     assert [r["n"] for r in ar["rows"] if any(p["limit"] == comm and p["backoff_db"] > 0 for p in r["readings"])] == [32]
     assert 40.0 - _row(ar, 16)["eirp_full_dbm"] == pytest.approx(0.42, abs=0.005)
     assert _cell(ar, 32, comm, "L-CEF")["snr_cell_db"] == pytest.approx(41.09, abs=0.006)                # 0.95 dB to the range window, 0.20 to the 36 dB gain setting
-    assert _cell(ar, 32, comm, "TRN field")["snr_cell_db"] == pytest.approx(54.10, abs=0.006)
+    assert _cell(ar, 32, comm, "TRN field")["snr_cell_db"] == pytest.approx(55.86, abs=0.006)        # the table's 3 TRN units (54.10 on 2)
     assert _cell(ar, 1, comm, "L-CEF")["snr_cell_db"] == _cell(ar, 1, radar, "L-CEF")["snr_cell_db"] == pytest.approx(16.59, abs=0.006)
     assert len({_cell(ar, r["n"], radar, "L-CEF")["snr_cell_db"] for r in ar["rows"] if r["n"] > 1}) == 1
     assert _cell(ar, 32, comm, "L-CEF")["snr_cell_db"] - _cell(ar, 32, radar, "L-CEF")["snr_cell_db"] == pytest.approx(20.0)
@@ -137,8 +137,9 @@ def test_a_sweep_costs_one_frame_per_beam(ar):
         assert r["sweeps_per_s_at_one_beams_air_time"] == pytest.approx(ar["frames_per_s"] / r["beams"])
         assert r["scan_loss_edge_db"] == pytest.approx(6.02, abs=0.006)
     assert _row(ar, 32)["readings"][0]["fields"][1]["air_sweep"] > 1.0                  # 32 beams of the TRN field do not fit 30 sweeps a second
+    assert _row(ar, 16)["readings"][0]["fields"][1]["air_sweep"] == pytest.approx(0.9903, abs=5e-5)     # 16 only just do, on the table's 3 TRN units (0.7222 on 2)
     comm = ar["rows"][0]["readings"][0]["limit"]
-    assert _cell(ar, 8, comm, "TRN field")["air_sweep"] == pytest.approx(0.3611, abs=5e-5)
+    assert _cell(ar, 8, comm, "TRN field")["air_sweep"] == pytest.approx(0.4952, abs=5e-5)
     assert _cell(ar, 8, comm, "L-CEF")["air_sweep"] == pytest.approx(0.0930, abs=5e-5)
 
 

@@ -162,7 +162,7 @@ def test_the_numbers_the_conclusions_quote(t):
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
     want = {"A snr": 43.05, "B comm snr": 29.59, "B radar snr": 27.59, "B comm range": 13.70, "A range": 28.32, "B res cm": 8.52, "A res cm": 3.75,
-            "B width cm": 10.19, "B clean": 10.90, "need": 39.68, "ghost": 43.4, "B trn snr": 42.60, "B trn clean": 21.80, "B trn range": 28.26, "B trn radar snr": 40.60, "air trn": 4.51, "comp 40": -0.47, "image 40": -21.2, "need adc": 39.68, "need pn": 37.2, "air": 1.16, "air A": 19.20}
+            "B width cm": 10.19, "B clean": 10.90, "need": 39.68, "ghost": 43.4, "B trn snr": 44.36, "B trn clean": 21.80, "B trn range": 31.12, "B trn radar snr": 42.36, "air trn": 6.19, "comp 40": -0.47, "image 40": -21.2, "need adc": 39.68, "need pn": 37.2, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
     assert regulatory.comm_rate_mbps().value == 4620.0
@@ -207,11 +207,12 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
     from jcas60 import sources as S
     s = t["setup"]
     f = s.trn_field
-    # the table's TRN rows are on the long sequence since 2026-12-05 (jcas60.trn_sensing#seq_length): 2 units of TRN_BL = 256
+    # the table's TRN rows are on the long sequence since 2026-12-05 (jcas60.trn_sensing#seq_length), on 3 units of
+    # TRN_BL = 256 since 2026-12-07 (the user's decision)
     per_unit, n = F.trn_r_subfields_per_unit(), int(s.trn_bl.value)
-    assert s.trn_seq_length == S.raw("jcas60.trn_sensing#seq_length") == "long" and s.trn_bl.tag == "spec" and int(s.trn_units.value) == 2
-    assert (per_unit, n) == (10, 256) and f.chips.size == int(s.trn_units.value) * per_unit * 6 * n == 30720
-    assert f.n_correlated == int(s.trn_units.value) * per_unit * 4 * n == 20480 and len(f.windows) == 20
+    assert s.trn_seq_length == S.raw("jcas60.trn_sensing#seq_length") == "long" and s.trn_bl.tag == "spec" and int(s.trn_units.value) == 3
+    assert (per_unit, n) == (10, 256) and f.chips.size == int(s.trn_units.value) * per_unit * 6 * n == 46080
+    assert f.n_correlated == int(s.trn_units.value) * per_unit * 4 * n == 30720 and len(f.windows) == 30
     assert f.zero_sidelobe_chips == n and t["rows"][5]["range_max_m"].value == pytest.approx(21.80, abs=0.006)     # the clean zone is one block
     assert s.trn_packet_chips.value == s.packet_chips.value + f.chips.size and s.trn_packet_chips.value % 4 == 0   # the rotation carries on
     # a delayed copy, any delay up to one block either way: the correlation over blocks 2-5 is the delay's and nothing else
@@ -219,23 +220,23 @@ def test_the_trn_field_is_built_from_the_entry_and_is_clean_on_blocks_2_to_5(t):
         got = sum(np.vdot(ref, f.chips[w0 + n * 6 - d: w0 + n * 6 - d + len(ref)]) for w0, ref in f.windows[:-1])
         assert abs(got) < 1e-9 if d else abs(got - (len(f.windows) - 1) * 4 * n) < 1e-9
     # all six blocks leave the neighbours' cross-correlations: 76 of 1536 at 173 chips from the target (-26.1 dBc on the
-    # chips, -26.4 through the pulse).  The 128-chip pair is no better (44 of 768 at 91 chips, -24.8 dBc); the -36.4 dBc
+    # chips, -26.3 through the pulse on 3 units, -26.4 on 2).  The 128-chip pair is no better (44 of 768 at 91 chips, -24.8 dBc); the -36.4 dBc
     # this line held until 2026-12-05 was what fell inside a 128-chip zone with the target at 59 chips
-    assert t["golay_trn"][0][1] == t["rounding_dbc"]["trn"] < -200 and t["golay_trn_all_blocks"] == pytest.approx(-26.4, abs=0.06)
+    assert t["golay_trn"][0][1] == t["rounding_dbc"]["trn"] < -200 and t["golay_trn_all_blocks"] == pytest.approx(-26.3, abs=0.06)
     ga, gb = F.tabulated("ga256"), F.tabulated("gb256")
     worst = max(abs(float(np.dot(gb[n - d:], ga[:d]) + np.dot(ga[n - d:], gb[:d]))) for d in range(1, n))
     assert worst == 76.0
     assert t["golay_trn"][1][0] == 2.0 and t["golay_trn"][1][1] == pytest.approx(-80.2, abs=0.06) and t["golay_trn"][1][2] > -0.01
-    # the number of units was settled with TRN_BL as the fewest that reach row A under the communication limit (no
-    # range window then).  Under the window both sides now share, two units are 0.44 dB short (0.54 at the 40 dB gain
-    # setting) and the fewest is three:
-    # the table keeps the two that were settled and prints the fewest, computed
+    # the number of units: two were settled with TRN_BL as the fewest that reach row A under the communication limit
+    # (no range window then).  Under the window both sides now share two units are 0.44 dB short, so the user moved the
+    # table to three (2026-12-07): the fewest that reach row A, 1.32 dB over it.  Two still would without the window.
     a = t["rows"][0]["snr_db"].value
     sweep = {u: snr for u, _, snr, *_ in t["trn_sweep"]}
     units = int(s.trn_units.value)
-    assert sweep[units] - a == pytest.approx(-0.44, abs=0.006) and sweep[units + 1] >= a > sweep[units]
-    assert sweep[units] + t["rows"][5]["link"].range_loss_db.value >= a            # without the range window two units reach it
-    assert "the fewest that reach row A's SNR under the range window: 3" in table.render(t)
+    assert sweep[units] - a == pytest.approx(1.32, abs=0.006) and sweep[units] >= a > sweep[units - 1]
+    assert sweep[units - 1] - a == pytest.approx(-0.44, abs=0.006)
+    assert sweep[units - 1] + t["rows"][5]["link"].range_loss_db.value >= a        # without the range window two units reach it
+    assert "the table uses 3 units: the fewest that reach row A's SNR" in table.render(t)
     assert sweep[units] == pytest.approx(t["rows"][5]["snr_db"].value, abs=1e-9)
 
 
@@ -271,18 +272,19 @@ def test_the_two_correlators_agree():
 
 
 def test_the_reader_finds_a_slow_target_next_to_the_ridge(t):
-    """On the exchange's burst the bistatic target sits 1.29 Doppler bins from the static direct path -- inside the two
-    bins the reader keeps clear of the ridge.  The peak is then searched within one bin of the target's expected
+    """On the exchange's burst the bistatic target sits 1.68 Doppler bins from the static direct path (3 TRN units; 1.29
+    on 2) -- inside the two bins the reader keeps clear of the ridge.  The peak is then searched within one bin of the target's expected
     Doppler (a row whose target is farther out, like B's at 5.2 bins, is read as before: the fingerprint holds that)."""
     s = t["setup"]
     assert int(s.sim["ridge_doppler_bins"]) == 2
     for r in (t["rows"][3], t["rows"][4], t["rows"][7], t["rows"][8]):
-        # +0.18 / +0.21 dB on the L-CEF rows, 0.00 on the TRN field's (4 frames; +0.12 / +0.15 before the range window)
+        # +0.15 / +0.18 dB on the L-CEF rows, -0.06 / -0.07 on the TRN field's (4 frames; +0.18 / +0.21 and 0.00 on 2
+        # units; +0.12 / +0.15 before the range window)
         assert abs(r["paths_delta_db"].value) < 0.25, (r["name"], r["limit"], r["paths_delta_db"].value)
-        assert r["doppler_bins_from_zero"] == pytest.approx(1.287, abs=1e-3) and r["two_paths"]["cfar_target"]
+        assert r["doppler_bins_from_zero"] == pytest.approx(1.678, abs=1e-3) and r["two_paths"]["cfar_target"]
         assert abs(r["two_paths"]["velocity_read_mps"] - s.velocity_mps.value) < 0.1 and abs(r["two_paths"]["range_read_m"] - 5.0) < 0.01
         # the direct path alone, on the zero-Doppler row at the target's delay: the pair's zero zone keeps it down
-        assert -75 < r["static_ridge_at_target_dbc"] < -70          # -73.0 dBc under the range window (-59.0 without it)
+        assert -75 < r["static_ridge_at_target_dbc"] < -70          # -72.3 ... -72.5 dBc under the range window (-73.0 on 2 units; -59.0 without it)
     for r in (t["rows"][1], t["rows"][2], t["rows"][5], t["rows"][6]):
         assert r["doppler_bins_from_zero"] == pytest.approx(5.165, abs=1e-3)
 
@@ -292,21 +294,23 @@ def test_row_c_runs_on_the_exchanges_packets_and_row_b_on_its_own(t):
     apart; both of C's fields are read from these packets, so its L-CEF rows pay the TRN rows' air time.  The SNR of
     a cell does not move with the layout (the same chips, the same number of packets); the lag grid's straddle does
     not either -- what moves the on-grid SNR is the Doppler straddle, 1.37 -> 0.71 dB.  (Both figures without the range
-    window; under it the lobe is wider along the lags and the two straddles together are 0.60 dB.)"""
+    window; under it the lobe is wider along the lags and the two straddles together are 0.60 dB on 2 TRN units, 0.71
+    on 3: the longer frame puts the target 1.68 bins out, 0.32 off a bin instead of 0.29.)"""
     s = t["setup"]
     sb, rows = s.bistatic, t["rows"]
-    assert sb.trn_packet_chips.value == 5376 + (18 * 512 + 64) + 30720 == 45376 and sb.packet_chips.value == 5376 + 9280
-    assert sb.interval_s.value == pytest.approx(45376 / 1.76e9 + 3e-6) == pytest.approx(28.78e-6, rel=1e-4) and s.interval_s.value == 1e-4
+    assert sb.trn_packet_chips.value == 5376 + (18 * 512 + 64) + 46080 == 60736 and sb.packet_chips.value == 5376 + 9280
+    assert sb.interval_s.value == pytest.approx(60736 / 1.76e9 + 3e-6) == pytest.approx(37.51e-6, rel=1e-4) and s.interval_s.value == 1e-4
     for lcef, trn in ((rows[3], rows[7]), (rows[4], rows[8])):
-        assert lcef["air_fraction"].value == trn["air_fraction"].value == pytest.approx(0.0568, abs=5e-5)
-        assert lcef["packet_s"].value == trn["packet_s"].value == pytest.approx(25.78e-6, rel=1e-3)
-        assert lcef["velocity_res_mps"].value == trn["velocity_res_mps"].value == pytest.approx(1.554, abs=1e-3)
-        assert lcef["velocity_max_mps"].value == pytest.approx(49.72, abs=0.01)
-        assert lcef["two_paths"]["straddle_db"].value == trn["two_paths"]["straddle_db"].value == pytest.approx(0.60, abs=0.006)
-    assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0451, abs=5e-5)
+        assert lcef["air_fraction"].value == trn["air_fraction"].value == pytest.approx(0.0736, abs=5e-5)
+        assert lcef["packet_s"].value == trn["packet_s"].value == pytest.approx(34.51e-6, rel=1e-3)
+        assert lcef["velocity_res_mps"].value == trn["velocity_res_mps"].value == pytest.approx(1.192, abs=1e-3)
+        assert lcef["velocity_max_mps"].value == pytest.approx(38.15, abs=0.01)
+        assert lcef["two_paths"]["straddle_db"].value == trn["two_paths"]["straddle_db"].value == pytest.approx(0.71, abs=0.006)
+    assert rows[1]["air_fraction"].value == pytest.approx(0.0116, abs=5e-5) and rows[5]["air_fraction"].value == pytest.approx(0.0619, abs=5e-5)
     assert rows[1]["velocity_res_mps"].value == pytest.approx(0.387, abs=1e-3)
     got = [round(rows[k]["two_paths"]["closed_grid_db"].value, 2) for k in (3, 4, 7, 8)]
-    assert got == [28.99, 26.99, 42.00, 40.00]                                    # 0.2 dB under the 40 dB setting's: the NF
-    # under the radar reading the device that sounds is on for 1.84 ms a frame: more off-time than the spread-out burst left
-    assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(31.16e-3, abs=1e-5)
+    # the TRN rows +1.76 dB of 3 units against 2, less 0.11 dB of the wider Doppler straddle; the L-CEF rows that 0.11 only
+    assert got == [28.88, 26.88, 43.66, 41.66]
+    # under the radar reading the device that sounds is on for 2.40 ms a frame: more off-time than the spread-out burst left
+    assert rows[4]["off_time_have_s"].value == rows[8]["off_time_have_s"].value == pytest.approx(30.60e-3, abs=1e-5)
     assert rows[4]["tier"] == rows[2]["tier"] and rows[4]["cap_dbm"].value == rows[2]["cap_dbm"].value == 20.0
