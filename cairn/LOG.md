@@ -4,6 +4,15 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-08 · 预期：fmcw_radar 重新 pin 到 0ff6a11，A 行那一格读它自己配置的引擎之差（#53 的答复；feat/fmcw-repin-0ff6a11；跑之前写）
+
+fmcw_radar#53 答了（它的 #54，0.2.39，pin `0ff6a112e1c283ef2f9d3502a2e28da6a21869b6`）：示例 00 末尾对 `radar_60g_subarray_g36_x10lo.yaml`（A 行）再跑两个引擎，印“measured cell SNR 42.92 dB vs statistical 42.82 dB … difference +0.10 dB”；它说库代码没动，`e5e3549` → `0ff6a11` 它的指纹 3230 个值逐位相同。预期：
+- **R1**：vendored 的 7 个模块正文不变，只换文件头的 SHA；vendored 的示例 00 期望输出多两行，默认配置那一行（+0.05 dB）逐字不变；`vendor_check --strict` 全 verbatim。
+- **R2**：三份报告（A 行、adpll、leakage）从新 pin 重出，除 `_provenance.sha` 外逐位相同；A 行其余各格不动（43.05 dB、28.32 m）。
+- **R3**：表 §3 A 行“两条路”那一格 +0.05 → **+0.10 dB**，按配置名读那一行（不靠行号），标签去掉“默认配置，不是 A 行的”；铁律 4 的 1 dB 内。
+- **R4**：指纹只动对照表的 A 行之差 1 个值与文本；示例 00 期望输出只动这一格、它的说明与出处行的 SHA。别的库、别的示例不动。
+- 验收后在 fmcw_radar#53 回报并关。
+
 ## 2026-12-07 · TRN 行取 3 个单元，旁边那一行 6 个（用户定；feat/trn-three-units；numbers-move）
 
 `jcas60.trn_sensing#units` 2 → 3、`beside.units` 4 → 6（场长都是 46 080 码片，相关 30 720 码片 × 64 包，处理增益 62.94 dB）。对着下一条的 T1–T6：
