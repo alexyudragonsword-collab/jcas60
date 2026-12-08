@@ -63,7 +63,7 @@ def test_law3_receive_gain_is_not_capped_and_transmit_gain_is(rx):
         if r["n"] > 1:
             assert _cell(rx, r["n"], radar, "L-CEF")["tx_swept_db"] == _cell(rx, 2, radar, "L-CEF")["tx_swept_db"]
     assert _cell(rx, 8, comm, "L-CEF")["rx_only_db"] == _cell(rx, 8, radar, "L-CEF")["rx_only_db"] == pytest.approx(25.62, abs=0.006)
-    assert _cell(rx, 8, comm, "TRN field")["both_db"] == pytest.approx(56.69, abs=0.006) and _cell(rx, 16, comm, "L-CEF")["tx_swept_db"] == pytest.approx(40.67, abs=0.006)
+    assert _cell(rx, 8, comm, "TRN field")["both_db"] == pytest.approx(58.45, abs=0.006) and _cell(rx, 16, comm, "L-CEF")["tx_swept_db"] == pytest.approx(40.67, abs=0.006)
 
 
 def test_at_the_same_air_time_sweeping_buys_what_receiving_buys_and_costs_the_doppler_axis(rx):

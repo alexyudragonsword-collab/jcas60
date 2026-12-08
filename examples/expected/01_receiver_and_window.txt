@@ -45,17 +45,17 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   TRN field: clean window 256 chips = 21.80 m of range, read to 248 chips
    target at [chips]  range [m]    strongest in the window: chips road   at lag   simulation   at lag
                  128      10.90                                 0.0 dB      128       0.0 dB      128
-                 256      21.80                               -61.8 dB        0     -61.8 dB        0
-                 314      26.74                               -28.5 dB       13     -28.5 dB       13
-                 384      32.70                               -27.0 dB       25     -27.0 dB       25
+                 256      21.80                               -61.9 dB        0     -61.9 dB        0
+                 314      26.74                               -28.6 dB       13     -28.6 dB       13
+                 384      32.70                               -27.1 dB       25     -27.1 dB       25
                  512      43.61                                -6.2 dB        0      -6.2 dB        0
                  640      54.51                                -6.2 dB      128      -6.2 dB      128
                  768      65.41                               -21.7 dB       47     -21.7 dB       47
-                1024      87.21                               -18.1 dB       91     -18.1 dB       91
-                1280     109.02                               -21.6 dB      103     -21.6 dB      103
-                1536     130.82                                -0.4 dB        0      -0.4 dB        0
-                1600     136.27                                -0.4 dB       64      -0.4 dB       64
-    the worst of any delay past the window up to 1600 chips: -0.4 dB, a target at 1600 chips (136.27 m)
+                1024      87.21                               -18.0 dB       91     -18.0 dB       91
+                1280     109.02                               -21.4 dB      103     -21.4 dB      103
+                1536     130.82                                -0.3 dB        0      -0.3 dB        0
+                1600     136.27                                -0.3 dB       64      -0.3 dB       64
+    the worst of any delay past the window up to 1600 chips: -0.3 dB, a target at 1600 chips (136.27 m)
   at the far edge of the window the sequences cancel exactly (example 00, section 7, read without the range window); what is read for a target there is the skirt of its pulse under the range window, several chips from the last lag read (section 9)
   the L-CEF has nothing ahead of its cyclic prefix here; in a packet the STF is there (its layout: spec_sources#59), so its figures past 128 chips are this model's, not a packet's
   inside the window, the two roads (closed form on the grid against the waveform simulation):
@@ -63,12 +63,12 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
     L-CEF        5.0 m (  58.7 chips): closed  29.05 dB, simulated  29.19 dB, difference +0.14 dB
     L-CEF        8.0 m (  93.9 chips): closed  21.18 dB, simulated  21.24 dB, difference +0.06 dB
     L-CEF       10.0 m ( 117.4 chips): closed  17.24 dB, simulated  17.84 dB, difference +0.60 dB
-    TRN field    2.0 m (  23.5 chips): closed  58.42 dB, simulated  58.44 dB, difference +0.01 dB
-    TRN field    5.0 m (  58.7 chips): closed  42.06 dB, simulated  42.06 dB, difference -0.00 dB
-    TRN field    8.0 m (  93.9 chips): closed  34.19 dB, simulated  34.03 dB, difference -0.16 dB
-    TRN field   10.0 m ( 117.4 chips): closed  30.25 dB, simulated  30.37 dB, difference +0.12 dB
-    TRN field   15.0 m ( 176.1 chips): closed  22.74 dB, simulated  23.08 dB, difference +0.33 dB
-    TRN field   20.0 m ( 234.8 chips): closed  17.84 dB, simulated  17.57 dB, difference -0.27 dB
+    TRN field    2.0 m (  23.5 chips): closed  60.18 dB, simulated  60.23 dB, difference +0.05 dB
+    TRN field    5.0 m (  58.7 chips): closed  43.82 dB, simulated  43.85 dB, difference +0.03 dB
+    TRN field    8.0 m (  93.9 chips): closed  35.95 dB, simulated  35.89 dB, difference -0.06 dB
+    TRN field   10.0 m ( 117.4 chips): closed  32.01 dB, simulated  32.07 dB, difference +0.06 dB
+    TRN field   15.0 m ( 176.1 chips): closed  24.51 dB, simulated  24.49 dB, difference -0.02 dB
+    TRN field   20.0 m ( 234.8 chips): closed  19.60 dB, simulated  19.79 dB, difference +0.19 dB
 
 == 4. what a fast target loses inside one packet (one packet, no noise, the target on a chip; unambiguous velocity 12.4 m/s) ==
   L-CEF: the correlated chips span 0.58 us
@@ -77,12 +77,12 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
                       12.4      0.0001 dB    0.0002 dB
                       50.0      0.0020 dB    0.0022 dB
                      200.0      0.0315 dB    0.0325 dB
-  TRN field: the correlated chips span 17.16 us
+  TRN field: the correlated chips span 25.89 us
      radial velocity [m/s]    closed form    simulated
-                       2.0      0.0028 dB    0.0028 dB
-                      12.4      0.1089 dB    0.1090 dB
-                      50.0      1.8476 dB    1.8478 dB
-                     200.0     13.2426 dB   13.2436 dB
+                       2.0      0.0064 dB    0.0064 dB
+                      12.4      0.2461 dB    0.2462 dB
+                      50.0      4.4305 dB    4.4307 dB
+                     200.0     25.5966 dB   25.5976 dB
   closed form: |mean over the correlated chips of exp(j 2 pi f_d t)|^2 from where the correlation windows lie; inside the unambiguous velocity the table needs no such term
 
 == 5. the ADC that nothing dithers (20 dB of isolation: leakage -8 dBm; linear receiver; the target moved over delays 1.37 chip apart) ==
@@ -108,26 +108,26 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   A and A' are one radar: their inputs are equal and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)
   the ay rows (communication limit; floor rises at 40 dB of isolation for B, on the direct path for C):
                                           LO   L(1 MHz)  L(100 MHz)   B: residue   isolation for 1 dB   of all three    floor rise closed / sim   C, L-CEF: closed / sim   C, TRN field: closed / sim
-             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -50.0 dBc              37.2 dB        39.7 dB            0.55 / 0.68 dB          0.21 / 0.32 dB              0.33 / 0.09 dB
-           beside: the TGad evaluation model      -93.0      -127.0    -46.0 dBc              41.2 dB        41.2 dB            1.27 / 1.39 dB          0.94 / 0.98 dB              1.27 / 0.90 dB
-      the table's: mmw60_trx's x10 LO: B is bound by ADC quantisation; C's residue is the phase noise less its mean over one correlation window: -32.2 dBc on the L-CEF (0.29 us), -30.2 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.33 dB (L-CEF, 0.58 us) and 0.68 dB (TRN field, 17.16 us)
-      beside: the TGad evaluation model: B is bound by LO phase noise on the leakage; C's residue is the phase noise less its mean over one correlation window: -25.4 dBc on the L-CEF (0.29 us), -23.9 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.27 dB (L-CEF, 0.58 us) and 1.87 dB (TRN field, 17.16 us)
+             the table's: mmw60_trx's x10 LO      -98.5      -133.5    -50.0 dBc              37.2 dB        39.7 dB            0.55 / 0.68 dB          0.21 / 0.32 dB              0.33 / 0.43 dB
+           beside: the TGad evaluation model      -93.0      -127.0    -46.0 dBc              41.2 dB        41.2 dB            1.27 / 1.39 dB          0.94 / 0.98 dB              1.27 / 1.15 dB
+      the table's: mmw60_trx's x10 LO: B is bound by ADC quantisation; C's residue is the phase noise less its mean over one correlation window: -32.2 dBc on the L-CEF (0.29 us), -30.2 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 0.33 dB (L-CEF, 0.58 us) and 0.69 dB (TRN field, 25.89 us)
+      beside: the TGad evaluation model: B is bound by LO phase noise on the leakage; C's residue is the phase noise less its mean over one correlation window: -25.4 dBc on the L-CEF (0.29 us), -23.9 dBc on the TRN field (0.58 us, a window of TRN_BL = 256); taken over the whole correlated span instead the closed form would say 1.27 dB (L-CEF, 0.58 us) and 1.88 dB (TRN field, 25.89 us)
 
 == 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==
   L-CEF:
           offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
-           0 kHz          0.0 m/s                    0.000                                                                    -78.6 dBc             nothing (rounding)
-           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0001 dB                            -48.6 dBc             nothing (rounding)
-          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0095 dB                            -28.4 dBc             nothing (rounding)
-        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.2934 dB                              0.9 dBc             nothing (rounding)
+           0 kHz          0.0 m/s                    0.000                                                           nothing (rounding)             nothing (rounding)
+           5 kHz         12.4 m/s                    0.004                  0.0001 dB   -0.0001 dB                   nothing (rounding)             nothing (rounding)
+          50 kHz        123.9 m/s                    0.036                  0.0118 dB    0.0096 dB                   nothing (rounding)             nothing (rounding)
+        2420 kHz       5997.8 m/s                    1.760                 13.2838 dB   13.2885 dB                   nothing (rounding)             nothing (rounding)
   TRN field:
           offset    as a velocity   turns across the field   the target loses: closed    simulated   the direct path at the target cell     with a packet every 100 us
-           0 kHz          0.0 m/s                    0.000                                                                    -78.6 dBc             nothing (rounding)
-           5 kHz         12.4 m/s                    0.087                  0.0784 dB    0.0782 dB                            -48.7 dBc             nothing (rounding)
-          50 kHz        123.9 m/s                    0.873                 16.0685 dB   16.0663 dB                            -45.3 dBc             nothing (rounding)
-        2420 kHz       5997.8 m/s                   42.240                 33.6646 dB   33.5708 dB                            -27.1 dBc             nothing (rounding)
+           0 kHz          0.0 m/s                    0.000                                                           nothing (rounding)             nothing (rounding)
+           5 kHz         12.4 m/s                    0.131                  0.1771 dB    0.1768 dB                   nothing (rounding)             nothing (rounding)
+          50 kHz        123.9 m/s                    1.309                 14.1696 dB   14.1675 dB                   nothing (rounding)             nothing (rounding)
+        2420 kHz       5997.8 m/s                   63.360                 34.6448 dB   34.5507 dB                   nothing (rounding)             nothing (rounding)
   between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, the offset added to the target's own Doppler
-  the direct path (35.0 dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  A path that stands still fills the Doppler cells 0 and +-1 under the hann window and no other.  On the exchange's burst the target is 1.29 cells from zero, so its peak is in cell 1; with a packet every 100 us it was 4.47 cells off, clear of all three.  The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)
+  the direct path (35.0 dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  A path that stands still fills the Doppler cells 0 and +-1 under the hann window and no other.  On the exchange's burst the target is 1.68 cells from zero, so its peak is in cell 1; with a packet every 100 us it was 4.47 cells off, clear of all three.  The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)
 
 == 9. the range window: the table's (hann; row A's is hann) across the occupied band, after the matched filter, and the other choice beside ==
     window    -3 dB width: closed    simulated   in range   highest sidelobe: closed  simulated   SNR lost at the peak   on the lag grid: closed  simulated
@@ -153,17 +153,17 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 == 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions) ==
   one period: +Ga_N +Gb_N +Ga_N -Gb_N +Ga_N +Gb_N -Ga_N +Gb_N (1024 chips); 4 guard blocks at each end, every block between them correlated
                                        correlated chips             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s   in-packet loss at v_max
-the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 21.80 m    42.60 dB              42.06 dB   42.06 dB                  28.26 m          -216.7 dBc  -80.2 dBc                  0.109 dB
-               designed, every block              29696    256 chips = 21.80 m    44.21 dB              43.67 dB   43.64 dB                  30.87 m          -216.7 dBc  -80.1 dBc                  0.102 dB
-  the entry's conditions: length 30720 chips against the TRN field's 30720: fits; power over every 128 Tc: the same (unit modulus, worst error 0e+00): fits; at most 6 of one sequence in a row: 1: fits
+the table's subfield (TRN_BL 256), blocks 2-5              30720    256 chips = 21.80 m    44.36 dB              43.82 dB   43.85 dB                  31.12 m          -210.7 dBc  -80.2 dBc                  0.246 dB
+               designed, every block              45056    256 chips = 21.80 m    46.03 dB              45.48 dB   45.47 dB                  34.07 m          -210.7 dBc  -80.1 dBc                  0.235 dB
+  the entry's conditions: length 46080 chips against the TRN field's 46080: fits; power over every 128 Tc: the same (unit modulus, worst error 0e+00): fits; at most 6 of one sequence in a row: 1: fits
       spectral density averaged over 10 MHz, no higher than the TRN field's: +0.79 dB at the worst frequency (-0.88 dB at the best, +0.00 dB in all): does not fit as built -- the excess is where the TRN field's own spectrum dips
-      backed off by that 0.79 dB it fits, and the 1.61 dB of more chips become +0.83 dB against the table's subfield; the longer clean zone and what follows do not depend on the level
-  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): 1-256: -216.7 dB; 257-768: -20.9 dB; 1024: -0.2 dB; the pulse under the range window lays its own skirts over these (section 9), as in the rows below
+      backed off by that 0.79 dB it fits, and the 1.66 dB of more chips become +0.87 dB against the table's subfield; the longer clean zone and what follows do not depend on the level
+  what a target leaves for a lag this many chips from it, either side (the chips alone; rounding bound = exact cancellation): 1-256: -210.7 dB; 257-768: -20.9 dB; 1024: -0.1 dB; the pulse under the range window lays its own skirts over these (section 9), as in the rows below
    target at [chips]  range [m]    strongest on lags 0-248: chips road   simulation
-                  58       4.94                                 0.0 dB       0.0 dB
-                 128      10.90                                 0.0 dB       0.0 dB
-                 160      13.63                                 0.0 dB       0.0 dB
-                 192      16.35                                 0.0 dB       0.0 dB
+                  58       4.94                                -0.0 dB       0.0 dB
+                 128      10.90                                -0.0 dB       0.0 dB
+                 160      13.63                                -0.0 dB       0.0 dB
+                 192      16.35                                -0.0 dB       0.0 dB
                  256      21.80                               -56.0 dB     -56.0 dB
                  314      26.74                               -22.7 dB     -22.7 dB
                  384      32.70                               -21.3 dB     -21.3 dB
@@ -194,39 +194,39 @@ the table's subfield (TRN_BL 256), blocks 2-5              20480    256 chips = 
 == 13. the TRN subfield's sequence length: the table's TRN_BL = 256 beside TRN_BL = 128 (jcas60.trn_sensing; the long pair is spec_sources#59's edmg.golay_sequences_long) ==
   Ga256 / Gb256: the entry's D and W through the recursion give the tabulated sequences: yes; aperiodic autocorrelations summed: 512 at zero shift, 0 at the worst other
                                             field   correlated chips   one window             clean zone   SNR(cell)   on the grid: closed  simulated   range at Pd 0.9 by SNR   sidelobes at rest   at 2 m/s
-    the table: TRN_BL = 256, 2 units  30720 chips              20480   1024 chips    256 chips = 21.80 m    42.60 dB              42.06 dB   42.06 dB                  28.26 m          -216.7 dBc  -80.2 dBc
-       beside: TRN_BL = 128, 4 units  30720 chips              20480    512 chips    128 chips = 10.90 m    42.60 dB              42.06 dB   42.02 dB                  28.26 m          -216.7 dBc  -84.4 dBc
+    the table: TRN_BL = 256, 3 units  46080 chips              30720   1024 chips    256 chips = 21.80 m    44.36 dB              43.82 dB   43.85 dB                  31.12 m          -210.7 dBc  -80.2 dBc
+       beside: TRN_BL = 128, 6 units  46080 chips              30720    512 chips    128 chips = 10.90 m    44.36 dB              43.82 dB   43.82 dB                  31.12 m          -210.7 dBc  -84.4 dBc
   TRN_BL = 128, a target past its window (the table's own field is in section 3):
    target at [chips]  range [m]    strongest on lags 0-120: chips road   simulation   shows at [chips]
-                  58       4.94                                 0.0 dB       0.0 dB                 58
-                 128      10.90                               -55.9 dB     -55.9 dB                  0
+                  58       4.94                                -0.0 dB       0.0 dB                 58
+                 128      10.90                               -56.0 dB     -56.0 dB                  0
                  160      13.63                               -27.4 dB     -27.4 dB                  5
                  192      16.35                               -22.6 dB     -22.6 dB                 19
                  256      21.80                                -6.1 dB      -6.1 dB                  0
                  314      26.74                                -6.1 dB      -6.1 dB                 58
-                 384      32.70                               -21.4 dB     -21.4 dB                101
+                 384      32.70                               -21.5 dB     -21.5 dB                101
                  512      43.61                               -15.5 dB     -15.5 dB                 81
                  640      54.51                               -16.8 dB     -16.8 dB                 45
-                 768      65.41                                -0.2 dB      -0.2 dB                  0
-                 826      70.35                                -0.2 dB      -0.2 dB                 58
-  the worst a target anywhere past that window does: -0.2 dB, from 826 chips; its subfield is 768 chips, where a target folds back whole.  The same field length, air time and SNR either way; the longer sequence has twice the clean zone, the ghost twice as far, and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)
+                 768      65.41                                -0.1 dB      -0.1 dB                  0
+                 826      70.35                                -0.1 dB      -0.1 dB                 58
+  the worst a target anywhere past that window does: -0.1 dB, from 826 chips; its subfield is 768 chips, where a target folds back whole.  The same field length, air time and SNR either way; the longer sequence has twice the clean zone, the ghost twice as far, and correlation windows twice as long (what that does to the bistatic rows' phase noise: section 7)
 
 == 14. the bistatic exchange as the entry has it (ieee80211bf.dmg_bistatic_ppdu after spec_sources#59): row C's layout, and two beside it ==
   a BRP frame (Action No Ack (Unprotected DMG category); 33 octets of body known) in an SC packet carries at least 18 SC blocks: 9280 chips, 5.27 us of data field
-  the sounding packet is 25.78 us (it was 20.51 without the data field); the BRP frame that comes back 8.33 us; SIFS 3 us between one station's frames, at most BRPIFS 44 us before the other's
+  the sounding packet is 34.51 us (it was 29.24 without the data field); the BRP frame that comes back 8.33 us; SIFS 3 us between one station's frames, at most BRPIFS 44 us before the other's
                                                                air time   packet interval      unambiguous to +-   velocity resolution   the target sits at
-                  row C in the table: one exchange a frame       5.68 %          28.78 us              49.72 m/s              1.55 m/s            1.29 bins
-        beside: one exchange a packet, at row B's interval      15.00 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
-      beside: one way, no data field (the table until now)       4.51 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
-  row C: 64 frames at SIFS and one frame back hold the medium 1.894 ms; 5.56 % if the frame back comes after SIFS.  The packets cannot be spread out, so the Doppler axis is the packet's own length: a shorter burst, a coarser velocity cell
-  one exchange a packet: sounding, BRPIFS and the frame back take 78.11 us of the 100 us (fits); 6.55 % is emitted, the rest of the 15.00 % is the medium held through BRPIFS
-  one way: 4.51 % on the TRN field, 1.16 % read on the L-CEF with no TRN field behind the packet; an exchange has no such packet
+                  row C in the table: one exchange a frame       7.36 %          37.51 us              38.15 m/s              1.19 m/s            1.68 bins
+        beside: one exchange a packet, at row B's interval      16.67 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
+      beside: one way, no data field (the table until now)       6.19 %         100.00 us              14.31 m/s              0.45 m/s            4.47 bins
+  row C: 64 frames at SIFS and one frame back hold the medium 2.453 ms; 7.24 % if the frame back comes after SIFS.  The packets cannot be spread out, so the Doppler axis is the packet's own length: a shorter burst, a coarser velocity cell
+  one exchange a packet: sounding, BRPIFS and the frame back take 86.84 us of the 100 us (fits); 8.22 % is emitted, the rest of the 16.67 % is the medium held through BRPIFS
+  one way: 6.19 % on the TRN field, 1.16 % read on the L-CEF with no TRN field behind the packet; an exchange has no such packet
   the data field ahead of the TRN field (18 blocks of random pi/2-BPSK symbols, Ga64 guard intervals: 9280 chips; one packet, no noise; the first window opens 256 chips into the field):
         path delay [chips]                            what the data field adds [dBc]   highest reading without it    with it
-                        58    inside the clean zone                           -118.1                          0.0       -0.0
-                       248    inside the clean zone                           -118.1                         -0.0       -0.0
-                       320                  past it                            -60.5                        -28.5      -28.7
-                       512                  past it                            -54.4                         -6.2       -6.2
+                        58    inside the clean zone                           -124.4                          0.0        0.0
+                       248    inside the clean zone                           -124.4                          0.0        0.0
+                       320                  past it                            -64.0                        -28.6      -28.7
+                       512                  past it                            -57.9                         -6.2       -6.2
       inside the clean zone the data never reaches a window: what is left is the tail of its last pulses.  Past it the guard block no longer holds the data off, but the reading there is the pair's own ghost (section 3); the data adds little to it
   the frame that comes back crosses the baseline the direct path crosses: -50.1 dBm (communication limit), +17.9 dB; -52.1 dBm (radar limit), +15.9 dB against the sensitivity of MCS 1 (-68 dBm, dmg.rx_sensitivity_dbm); the sounding frames' data field has the same margin the other way
   not built: the frames' bits, the session's set-up (its first BRP packet is in control mode), what the frame back reports.  Not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply

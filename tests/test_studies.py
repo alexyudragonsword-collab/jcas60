@@ -101,16 +101,17 @@ def test_a_target_beyond_the_window_lands_where_the_chips_say(st):
         # and what is read there under the range window is a pulse's skirt: the target's own, 9 chips from the last lags
         # read (the L-CEF), or its sidelobes' just outside the zone, laid on lag 0 (the TRN field)
         assert rows[edge]["lag_sim"] == rows[edge]["lag_closed"] == {"L-CEF": 119, "TRN field": 0}[f["name"]]
-        assert db(rows[edge]["level_sim"]) == pytest.approx({"L-CEF": -65.5, "TRN field": -61.8}[f["name"]], abs=0.06)
+        assert db(rows[edge]["level_sim"]) == pytest.approx({"L-CEF": -65.5, "TRN field": -61.9}[f["name"]], abs=0.06)
     # the table's TRN field is on TRN_BL = 256 (2026-12-05): its window is twice the L-CEF's, and a target at 128 chips is inside it
     assert (lcef["window_chips"], trn["window_chips"]) == (128, 256) and trn["window_m"] == pytest.approx(21.80, abs=0.006)
     t = {r["delay_chips"]: r for r in trn["rows"]}
     assert t[128]["lag_sim"] == 128 and db(t[128]["level_sim"]) == pytest.approx(0.0, abs=0.01)
     # two blocks farther: three of the four correlated blocks meet their like, one its opposite -- half the amplitude
-    # (39 / 80 over 20 subfields: the first one has no subfield ahead of it to supply its first block)
-    assert db(t[512]["level_sim"]) == pytest.approx(20 * math.log10(39 / 80), abs=0.01) and t[512]["lag_sim"] == 0
+    # (59 / 120 over the table's 30 subfields, 39 / 80 over 2 units' 20: the first one has no subfield ahead of it to
+    # supply its first block; a whole subfield farther it is 29 / 30, 19 / 20 on 2 units)
+    assert db(t[512]["level_sim"]) == pytest.approx(20 * math.log10(59 / 120), abs=0.01) and t[512]["lag_sim"] == 0
     assert t[640]["lag_sim"] == 128 and db(t[640]["level_sim"]) == pytest.approx(db(t[512]["level_sim"]), abs=0.01)
-    assert db(t[1536]["level_sim"]) == pytest.approx(20 * math.log10(19 / 20), abs=0.01) and t[1536]["lag_sim"] == 0   # one subfield farther: the whole target ...
+    assert db(t[1536]["level_sim"]) == pytest.approx(20 * math.log10(29 / 30), abs=0.01) and t[1536]["lag_sim"] == 0   # one subfield farther: the whole target ...
     assert db(t[1600]["level_sim"]) > -0.5 and t[1600]["lag_sim"] == 64                                                 # ... at the wrong range
     assert db(trn["worst_level"]) > -0.5 and max(db(t[d]["level_sim"]) for d in (314, 384, 768, 1024, 1280)) < -17.0
     c = {r["delay_chips"]: r for r in lcef["rows"]}
@@ -148,9 +149,11 @@ def test_the_in_packet_loss_is_a_closed_form(st):
             assert r["loss_sim_db"] - r["loss_closed_db"] == pytest.approx(1.0e-3 * (r["velocity_mps"] / 200.0) ** 2, abs=2e-4), (f["name"], r)
     assert st["fast"]["v_unambiguous_mps"] == pytest.approx(12.4, abs=0.05)
     by = {round(r["velocity_mps"], 1): r["loss_closed_db"] for r in trn["rows"]}
-    assert by[2.0] < 0.01 and by[12.4] == pytest.approx(0.109, abs=0.001) and by[50.0] == pytest.approx(1.848, abs=0.001)     # 1.849 on 128-chip blocks: the windows sit a little differently
-    assert max(r["loss_closed_db"] for r in lcef["rows"]) < 0.05                    # the L-CEF is 30 times shorter
-    assert trn["span_s"] > 25 * lcef["span_s"]
+    # on the table's 3 units (2026-12-07); 0.109 / 1.848 dB on 2 units: the loss grows faster than the span, as the
+    # Doppler phase across it squared while it is small
+    assert by[2.0] < 0.01 and by[12.4] == pytest.approx(0.246, abs=0.001) and by[50.0] == pytest.approx(4.430, abs=0.001)
+    assert max(r["loss_closed_db"] for r in lcef["rows"]) < 0.05                    # the L-CEF is 45 times shorter
+    assert trn["span_s"] > 40 * lcef["span_s"]
 
 
 # ----------------------------------------------------------------------------- 5. the ADC that nothing dithers
@@ -225,9 +228,11 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
         assert abs(lcef["rise_sim_db"] - lcef["rise_closed_db"]) < 0.3, lcef      # ... and bistatic, on the L-CEF
         # on the TRN field the closed form is the residue's mean over every lag, and the floor is read on lags 8-248
         # chips from the direct path, where the residue is thinner (0.09 of the noise close in, 0.37 at 128-192 chips,
-        # 0.34 in the mean: measured 2026-12-05 on the model, six seeds).  The simulation reads under the closed form,
-        # by 0.26 dB in the mean of six seeds there; law 4's line is 1 dB
-        assert -0.5 < trn["rise_sim_db"] - trn["rise_closed_db"] < 0.05, trn
+        # 0.34 in the mean: measured 2026-12-05 on the model, six seeds).  The simulation reads under the closed form
+        # in the mean -- by 0.26 dB over six seeds on the model; on the table's LO 0.204 dB against 0.329 over eight
+        # seeds, the same mean on 2 and 3 TRN units (sd 0.10 / 0.12, 2026-12-07) -- but one frame scatters past it:
+        # the table's seed reads 0.426 on 3 units, the highest of the eight (0.085 on 2).  Law 4's line is 1 dB
+        assert abs(trn["rise_sim_db"] - trn["rise_closed_db"]) < 0.3, trn
     # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.94 / 1.27 dB on the model
     # (0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
     lcef, trn = x10["bistatic"]
@@ -237,7 +242,9 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
     assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.94, abs=0.006), pytest.approx(1.27, abs=0.006))
     # what the closed form said while it referenced over the whole correlated span: still above the simulation on the TRN field
-    assert trn["rise_whole_field_closed_db"] - trn["rise_sim_db"] > 0.8 and trn["span_s"] > 25 * trn["reference_s"]
+    # (1.88 against 1.15 dB on 3 TRN units, 1.87 against 0.90 on 2: the simulation's side is one frame, see the band above)
+    assert trn["rise_whole_field_closed_db"] - trn["rise_closed_db"] > 0.5 and trn["span_s"] > 25 * trn["reference_s"]
+    assert trn["rise_whole_field_closed_db"] - trn["rise_sim_db"] > 0.5
 
 
 def test_the_tables_lo_is_the_vendored_profile_and_the_model_is_the_row_beside():
@@ -268,35 +275,39 @@ def test_the_leftover_carrier_offset_is_the_fast_targets_loss(st):
         assert abs(rows[50000]["loss_sim_db"] - rows[50000]["loss_closed_db"]) < 0.01
         assert abs(rows[2420000]["loss_sim_db"] - rows[2420000]["loss_closed_db"]) < 0.1 and rows[2420000]["loss_closed_db"] > 10.0
     t5 = {round(r["cfo_hz"]): r for r in trn["rows"]}[5000]
-    assert 0.05 < t5["loss_closed_db"] < 0.11                                       # 5 kHz across the TRN field: under a tenth of a dB
-    # uncompensated, the loss follows where the windows sit, not only how long the field is: 33.7 dB on the table's
-    # TRN field (it was 29.3 dB on 128-chip blocks of the same span)
-    assert {round(r["cfo_hz"]): r for r in trn["rows"]}[2420000]["loss_closed_db"] == pytest.approx(33.66, abs=0.05)
+    # 5 kHz across the table's TRN field: 0.18 dB on 3 units (0.08 on 2: the span is 1.5 times longer, the loss 2.3
+    # times, as the phase across it squared)
+    assert 0.15 < t5["loss_closed_db"] < 0.2
+    # uncompensated, the loss follows where the windows sit, not only how long the field is: 34.6 dB on the table's
+    # TRN field (33.7 dB on 2 units; 29.3 dB on 128-chip blocks of that span); and past a turn across the field the
+    # loss is no longer monotonic in the offset's size -- 50 kHz (1.31 turns) loses 14.2 dB, 2 units' 0.87 turns 16.1
+    rows = {round(r["cfo_hz"]): r for r in trn["rows"]}
+    assert rows[2420000]["loss_closed_db"] == pytest.approx(34.64, abs=0.05) and rows[50000]["loss_closed_db"] == pytest.approx(14.17, abs=0.05)
     assert st["sync"]["equivalent_mps_per_hz"] * 5000 == pytest.approx(12.4, abs=0.05)
 
 
-def test_on_the_exchanges_burst_the_direct_paths_sidelobes_land_on_the_target(st):
-    """Not in the expectation of 2026-12-05.  Row C's packets follow one another at 28.78 us, so the burst is 1.84 ms
-    and the target at 2 m/s is 1.29 Doppler cells from zero: its peak is in cell 1, one of the three cells (0, +-1) a
-    path that stands still fills under the Hann window.  Without an offset the pair's zero zone still keeps the
-    direct path out of the target's delay (-78.6 dBc of the target under the range window; -64.7 without it); a carrier offset left between the devices breaks
-    the pair inside a packet and the direct path -- 35 dB over the target -- comes up there.  Spread out at a packet
-    every 100 us the target was in cell 4, where a static path leaves nothing at all."""
+def test_on_the_exchanges_burst_the_target_reads_on_hanns_null_for_the_direct_path(st):
+    """Not in the expectation of 2026-12-05, nor of 2026-12-07.  Row C's packets follow one another at their own length:
+    37.51 us on the table's 3 TRN units, so the target at 2 m/s is 1.68 Doppler cells from zero and its peak is read in
+    cell 2 -- where the Hann window puts an exact null on a path that stands still.  The direct path, 35 dB over the
+    target, then leaves only the rounding bound in the target's cell, whatever carrier offset is left: the offset turns
+    its chips inside a packet, but between packets it stays on zero Doppler.  That is where the grid fell, not a cost
+    gone: on 2 units (28.78 us, 1.29 cells, read in cell 1) the same columns read -78.6 dBc without an offset and
+    -48.6 / -28.4 / +0.9 dBc (L-CEF), -48.7 / -45.3 / -27.1 dBc (TRN field) at 5 / 50 / 2420 kHz (ROADMAP item 9).
+    Spread out at a packet every 100 us the target is in cell 4, where a static path leaves nothing either."""
     lcef, trn = st["sync"]["fields"]
     for f in (lcef, trn):
-        assert f["target_bins"] == pytest.approx(1.287, abs=1e-3) and f["spread"]["target_bins"] == pytest.approx(4.473, abs=1e-3)
-        assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01) and f["direct_clean_dbc"] == pytest.approx(-78.6, abs=0.1)
+        assert f["target_bins"] == pytest.approx(1.678, abs=1e-3) and f["spread"]["target_bins"] == pytest.approx(4.473, abs=1e-3)
+        assert f["direct_over_target_db"] == pytest.approx(35.05, abs=0.01)
         # nothing at all is reported as the simulator's rounding bound, referred to the target: what an exact
-        # cancellation leaves (-245 ... -328 dBc here) is the processor's, and two CI runners had it differ in the
-        # sixth digit
-        far = f["spread"]["rounding_dbc"]
-        assert far < -180 and f["spread"]["direct_clean_dbc"] == far and all(r["direct_at_target_spread_dbc"] == far for r in f["rows"])
-        assert all(r["direct_at_target_dbc"] > f["rounding_dbc"] + 100 for r in f["rows"])
-        up = [f["direct_clean_dbc"]] + [r["direct_at_target_dbc"] for r in f["rows"]]
-        assert up == sorted(up)                                                      # the larger the offset, the higher the sidelobes
-    got = {(f["name"], round(r["cfo_hz"])): r["direct_at_target_dbc"] for f in (lcef, trn) for r in f["rows"]}
-    want = {("L-CEF", 5000): -48.6, ("L-CEF", 50000): -28.4, ("L-CEF", 2420000): 0.9, ("TRN field", 5000): -48.7, ("TRN field", 50000): -45.3, ("TRN field", 2420000): -27.1}
-    assert got == pytest.approx(want, abs=0.1)
+        # cancellation leaves is the processor's, and two CI runners had it differ in the sixth digit
+        for side in (f, f["spread"]):
+            assert side["rounding_dbc"] < -170 and side["direct_clean_dbc"] == side["rounding_dbc"]
+        assert all(r["direct_at_target_dbc"] == f["rounding_dbc"] and r["direct_at_target_spread_dbc"] == f["spread"]["rounding_dbc"] for r in f["rows"])
+    # the Hann window's null on cell 2 for a static path, the one the target's cell sits on
+    from jcas60 import budget
+    import numpy as np
+    assert budget.doppler_response(np.array([2.0]), "hann", 64)[0] < 1e-25 and round(lcef["target_bins"]) == 2
 
 
 # ----------------------------------------------------------------------------- 9. a range window
@@ -357,21 +368,21 @@ def test_the_designed_waveform_against_the_standard_subfield(st):
     dw = st["designed"]
     std, new = dw["rows"]
     # every block between the guards, a whole number of periods; the clean zone is the table's subfield's since that is on TRN_BL = 256
-    assert (std["correlated_chips"], new["correlated_chips"]) == (20480, 29 * 1024) and dw["gain_db"] == pytest.approx(1.61, abs=0.006)
+    assert (std["correlated_chips"], new["correlated_chips"]) == (30720, 44 * 1024) and dw["gain_db"] == pytest.approx(1.66, abs=0.006)   # 1.61 on 2 units (29 periods)
     assert (std["clean_chips"], new["clean_chips"]) == (256, 256) and new["clean_m"] == pytest.approx(21.80, abs=0.006)
-    # the ghost is read through the pulse under the range window: 2.6e-6 off the chips' own (39 / 80)^2
-    assert dw["table"] == {"trn_bl": 256, "ghost_delay_chips": 512, "ghost_level": pytest.approx((39 / 80) ** 2, rel=1e-5), "fold_chips": 1536}
+    # the ghost is read through the pulse under the range window: a few parts in a million off the chips' own (59 / 120)^2
+    assert dw["table"] == {"trn_bl": 256, "ghost_delay_chips": 512, "ghost_level": pytest.approx((59 / 120) ** 2, rel=1e-5), "fold_chips": 1536}
     for r in (std, new):
         assert abs(r["snr_sim_db"] - r["snr_grid_db"]) < 0.15                       # law 4
         assert r["sidelobe_rest_dbc"] < -200.0 and r["sidelobe_moving_dbc"] < -75.0
     assert new["snr_cell_db"] - std["snr_cell_db"] == pytest.approx(dw["gain_db"], abs=1e-9)
     # the entry's four conditions: three fit, the spectral one does not.  Against the table's 256-chip subfield the excess
     # is 0.79 dB (it was 1.86 dB against 128-chip blocks: that field's spectrum dips deeper), so backing off to meet it
-    # leaves +0.83 dB of the 1.61 (it left -0.25)
+    # leaves +0.87 dB of the 1.66 (+0.83 of 1.61 on 2 units; it left -0.25 against the 128-chip field)
     cd = dw["conditions"]
     assert cd["length_chips"][0] == cd["length_chips"][1] and cd["modulus_max_error"] < 1e-12 and cd["consecutive_same_sequence"][0] <= cd["consecutive_same_sequence"][1]
     assert cd["psd_average_hz"] == 10e6 and cd["psd_excess_max_db"] == pytest.approx(0.79, abs=0.006) and abs(cd["psd_total_db"]) < 1e-9
-    assert dw["gain_db"] - cd["psd_excess_max_db"] == pytest.approx(0.83, abs=0.011)
+    assert dw["gain_db"] - cd["psd_excess_max_db"] == pytest.approx(0.87, abs=0.011)
     # either side of a target: nothing out to two blocks, noise-like from there to six, the whole target again at eight
     clean, noisy, fold = dw["zones"]
     assert (clean["from_chips"], clean["to_chips"]) == (1, 256) and db(clean["level"]) < -200.0
@@ -468,8 +479,8 @@ def test_the_long_golay_pair_is_its_recursion_and_complementary(st):
 def test_law4_the_two_sequence_lengths_differ_in_the_window_not_in_length_or_snr(st):
     lt = st["trn_lengths"]
     tab, beside = lt["rows"]                                                             # the table's TRN_BL = 256, and TRN_BL = 128 beside it
-    assert (tab["trn_bl"], beside["trn_bl"], lt["beside_units"], lt["beside_trn_bl"]) == (256, 128, 4, 128)
-    assert tab["field_chips"] == beside["field_chips"] == 30720 and tab["correlated_chips"] == beside["correlated_chips"] == 20480
+    assert (tab["trn_bl"], beside["trn_bl"], lt["beside_units"], lt["beside_trn_bl"]) == (256, 128, 6, 128)
+    assert tab["field_chips"] == beside["field_chips"] == 46080 and tab["correlated_chips"] == beside["correlated_chips"] == 30720
     assert tab["clean_chips"] == 2 * beside["clean_chips"] == 256 and tab["snr_cell_db"] == beside["snr_cell_db"] and tab["range_snr_m"] == beside["range_snr_m"]
     assert tab["window_chips"] == 2 * beside["window_chips"] == 1024                    # ... and in how long one correlation window is (section 7)
     for r in lt["rows"]:
@@ -486,8 +497,8 @@ def test_law4_the_two_sequence_lengths_differ_in_the_window_not_in_length_or_snr
     assert studies._ghost(studies._chip_profile(st["setup"], beside_field, 128 + 128, bare=True), 128, 120)[0] < 1e-20
     assert by[128]["lag_closed"] == 0 and db(by[128]["level_closed"]) == pytest.approx(-55.9, abs=0.06)
     # the levels are read through the pulse under the window: about one part in 100 000 off the chips' own
-    assert by[256]["level_closed"] == pytest.approx((79 / 160) ** 2, rel=1e-4) and by[256]["lag_closed"] == 0      # the ghost, half as far as the table's field's
-    assert by[768]["level_closed"] == pytest.approx((39 / 40) ** 2, rel=1e-4) and lt["subfield_chips"] == 768      # folds back whole
+    assert by[256]["level_closed"] == pytest.approx((119 / 240) ** 2, rel=1e-4) and by[256]["lag_closed"] == 0      # the ghost, half as far as the table's field's
+    assert by[768]["level_closed"] == pytest.approx((59 / 60) ** 2, rel=1e-4) and lt["subfield_chips"] == 768      # folds back whole
     assert max(db(by[d]["level_closed"]) for d in (160, 192, 384, 512, 640)) < -15.0       # -15.5 dB at 512 chips through the windowed pulse; -16.1 on the chips alone
 
 
@@ -507,24 +518,24 @@ def test_the_field_beside_the_table_must_be_of_the_tables_length(monkeypatch):
 # ----------------------------------------------------------------------------- 14. the bistatic exchange
 def test_row_c_is_one_exchange_a_frame_and_two_layouts_stand_beside_it(st):
     """The table's row C is laid on the entry's exchange since 2026-12-05: 64 BRP frames at SIFS and one frame back.
-    That fixes the packet interval at the packet's length (a velocity cell 3.5 times coarser) for 5.68 % of the time;
-    one exchange a packet keeps the Doppler axis and holds the medium 15 %; the one-way burst the table had until
-    then (4.51 %) is not an exchange."""
+    That fixes the packet interval at the packet's length (a velocity cell 3.1 times coarser on the table's 3 TRN units;
+    3.5 on 2) for 7.36 % of the time; one exchange a packet keeps the Doppler axis and holds the medium 16.7 %; the
+    one-way burst the table had until then (6.19 %) is not an exchange.  (On 2 units: 5.68 / 15.0 / 4.51 %.)"""
     from jcas60 import regulatory, table
     ex = st["exchange"]
     a, b, w = ex["one_exchange_a_frame"], ex["one_exchange_a_packet"], ex["one_way"]
     assert ex["layout"] == "one exchange a frame" and (ex["data_blocks"], ex["data_chips"], ex["body_octets"]) == (18, 9280.0, 33)
     assert ex["sounding_s"] - w["packet_s"] == pytest.approx(ex["data_s"]) == pytest.approx(5.2727e-6, rel=1e-4)
     assert (ex["sifs_s"], ex["brpifs_s"]) == (3e-6, 4.4e-5)
-    assert a["air"] == pytest.approx(0.0568, abs=5e-5) and b["air"] == pytest.approx(0.1500, abs=5e-5)
-    assert w["air"] == pytest.approx(0.0451, abs=5e-5) and w["air_l_cef"] == pytest.approx(0.0116, abs=5e-5)
+    assert a["air"] == pytest.approx(0.0736, abs=5e-5) and b["air"] == pytest.approx(0.1667, abs=5e-5)
+    assert w["air"] == pytest.approx(0.0619, abs=5e-5) and w["air_l_cef"] == pytest.approx(0.0116, abs=5e-5)
     # the exchange on the medium: the soundings a SIFS apart, BRPIFS, the frame back, and the SIFS after anything on the air
-    assert a["frame_s"] == pytest.approx(64 * ex["sounding_s"] + 63 * ex["sifs_s"] + ex["brpifs_s"] + ex["reply_s"] + ex["sifs_s"]) == pytest.approx(1.8944e-3, rel=1e-4)
+    assert a["frame_s"] == pytest.approx(64 * ex["sounding_s"] + 63 * ex["sifs_s"] + ex["brpifs_s"] + ex["reply_s"] + ex["sifs_s"]) == pytest.approx(2.4529e-3, rel=1e-4)
     assert a["air"] == pytest.approx(a["frame_s"] * 30.0) and a["air_min"] == pytest.approx((a["frame_s"] - 4.1e-5) * 30.0) and a["air_min"] < a["air"]
     assert a["interval_s"] == pytest.approx(ex["sounding_s"] + ex["sifs_s"]) and a["velocity_res_mps"] / w["velocity_res_mps"] == pytest.approx(w["interval_s"] / a["interval_s"])
-    assert a["velocity_res_mps"] == pytest.approx(1.554, abs=1e-3) and a["velocity_max_mps"] == pytest.approx(49.72, abs=0.01)
-    assert a["target_bins"] == pytest.approx(1.287, abs=1e-3) and w["target_bins"] == b["target_bins"] == pytest.approx(4.473, abs=1e-3)
-    assert b["fits_the_interval"] and b["velocity_res_mps"] == w["velocity_res_mps"] and b["air_emitted"] == pytest.approx(0.0655, abs=5e-5)
+    assert a["velocity_res_mps"] == pytest.approx(1.192, abs=1e-3) and a["velocity_max_mps"] == pytest.approx(38.15, abs=0.01)
+    assert a["target_bins"] == pytest.approx(1.678, abs=1e-3) and w["target_bins"] == b["target_bins"] == pytest.approx(4.473, abs=1e-3)
+    assert b["fits_the_interval"] and b["velocity_res_mps"] == w["velocity_res_mps"] and b["air_emitted"] == pytest.approx(0.0822, abs=5e-5)
     # ... and it is the table's row, not a figure beside it
     t = table.build()
     s = t["setup"]
@@ -537,15 +548,16 @@ def test_row_c_is_one_exchange_a_frame_and_two_layouts_stand_beside_it(st):
 
 def test_the_data_field_ahead_of_the_trn_field_stays_out_of_the_windows(st):
     """A BRP frame's data field stands right ahead of the TRN field.  Inside the clean zone the guard block holds it
-    off every window (what is left, -118 dBc, is the tail of its pulses and the longer buffer's rounding); past the
-    zone it comes in, 48 dB under the pair's own ghost."""
+    off every window (what is left, -124 dBc on 3 TRN units, -118 on 2, is the tail of its pulses and the longer
+    buffer's rounding); past the zone it comes in, 52 dB under the pair's own ghost (48 dB on 2 units: the data field
+    is one per packet, the subfields it leaks into 1.5 times as many)."""
     da = st["exchange"]["data_ahead"]
     rows = {r["delay_chips"]: r for r in da["rows"]}
     assert (da["blocks"], da["data_chips"], da["guard_chips"]) == (18, 9280, 256) and list(rows) == [58, 248, 320, 512]
     assert [r["inside"] for r in rows.values()] == [True, True, False, False]
     for d in (58, 248):
         assert rows[d]["added_dbc"] < -110 and abs(rows[d]["with_data_dbc"]) < 1e-3 and abs(rows[d]["bare_dbc"]) < 1e-9
-    assert rows[512]["bare_dbc"] == pytest.approx(-6.2, abs=0.1) and rows[512]["added_dbc"] == pytest.approx(-54.4, abs=0.5)
+    assert rows[512]["bare_dbc"] == pytest.approx(-6.2, abs=0.1) and rows[512]["added_dbc"] == pytest.approx(-57.9, abs=0.5)
     assert rows[512]["with_data_dbc"] == pytest.approx(rows[512]["bare_dbc"], abs=0.05)
     assert rows[320]["added_dbc"] < rows[320]["bare_dbc"] - 30
 
@@ -573,3 +585,10 @@ def test_the_frame_that_comes_back_has_margin():
     ex = studies.build()["exchange"]["reply"]
     assert ex["mcs"] == 1 and ex["sensitivity_dbm"] == -68.0
     assert [(r["reading"], round(r["level_dbm"], 1), round(r["margin_db"], 1)) for r in ex["readings"]] == [("communication limit", -50.1, 17.9), ("radar limit", -52.1, 15.9)]
+
+
+def test_a_reading_of_0_db_prints_the_same_on_every_platform():
+    """The data-ahead table's 0 dB cells are the target's own peak, ~1e-13 dB either side of 0 depending on the FFT
+    build: on Python 3.10 / numpy 2.2.6 it printed 0.0 where 3.13 / numpy 2.5.3 printed -0.0 (PR #27's first CI run)."""
+    assert {f"{studies._no_signed_zero(x):.1f}" for x in (-1e-13, 0.0, -0.0, 1e-13)} == {"0.0"}
+    assert f"{studies._no_signed_zero(-0.26):.1f}" == "-0.3"
