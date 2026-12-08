@@ -673,6 +673,12 @@ def measured_knee(s, bench) -> dict:
 
 
 # ----------------------------------------------------------------------------- 13. the TRN subfield's sequence length
+def _no_signed_zero(x: float, digits: int = 1) -> float:
+    """A reading that is 0 dB to within floating point (the target's own peak, ~1e-13 dB either side) prints as 0.0 on
+    every platform: rounded first, then -0.0 + 0.0 is +0.0.  Readings that round to a real -0.0 elsewhere are left alone."""
+    return round(float(x), digits) + 0.0
+
+
 def trn_lengths(s, bench) -> dict:
     """The table's TRN field beside the other sequence length (``jcas60.trn_sensing#beside``): TRN_SEQ_LENGTH long
     makes every block a Golay sequence of 256 chips (spec_sources#59 brought the pair) and half as many units keep
@@ -1054,7 +1060,7 @@ def render(t: dict | None = None) -> str:
     w(f"  the data field ahead of the TRN field ({da['blocks']} blocks of random pi/2-BPSK symbols, Ga64 guard intervals: {da['data_chips']} chips; one packet, no noise; the first window opens {da['guard_chips']} chips into the field):")
     w(f"      {'path delay [chips]':>20s} {'':>24s} {'what the data field adds [dBc]':>32s} {'highest reading without it':>28s} {'with it':>10s}")
     for r in da["rows"]:
-        w(f"      {r['delay_chips']:20d} {'inside the clean zone' if r['inside'] else 'past it':>24s} {r['added_dbc']:32.1f} {r['bare_dbc']:28.1f} {r['with_data_dbc']:10.1f}")
+        w(f"      {r['delay_chips']:20d} {'inside the clean zone' if r['inside'] else 'past it':>24s} {r['added_dbc']:32.1f} {_no_signed_zero(r['bare_dbc']):28.1f} {_no_signed_zero(r['with_data_dbc']):10.1f}")
     w("      inside the clean zone the data never reaches a window: what is left is the tail of its last pulses.  Past it the guard block no longer holds the data off, "
       "but the reading there is the pair's own ghost (section 3); the data adds little to it")
     rp = ex["reply"]

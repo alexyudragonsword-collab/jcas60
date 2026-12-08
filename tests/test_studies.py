@@ -585,3 +585,10 @@ def test_the_frame_that_comes_back_has_margin():
     ex = studies.build()["exchange"]["reply"]
     assert ex["mcs"] == 1 and ex["sensitivity_dbm"] == -68.0
     assert [(r["reading"], round(r["level_dbm"], 1), round(r["margin_db"], 1)) for r in ex["readings"]] == [("communication limit", -50.1, 17.9), ("radar limit", -52.1, 15.9)]
+
+
+def test_a_reading_of_0_db_prints_the_same_on_every_platform():
+    """The data-ahead table's 0 dB cells are the target's own peak, ~1e-13 dB either side of 0 depending on the FFT
+    build: on Python 3.10 / numpy 2.2.6 it printed 0.0 where 3.13 / numpy 2.5.3 printed -0.0 (PR #27's first CI run)."""
+    assert {f"{studies._no_signed_zero(x):.1f}" for x in (-1e-13, 0.0, -0.0, 1e-13)} == {"0.0"}
+    assert f"{studies._no_signed_zero(-0.26):.1f}" == "-0.3"

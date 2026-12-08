@@ -2179,7 +2179,7 @@
 "studies.sync.fields[1].spread.rounding_dbc": "-175.67453323784554",
 "studies.sync.fields[1].spread.target_bins": "4.472616653933972",
 "studies.sync.fields[1].target_bins": "1.677637846739234",
-"studies.text": "'a99dfef8a21523f2af4b9fd06e825274abf9b32cd46f65a11f1008a8fb190570'",
+"studies.text": "'99bfe9f819a510813503fcf5f4dc4c2750d778e98ee3dba4f3234cd6b319c4af'",
 "studies.trn_lengths.beside_trn_bl": "128",
 "studies.trn_lengths.beside_units": "6",
 "studies.trn_lengths.beyond[0].delay_chips": "58",
