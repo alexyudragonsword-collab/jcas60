@@ -4,6 +4,16 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-08 · fmcw_radar 重新 pin 到 0ff6a11，A 行那一格读它自己配置的引擎之差（#53；feat/fmcw-repin-0ff6a11；numbers-move）
+
+对着下一条的 R1–R4，全中：
+- **R1**：7 个模块在两个 pin 之间正文逐字相同（`git diff --quiet`），只换文件头；vendored 示例 00 多两行，默认配置那一行（+0.05 dB）不动；`vendor_check --strict` 21 个 verbatim。坑：`--strict` 先报“stale pin”——它比的是姊妹克隆检出的 HEAD，克隆只 fetch 没检出；检出到 pin 之后干净。
+- **R2**：三份报告从 `0ff6a11` 重出，只有 `_provenance.sha` 变；`upstream_report.py check --strict` 三份逐位相同。
+- **R3**：`fmcw_row.engines_difference_db()` 按配置名找行（`config` 缺省取报告的 `_provenance.config`；`"default"` 读无名的那一行；找不到就报错，不退回默认配置那一行）。表 §3 A 行 +0.05 → **+0.10 dB**，说明改成“A 行配置上的；默认配置 +0.05 dB”。
+- **R4**：指纹 3423 个值只动 1 个（`table.rows[0].paths_delta_db` 0.05 → 0.1）与 `table.text`；示例 00 期望输出只动那一格与出处行的 SHA，示例 01–03 逐字不变。
+- ROADMAP“报回上游”fmcw_radar 一节换成 pin `0ff6a11`、#53 已验收，删掉“两个引擎之差只印了它的默认配置”。
+- 下一步：PR、CI；合并后在 fmcw_radar#53 回报并关。
+
 ## 2026-12-08 · 预期：fmcw_radar 重新 pin 到 0ff6a11，A 行那一格读它自己配置的引擎之差（#53 的答复；feat/fmcw-repin-0ff6a11；跑之前写）
 
 fmcw_radar#53 答了（它的 #54，0.2.39，pin `0ff6a112e1c283ef2f9d3502a2e28da6a21869b6`）：示例 00 末尾对 `radar_60g_subarray_g36_x10lo.yaml`（A 行）再跑两个引擎，印“measured cell SNR 42.92 dB vs statistical 42.82 dB … difference +0.10 dB”；它说库代码没动，`e5e3549` → `0ff6a11` 它的指纹 3230 个值逐位相同。预期：

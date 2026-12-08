@@ -659,8 +659,8 @@ def render(t: dict | None = None) -> str:
         tp = r["two_paths"]
         if tp is None:
             w(f"{r['name']:34s} {r['limit']:>20s} {'—':>22s} {'—':>22s} {r['paths_delta_db'].value:+10.2f} dB {'':>10s} {'':>26s} {'':>9s}  "
-              f"fmcw_radar's own two engines (time - statistical), from its example 00 as printed: its default config, not row A's (the 3.5 dBi element at 40 dB "
-              f"on its own ADPLL; it prints no such line for row A's config)")
+              f"fmcw_radar's own two engines (time - statistical) on row A's config, from its example 00 as printed "
+              f"({A.provenance()['config'].rpartition('/')[2]}; on its default config, the 3.5 dBi element at 40 dB on its own ADPLL, {A.engines_difference_db('default').value:+.2f} dB)")
             continue
         w(f"{r['name']:34s} {r['limit']:>20s} {tp['closed_grid_db'].value:19.2f} dB {tp['sim_db'].value:19.2f} dB {r['paths_delta_db'].value:+10.2f} dB "
           f"{tp['straddle_db'].value:7.2f} dB {format(tp['range_read_m'], '.3f') + ' m, ' + format(tp['velocity_read_mps'], '+.2f') + ' m/s':>26s} "

@@ -6,9 +6,10 @@ Nothing is recomputed: every number is read out of the budget report that
 fmcw_radar#50): its radar with 10 dBi antennas, 36 dB of receive gain and the
 noise figure off the receiver's figure at that gain, on mmw60_trx's x10 LO
 file, which is the file every row of the table reads (``frontend.LO``).  The
-two engines' difference is out of its example 00 as printed (vendored), which
-is its default config, not row A's (since 0.2.37 a 3.5 dBi element at 40 dB on
-its own ADPLL); it prints no such line for row A's config.  A test holds every
+two engines' difference is out of its example 00 as printed (vendored): since
+0.2.39 (fmcw_radar#53) it prints a line for row A's config, read by the
+config's name, beside its default config's (since 0.2.37 a 3.5 dBi element at
+40 dB on its own ADPLL).  A test holds every
 cell of the table's row A equal to the report, item by item.
 
 Tags: the report's ``inputs`` carry their own (its ``config`` reads as this
@@ -81,11 +82,19 @@ def governing_tier() -> dict:
     return next(t for t in get("compliance.tiers") if t["tier"] == get("compliance.governing"))
 
 
-def engines_difference_db() -> Num:
-    """The time engine's cell SNR minus the statistical engine's, as fmcw_radar's example 00 prints it."""
+def engines_difference_db(config: str | None = None) -> Num:
+    """The time engine's cell SNR minus the statistical engine's on ``config`` (row A's, the report's, by default), as
+    fmcw_radar's example 00 prints it.  Since 0.2.39 (fmcw_radar#53) it prints a line per bundled config after its default
+    config's; the line is found by the config's name, never by its place.  ``config="default"`` reads the default
+    config's line, the one without a name."""
     text = EXAMPLE_00.read_text(encoding="utf-8")
-    m = re.search(r"measured cell SNR ([-\d.]+) dB vs statistical ([-\d.]+) dB expected on the grid.*?difference ([-+\d.]+) dB", text)
+    config = config or provenance()["config"]
+    pattern = (r"^\s+measured cell SNR ([-\d.]+) dB vs statistical ([-\d.]+) dB expected on the grid.*?difference ([-+\d.]+) dB$"
+               if config == "default" else
+               rf"^\s+{re.escape(config)}: measured cell SNR ([-\d.]+) dB vs statistical ([-\d.]+) dB expected on the grid.*?difference ([-+\d.]+) dB$")
+    m = re.search(pattern, text, flags=re.M)
     if not m:
-        raise ValueError("fmcw_radar's example 00 no longer prints the two engines' difference in the form read here")
-    return Num(float(m.group(3)), "derived", "fmcw_radar examples/expected/00_single_target_rd_map.txt: time engine - statistical engine",
+        raise ValueError(f"fmcw_radar's example 00 prints no two engines' difference for {config} in the form read here")
+    what = "its default config" if config == "default" else config
+    return Num(float(m.group(3)), "derived", f"fmcw_radar examples/expected/00_single_target_rd_map.txt ({what}): time engine - statistical engine",
                "dB", "assumed")
