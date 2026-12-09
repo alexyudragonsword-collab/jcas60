@@ -41,7 +41,16 @@ def test_row_a_equals_fmcw_radars_report_item_by_item(t):
     assert a["rule"] == A.get("compliance.rule") and a["range_window"] == A.get("radar.range_window")
     assert a["off_time_have_s"].value == A.governing_tier()["off_time_have_s"] and a["tier"] == A.governing_tier()["label"]
     assert a["leakage"] is None and A.get("leakage") is None
-    assert a["paths_delta_db"].value == 0.05                     # fmcw_radar's example 00 as printed (its default configuration: fmcw_radar#53)
+    # fmcw_radar's example 00 as printed, on row A's config since 0.2.39 (fmcw_radar#53); its default config's line beside it
+    assert a["paths_delta_db"].value == 0.10 and A.provenance()["config"] in a["paths_delta_db"].ref
+    assert A.engines_difference_db("default").value == 0.05
+
+
+def test_row_as_engine_difference_is_found_by_its_configs_name():
+    """The line is looked up by the config's name: a config example 00 does not print raises rather than falling back
+    on the default config's line (which is what the table read until fmcw_radar#53 was answered)."""
+    with pytest.raises(ValueError, match="no two engines' difference"):
+        A.engines_difference_db("configs/radar_60g_subarray_g36.yaml")
 
 
 def test_row_a_cells_not_in_the_report_are_derived_from_it_and_say_so(t):

@@ -60,8 +60,9 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``e5e3549bbaa327aaf1deb4266b48a0524212f882`` (0.2.38: its
-  noise figure can be read off the receiver's NF-vs-gain figure at the
+* ``fmcw_radar/`` -- fmcw_radar @ ``0ff6a112e1c283ef2f9d3502a2e28da6a21869b6`` (0.2.39: its
+  example 00 also prints the two engines' difference on row A's config,
+  fmcw_radar#53; 0.2.38: its noise figure can be read off the receiver's NF-vs-gain figure at the
   config's gain, ``frontend.nf_from: figure``, and it carries the three 10 dBi
   sub-array configs at 36 dB of gain this library asked for in
   fmcw_radar#50.  Since 0.2.37 its default antennas are one element's
@@ -88,9 +89,10 @@ Pins
     simulation puts in the receiver and the small-signal theory the closed
     form uses for the same thing),
   - ``examples/expected/00_single_target_rd_map.txt`` (its example 00 as
-    printed: the two engines' difference is read from it.  It runs on its
-    default config -- since 0.2.37 the 3.5 dBi element at 40 dB on its own
-    ADPLL -- not on row A's).
+    printed: the two engines' difference is read from it.  Since 0.2.39
+    (fmcw_radar#53) it prints that difference on row A's config too, after
+    its default config's -- since 0.2.37 the 3.5 dBi element at 40 dB on its
+    own ADPLL; row A's line is found by its config's name, not its place).
 
   fmcw_radar's budget report of its ``radar_60g_subarray_g36_x10lo.yaml``
   (row A: its 10 dBi sub-array radar at 36 dB of gain on the LO file every row

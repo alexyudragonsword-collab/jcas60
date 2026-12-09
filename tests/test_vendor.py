@@ -10,7 +10,7 @@ import vendor_check as V
 
 REPO = Path(__file__).resolve().parent.parent
 PINS = {"spec_sources": "7340e8eab1b32c35023e19c82a7e49b6e3aa05ff", "mmw60_trx": "442fabd99c16b0e6cfc4432d35fe64dc053dc515",
-        "fmcw_radar": "e5e3549bbaa327aaf1deb4266b48a0524212f882"}
+        "fmcw_radar": "0ff6a112e1c283ef2f9d3502a2e28da6a21869b6"}
 
 
 def test_every_vendored_file_names_its_upstream_at_a_full_sha():

@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@e5e3549bbaa327aaf1deb4266b48a0524212f882: src/fmcw_radar/processing/cfar.py
+# Vendored from fmcw_radar@0ff6a112e1c283ef2f9d3502a2e28da6a21869b6: src/fmcw_radar/processing/cfar.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """The simplest cell-averaging CFAR, in one and two dimensions.
 
