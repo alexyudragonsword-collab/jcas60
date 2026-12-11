@@ -4,6 +4,24 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-11 · table.build() 改成重放读数，不清缓存：测试不再依赖次序（ROADMAP 第 10 条；feat/table-build-keeps-setup）
+
+对着下一条的 O1–O4，全中：
+- **O1**：`table._retrace()`——清 `TRACE`，把 `frontend.shared`、`field.l_cef`、`config.setup` 的本体各跑一次只为留下读数，结果丢掉。重放出的 trace 80 条，键集合与每条的值同清缓存的写法。
+- **O2**：`pytest tests/test_rxarray.py tests/test_arrays.py`（原来红的次序）绿；其余测试绿。
+- **O3**：指纹 3423 个值，对入库的记录 0 处差别；示例期望输出逐字不变（测试里核）。不带 numbers-move。（这是并入速度扫描之前量的；并入 main 之后记录是 3759 个值，没有在本地重出，由 CI 的指纹作业与四个版本的测试核。）
+- **O4**：`test_laws.py::test_law2_building_the_table_hands_out_no_second_generation_of_the_set_up`：重放前后 `config.setup()` / `frontend.shared()` / `field.l_cef()` / `arrays.setup()` 各是同一个对象，前端、场、setup 自己的引用都在重放出的 trace 里，且都在表的 trace 里。break-check：把清缓存加回去 → 红（对象换了）；重放漏掉前端 → 红（trace 缺 NF 与本振两条）。
+- 顺带更正 `architecture-invariants.md` 铁律 2 一行里过期的一句（两个引擎之差 2026-12-08 起读 A 行配置上的）。
+- ROADMAP 第 10 条删掉，原第 11、12 条成第 10、11 条（里程碑 1 一节里两处“第 12 条”跟着改）。
+
+## 2026-12-11 · 预期：table.build() 不再把别人手里的 setup 换代（ROADMAP 第 10 条；feat/table-build-keeps-setup；跑之前写）
+
+`pytest tests/test_rxarray.py tests/test_arrays.py`（这个次序）下铁律 2 的一条测试红。不建表就能复现根因：`arrays.setup()` 之后执行 `table.build()` 开头那四行（清 `TRACE`、清 `config.setup` / `frontend.shared` / `field.l_cef` 三处缓存），阵列缓存着的前端 12 个字段里 11 个成了上一代对象（值与出处相同，`is` 不成立），`field` 也不是同一个。清缓存只为一件事：让 `TRACE` 里留下建表读过的每一条引用。预期：
+- **O1（改法）**：`build()` 不清缓存，清 `TRACE` 之后把三处的读数重放一遍（各调一次未缓存的本体，结果丢掉），对象不换代。重放出的 trace 与清缓存那种写法键、值相同（先量过：80 条，键集合与每条的值相同；次序不同，而 trace 只在排序后印、测试不看次序）。
+- **O2**：两个次序的阵列测试都绿；别的测试不动。
+- **O3**：指纹 3423 个值逐位相同，不带 numbers-move；四个示例期望输出逐字不变（示例 00 末尾的出处表同样 80 多条）。
+- **O4（守着它的测试）**：重放前后 `config.setup()`、`frontend.shared()`、`field.l_cef()`、`arrays.setup()` 各是同一个对象，重放出的引用都在表的 trace 里。break-check：把清缓存加回去 → 这条红；重放漏掉前端 → trace 少条目，红。
+- 铁律 2 说的“一个实例交给每一行”此前在建表之后对阵列不成立（数相同、对象不同）；这次改完才名副其实。结论的数不受影响。
 ## 2026-12-11 · C 行直达径在目标格的代价按目标速度扫了：跟读峰的那一格走（ROADMAP 第 9 条；feat/sync-velocity-sweep；numbers-move：只增）
 
 对着下一条的 V1–V5（四个数依次是无频偏 / 5 kHz / 50 kHz / 2.42 MHz）：

@@ -112,6 +112,25 @@ def test_law2_one_front_end_instance_serves_every_row(t):
         assert r["backoff_db"].value == fe.backoff_db(r["cap_dbm"]).value
 
 
+def test_law2_building_the_table_hands_out_no_second_generation_of_the_set_up(t):
+    """Until 2026-12-11 ``table.build()`` cleared the caches of the set-up, the front end and the field so that its trace
+    would hold their references.  Whoever held the first generation -- the arrays' cached set-up -- kept it: equal numbers
+    on other objects, law 2's one instance gone, and ``pytest tests/test_rxarray.py tests/test_arrays.py`` red in that
+    order only.  It reads them again instead, and nothing is replaced."""
+    from jcas60 import arrays, field
+
+    def held():
+        return config.setup(), frontend.shared(), field.l_cef(), arrays.setup()
+
+    before = held()
+    trace = dict(table._retrace())
+    assert all(now is was for now, was in zip(held(), before))
+    s, fe, lcef, element = before
+    assert s.fe is fe and s.field is lcef and element.field is lcef and element.fe.nf_db is fe.nf_db
+    # and the trace starts from the same references as when the caches were cleared: the front end's, the field's, the set-up's own
+    assert {fe.nf_db.ref, fe.pn_file.ref, s.carrier_hz.ref, s.rolloff.ref, "dmg.cef_golay_layout#gu512"} <= set(trace) <= set(t["trace"])
+
+
 def test_law2_row_a_ran_on_the_same_numbers():
     fe, s = frontend.shared(), config.setup()
     for mine, name in ((fe.tx_power_dbm, "tx_power_dbm"), (fe.tx_gain_dbi, "tx_gain_dbi"), (fe.rx_gain_dbi, "rx_gain_dbi"), (fe.nf_db, "nf_db"),
