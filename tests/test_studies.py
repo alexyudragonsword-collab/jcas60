@@ -632,6 +632,92 @@ def test_the_direct_paths_cost_in_the_targets_cell_goes_by_the_cell_the_target_i
     assert "its peak is read in cell 2" in text and "so its peak is in cell 1" not in text
 
 
+def test_law4_a_leftover_offset_puts_the_direct_paths_sidelobes_under_the_cfar(st):
+    """2026-12-11 (what was left of ROADMAP item 9).  The direct path with a carrier offset left on it, on the lags and
+    in the Doppler cells the table's CA-CFAR runs on.  Three readings, two roads each: its sidelobes over a cell's noise
+    (``budget.offset_sidelobes`` / the simulator's frame), the false alarms (a non-central chi-square over a raised
+    threshold / the CFAR counted on maps), what a slow target needs (``budget.cfar_pd_on_a_steady_level`` / counted)."""
+    lcef, trn = st["sync_cfar"]["fields"]
+    assert (lcef["read_lags_chips"], trn["read_lags_chips"]) == ([18, 118], [18, 246]) and lcef["target_lag_chips"] == trn["target_lag_chips"] == 29
+    assert (lcef["direct_over_noise_db"], trn["direct_over_noise_db"]) == (pytest.approx(64.64, abs=0.01), pytest.approx(79.41, abs=0.01))
+    khz = [0, 1, 2, 5, 10, 20, 50]
+    for f in (lcef, trn):
+        assert [r["cfo_hz"] / 1e3 for r in f["levels"]] == khz and f["allowed_db"] == pytest.approx(-5.87, abs=0.005)
+        # the level, lag by lag: the two roads within 0.02 dB wherever it matters; cells +-1 the window's 6.02 dB under
+        assert all(r["roads_db"] < 0.02 for r in f["levels"])
+        assert all(abs(r[k][0] - r[k][1]) < 0.02 for r in f["levels"] for k in ("at_target_db", "worst_db", "mean_db"))
+        assert all(r["beside_db"] == pytest.approx(f["beside_closed_db"], abs=0.005) for r in f["levels"]) and f["beside_closed_db"] == pytest.approx(-6.02, abs=0.005)
+        # the closed form's threshold offsets: the simulator run there sits on the level
+        found = [x for k in ("cell0", "beside") for x in f["thresholds_hz"][k].values() if x["hz"]]
+        assert len(found) >= 3 and all(abs(x["sim_over_db"]) < 0.01 for x in found)
+        cf = f["cfar"]
+        for r in cf["rows"]:
+            # cells a training ring off zero Doppler see nothing of it, at any offset
+            assert r["elsewhere"][0] == pytest.approx(cf["pfa_cell_closed"], rel=0.01) and r["elsewhere"][1] == pytest.approx(cf["pfa_cell_closed"], rel=0.15)
+            # wherever at least a hundred false alarms were counted the closed form is within 15 % of the count
+            for k in ("cell0", "beside"):
+                if r[k][1] * cf["cells"][k] >= 100:
+                    assert r[k][0] == pytest.approx(r[k][1], rel=0.15), (f["name"], r["cfo_hz"], k)
+        sl = f["slow"]
+        assert all(r["read_cell"] == 1 and r["lag_chips"] == 29 for r in sl["rows"]) and sl["velocity_mps"] == pytest.approx(1.192, abs=1e-3)
+        # without an offset: the table's own closed form, on both roads; with one: the two roads within 0.2 dB
+        assert sl["rows"][0]["need_db"] == pytest.approx([sl["need_table_db"]] * 2, abs=0.1)
+        assert all(abs(r["need_db"][0] - r["need_db"][1]) < 0.2 and abs(r["loss_db"][0] - r["loss_db"][1]) < 0.2 for r in sl["rows"])
+    at = lambda f: [r["at_target_db"][0] for r in f["levels"]]      # noqa: E731
+    assert at(lcef) == pytest.approx([-34.00, -22.86, -18.13, -11.06, -5.35, 0.50, 8.36], abs=0.02)
+    assert at(trn) == pytest.approx([-19.22, -8.10, -3.40, 3.47, 8.42, 10.93, 9.21], abs=0.02)
+    # the worst lag read: 95 chips on the L-CEF (3 dB over the target's lag), 91 on the TRN field (9 to 12 dB over it)
+    assert [r["worst_lag_chips"] for r in lcef["levels"]][2:] == [95] * 5 and [r["worst_lag_chips"] for r in trn["levels"]][1:] == [91] * 6
+    assert [r["worst_db"][0] for r in lcef["levels"]][3:] == pytest.approx([-8.08, -2.06, 3.96, 11.92], abs=0.02)
+    assert [r["worst_db"][0] for r in trn["levels"]] == pytest.approx([-4.59, 1.00, 6.98, 14.72, 19.99, 22.66, 21.04], abs=0.02)
+    # the offset that lifts a cell's floor by the 1 dB the table allows [kHz]: cell 0 / cells +-1, at the target's lag /
+    # at the worst lag read.  On the TRN field the worst lag is over it in cell 0 before any offset (the window's skirt)
+    kHz = lambda f: [f["thresholds_hz"][k][w]["hz"] / 1e3 for k in ("cell0", "beside") for w in ("at_target", "worst")]      # noqa: E731
+    assert kHz(lcef) == pytest.approx([9.40, 6.45, 19.19, 12.90], abs=0.01) and kHz(trn) == pytest.approx([1.41, 0.0, 3.23, 0.91], abs=0.01)
+    assert trn["thresholds_hz"]["cell0"]["worst"]["sim_over_db"] == pytest.approx(1.28, abs=0.01)
+    # false alarms a cell over the lags read, closed (design 1e-4, 1.2e-4 a cell without the direct path)
+    rates = lambda f, k: [r[k][0] for r in f["cfar"]["rows"]]      # noqa: E731
+    assert rates(lcef, "cell0") == pytest.approx([1.20e-4, 1.21e-4, 1.25e-4, 1.53e-4, 3.22e-4, 2.72e-3, 1.02e-1], rel=0.02)
+    assert rates(lcef, "beside")[3:] == pytest.approx([1.26e-4, 1.46e-4, 2.62e-4, 2.78e-3], rel=0.02)
+    assert rates(trn, "cell0") == pytest.approx([1.20e-4, 3.48e-4, 4.05e-3, 6.93e-2, 1.47e-1, 1.96e-1, 1.65e-1], rel=0.02)
+    assert rates(trn, "beside") == pytest.approx([1.18e-4, 1.43e-4, 2.82e-4, 4.88e-3, 2.81e-2, 4.53e-2, 3.48e-2], rel=0.02)
+    # at one lag every map alarms: the TRN field's cell 0 at lag 165 with 5 kHz left
+    five = trn["cfar"]["rows"][3]
+    assert five["cell0_worst"]["lag_chips"] == 165 and five["cell0_worst"]["rate"] == pytest.approx([1.0, 1.0], abs=0.002) and five["beside_worst"]["rate"] == pytest.approx([0.27, 0.25], abs=0.03)
+    assert five["at_target_closed"] == pytest.approx([2.20e-2, 1.31e-3], rel=0.02)
+    # what the target on cell 1 needs more than without an offset, closed [dB]: the ring's rise is the small part of it
+    loss = lambda f: [r["loss_db"][0] for r in f["slow"]["rows"]]      # noqa: E731
+    assert loss(lcef) == pytest.approx([0.0, 0.001, 0.003, 0.018, 0.068, 0.257, 1.286], abs=0.005) and loss(trn) == pytest.approx([0.0, 0.033, 0.102, 0.483, 1.291, 1.985, 1.489], abs=0.005)
+    assert [r["ring_db"] for r in trn["slow"]["rows"]] == pytest.approx([0.006, 0.010, 0.019, 0.077, 0.233, 0.410, 0.282], abs=0.002)
+    text = studies.render(st)
+    assert "== 15. row C: the direct path with a carrier offset left on it" in text and "already without an offset" in text
+
+
+def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend():
+    """``offset_sidelobes`` without an offset is the path itself; ``cfar_pd_on_a_steady_level`` with nothing steady in the
+    map is fmcw_radar's ``cfar_pd``."""
+    import numpy as np
+
+    from jcas60 import budget as B, config
+    from jcas60.vendor.fmcw_radar.processing import cfarstats
+    s = config.setup()
+    sb = s.bistatic
+    for field, own_db in ((s.field, -0.0115), (s.trn_field, -13.93)):
+        assert abs(B.offset_sidelobes(sb, field, 0.0, [0])[0]) == pytest.approx(1.0, abs=1e-12)
+        # 50 kHz turns the chips inside a packet: nothing on the L-CEF's 1024 chips, past the first null of the TRN field's 46080
+        assert 20 * math.log10(abs(B.offset_sidelobes(sb, field, 5e4, [0])[0])) == pytest.approx(own_db, abs=0.005)
+        # inside the zero-sidelobe zone, without an offset, only the window's skirt is left
+        inside = np.abs(B.offset_sidelobes(sb, field, 0.0, np.arange(30, field.zero_sidelobe_chips - 10)))
+        assert inside.max() < 1e-4
+    stats = B.cfar_statistics(sb, 1e-4)
+    for snr_db in (8.0, 12.0, 14.0):
+        assert B.cfar_pd_on_a_steady_level(snr_db, stats) == pytest.approx(float(cfarstats.cfar_pd(snr_db, stats)[0]), abs=1e-4)
+    # a level in the cell at any phase costs detections near Pd 0.9.  A ring 1 dB up costs less than 1 dB of SNR: the
+    # threshold is 1 dB up and the cell's own noise is not
+    assert B.cfar_pd_on_a_steady_level(12.0, stats, level=1.0) < B.cfar_pd_on_a_steady_level(12.0, stats) - 0.02
+    assert B.cfar_pd_on_a_steady_level(12.0, stats) + 0.01 < B.cfar_pd_on_a_steady_level(13.0, stats, ring=10 ** 0.1 - 1) < B.cfar_pd_on_a_steady_level(13.0, stats) - 0.01
+
+
 def test_a_reading_of_0_db_prints_the_same_on_every_platform():
     """The data-ahead table's 0 dB cells are the target's own peak, ~1e-13 dB either side of 0 depending on the FFT
     build: on Python 3.10 / numpy 2.2.6 it printed 0.0 where 3.13 / numpy 2.5.3 printed -0.0 (PR #27's first CI run)."""

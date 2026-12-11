@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Example 01: fourteen questions the comparison table raises (the ROADMAP's list, in its order).
+"""Example 01: fifteen questions the comparison table raises (the ROADMAP's list, in its order).
 
 1. The receiver's compression is computed at the ADC's two samples a chip:
    what is it in continuous time, and how much rides on the limiter's knee?
@@ -18,10 +18,12 @@
 12. The limiter's knee from two measured 60 GHz compression curves.
 13. The standard's long TRN subfield (TRN_BL = 256).
 14. The bistatic exchange as the 802.11bf entry has it.
+15. The bistatic direct path with a carrier offset left on it, under the
+    table's CFAR: its sidelobes, the false alarms, what a slow target needs.
 
     python examples/01_receiver_and_window.py
 
-About 170 s.  ``tools/example_drift.py`` compares the output with
+About 200 s.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/01_receiver_and_window.txt``.
 """
 import sys
