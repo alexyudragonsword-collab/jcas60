@@ -513,15 +513,24 @@ def sensitivity(s: Setup, reading: R.Reading, pfa: float) -> list:
     return [(what, d, base + d, note) for what, d, note in rows]
 
 
+def _retrace() -> dict:
+    """Start the trace over and read the set-up's references into it again, without replacing a cached object.
+
+    The trace has to hold every reference the table reads, and the set-up, the front end and the field are cached:
+    read before the trace was cleared, they would be missing from it.  Clearing their caches instead (as this did
+    until 2026-12-11) gave the table a second generation of objects while whoever held the first -- the arrays' cached
+    set-up -- kept it: the same numbers, but no longer law 2's one instance, and which generation a test saw went by
+    the order the test files ran in.  So each body is run once more for its reads and what it returns is dropped."""
+    from . import field as _field
+    S.TRACE.clear()
+    for cached in (FE.shared, _field.l_cef, setup):
+        cached.__wrapped__()
+    return S.TRACE
+
+
 @lru_cache(maxsize=1)
 def build() -> dict:
-    S.TRACE.clear()
-    for cached in (setup,):
-        cached.cache_clear()
-    from . import field as _field
-    from . import frontend as _frontend
-    _frontend.shared.cache_clear()
-    _field.l_cef.cache_clear()
+    _retrace()
     s = setup()
     bench = _Bench(s)
     a = row_a()

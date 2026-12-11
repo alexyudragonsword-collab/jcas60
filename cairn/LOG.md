@@ -4,6 +4,16 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-11 · table.build() 改成重放读数，不清缓存：测试不再依赖次序（ROADMAP 第 10 条；feat/table-build-keeps-setup）
+
+对着下一条的 O1–O4，全中：
+- **O1**：`table._retrace()`——清 `TRACE`，把 `frontend.shared`、`field.l_cef`、`config.setup` 的本体各跑一次只为留下读数，结果丢掉。重放出的 trace 80 条，键集合与每条的值同清缓存的写法。
+- **O2**：`pytest tests/test_rxarray.py tests/test_arrays.py`（原来红的次序）绿；其余测试绿。
+- **O3**：指纹 3423 个值，对入库的记录 0 处差别；示例期望输出逐字不变（测试里核）。不带 numbers-move。
+- **O4**：`test_laws.py::test_law2_building_the_table_hands_out_no_second_generation_of_the_set_up`：重放前后 `config.setup()` / `frontend.shared()` / `field.l_cef()` / `arrays.setup()` 各是同一个对象，前端、场、setup 自己的引用都在重放出的 trace 里，且都在表的 trace 里。break-check：把清缓存加回去 → 红（对象换了）；重放漏掉前端 → 红（trace 缺 NF 与本振两条）。
+- 顺带更正 `architecture-invariants.md` 铁律 2 一行里过期的一句（两个引擎之差 2026-12-08 起读 A 行配置上的）。
+- ROADMAP 第 10 条删掉，原第 11、12 条成第 10、11 条（里程碑 1 一节里两处“第 12 条”跟着改）。
+
 ## 2026-12-11 · 预期：table.build() 不再把别人手里的 setup 换代（ROADMAP 第 10 条；feat/table-build-keeps-setup；跑之前写）
 
 `pytest tests/test_rxarray.py tests/test_arrays.py`（这个次序）下铁律 2 的一条测试红。不建表就能复现根因：`arrays.setup()` 之后执行 `table.build()` 开头那四行（清 `TRACE`、清 `config.setup` / `frontend.shared` / `field.l_cef` 三处缓存），阵列缓存着的前端 12 个字段里 11 个成了上一代对象（值与出处相同，`is` 不成立），`field` 也不是同一个。清缓存只为一件事：让 `TRACE` 里留下建表读过的每一条引用。预期：

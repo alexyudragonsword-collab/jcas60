@@ -4,6 +4,12 @@
 
 ## 未发布
 
+### 建表不再把缓存着的 setup 换代（2026-12-11）
+- `pytest tests/test_rxarray.py tests/test_arrays.py`（这个次序）下铁律 2 的一条测试红：`table.build()` 为了让 trace 留下 setup、前端与场读过的引用，清它们三处的缓存；先一步缓存下来的 `arrays.setup()` 手里就是上一代对象（前端 12 个字段里 11 个，数与出处相同，`is` 不成立）。CI 按文件名次序跑碰不到。
+- 改成清 trace 之后把三处的读数重放一遍（`table._retrace()`：各调一次未缓存的本体，结果丢掉），对象不换。trace 的 80 条键、值与原来相同。
+- 守着它的测试：`test_law2_building_the_table_hands_out_no_second_generation_of_the_set_up`。
+- 数不动：指纹逐位相同，示例期望输出逐字不变。ROADMAP 第 10 条删掉，其后重排。
+
 ### fmcw_radar 重新 pin 到 0ff6a11：A 行的引擎之差读它自己配置的（2026-12-08）
 - fmcw_radar#53 的答复（它的 #54，0.2.39）：它的示例 00 在 A 行配置 `radar_60g_subarray_g36_x10lo.yaml` 上也印两个引擎之差。pin `e5e3549` → `0ff6a11`；7 个 vendored 模块正文不变，三份报告除出处 SHA 外逐位相同。
 - 表 §3 A 行“两条路”那一格 +0.05 → **+0.10 dB**（时域 42.92 对统计 42.82 dB），不再标“默认配置，不是 A 行的”；默认配置的 +0.05 dB 印在旁边。按配置名找那一行，找不到就报错。
