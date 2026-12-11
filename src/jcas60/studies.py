@@ -455,6 +455,72 @@ def _sync_rows(s, bench, sim, field, eirp) -> dict:
             "direct_over_target_db": direct.value - link.p_rx_dbm.value, "rounding_dbc": floor}
 
 
+def _sync_sweep(s, bench, sim, field, eirp) -> dict:
+    """The target's speed swept across the burst's Doppler cells (``sync_target_cells``, and the table's own speed): the
+    direct path alone, read at the cell the target's peak is in, against the target's own peak at that speed.
+
+    Two things make the answer, and each has its own closed form beside the simulation.  The direct path stands still
+    from packet to packet, so at the target's delay it is in cell 0 and, under the slow-time window, in the cells
+    beside it at the window's response (``budget.doppler_response``) and in no other.  The target's peak is read in the
+    nearest cell and is lower off its centre by the same response at the fraction of a cell it is off."""
+    link = B.link(s, "bistatic", eirp, field=field)
+    direct = T.strong_path_dbm(s, "bistatic", eirp)
+    g, tgt0, st = bench.paths("bistatic", link, direct.value)
+    m = int(s.n_packets.value)
+    mid, j0, span = m // 2, int(round(g.delay_s * sim.fs)) - sim.lag_lo, 2 * sim.osr
+    per_mps = g.path_rate(1.0) / s.wavelength_m * m * s.interval_s.value        # Doppler cells a m/s along the bisector
+    offsets = [0.0] + [float(c) for c in S.raw(KEY + "#cfo_hz")]
+    alone = {c: sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd for c in offsets}
+    floor = sim.rounding_dbc + direct.value - link.p_rx_dbm.value               # as in ``_sync_rows``
+
+    def target(cells):
+        """The target's own map at ``cells`` from zero (the receiver is linear: the map with both less the direct
+        path's), the cell its peak is in and the peak's power."""
+        v = cells / per_mps
+        _, tgt, _ = bench.paths("bistatic", link, direct.value, velocity=v)
+        own = np.abs(sim.frame([tgt, st], bench.options("bistatic", noise=False), 0).rd - alone[0.0]) ** 2
+        i, dj = np.unravel_index(int(np.argmax(own[:, j0 - span: j0 + span + 1])), (m, 2 * span + 1))
+        return v, tgt.path_rate_mps, int(i), j0 - span + int(dj), float(own[i, j0 - span + int(dj)])
+
+    ref_cell = float(S.raw(KEY + "#sync_reference_cell"))
+    _, ref_rate, _, j_ref, ref = target(ref_cell)
+    table_cells = abs(sim.doppler_bin(tgt0.path_rate_mps) - mid)
+    rows = []
+    for cells in sorted({*(float(c) for c in S.raw(KEY + "#sync_target_cells")), table_cells}):
+        v, rate, i, j, peak = target(cells)
+        off = cells - round(cells)
+        rows.append({"cells": cells, "velocity_mps": v, "read_cell": abs(i - mid), "the_tables": cells == table_cells,
+                     "peak_closed_db": db(float(B.doppler_response([off], s.doppler_window, m)[0]))
+                     + B.inpacket_loss_db(s, field, rate) - B.inpacket_loss_db(s, field, ref_rate),
+                     "peak_sim_db": db(peak / ref),
+                     "direct_dbc": [max(db(float(abs(alone[c][i, j]) ** 2) / peak + 1e-300), floor) for c in offsets]})
+    # the direct path alone across the cells, at the reference target's delay: cell 0 against that target's peak, the
+    # cell beside it against cell 0, and the two after the window's last filled cell against the same peak (what an
+    # exact null leaves is the arithmetic's, so it is kept as the rounding bound like every such level)
+    clear = next(k for k in range(1, mid) if float(B.doppler_response([float(k)], s.doppler_window, m)[0]) < 1e-20)
+    # against the thermal noise of a cell the direct path's level does not go by the target: the budget's noise, under a
+    # target on a cell's centre (the table's target on the grid, less what its place between two cells takes off it)
+    snr_ref = link.snr_grid_db.value - next(r["peak_closed_db"] for r in rows if r["the_tables"])
+    by_cell = []
+    for c in offsets:
+        p = np.abs(alone[c][:, j_ref]) ** 2
+        zero = db(float(p[mid]) / ref + 1e-300)
+        filled = [db(float(max(p[mid - k], p[mid + k])) / float(p[mid]) + 1e-300) if zero > floor else None for k in range(1, clear)]
+        by_cell.append({"cfo_hz": c, "cell0_dbc": max(zero, floor), "filled_db": filled,
+                        "over_noise_db": [zero + x + snr_ref if zero > floor else None for x in [0.0] + [x or 0.0 for x in filled]],
+                        "clear_dbc": [max(db(float(max(p[mid - k], p[mid + k])) / ref + 1e-300), floor) for k in (clear, clear + 1)]})
+    filled_closed = [db(float(B.doppler_response([float(k)], s.doppler_window, m)[0])) for k in range(1, clear)]
+    worst = []
+    for n, c in enumerate(offsets):
+        per_cell = {}
+        for r in rows:
+            if r["read_cell"] not in per_cell or r["direct_dbc"][n] > per_cell[r["read_cell"]]["dbc"]:
+                per_cell[r["read_cell"]] = {"dbc": r["direct_dbc"][n], "cells": r["cells"], "velocity_mps": r["velocity_mps"]}
+        worst.append({"cfo_hz": c, "by_read_cell": per_cell})
+    return {"rows": rows, "offsets_hz": offsets, "by_cell": by_cell, "filled_closed_db": filled_closed, "clear_from_cell": clear, "rounding_dbc": floor, "reference_cell": ref_cell,
+            "cell_mps": 1.0 / per_mps, "snr_reference_db": snr_ref, "worst": worst}
+
+
 def bistatic_sync(s, bench) -> dict:
     """What the carrier offset left between the two devices does: to the target (its loss inside a packet, both
     roads), and to the direct path, whose range sidelobes it raises on the zero-Doppler row -- which the target's
@@ -467,7 +533,8 @@ def bistatic_sync(s, bench) -> dict:
         spread = _sync_rows(sb, bench, bench.sim_for(field), field, eirp)      # the same packets' field, a packet every 100 us
         for r, r0 in zip(on["rows"], spread["rows"]):
             r["direct_at_target_spread_dbc"] = r0["direct_at_target_dbc"]
-        out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"], "rounding_dbc": spread["rounding_dbc"]}})
+        out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"], "rounding_dbc": spread["rounding_dbc"]},
+                    "sweep": _sync_sweep(sb, bench, bench.sim_for(field, "bistatic"), field, eirp)})
     return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0}
 
 
@@ -938,9 +1005,40 @@ def render(t: dict | None = None) -> str:
     w("  between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, "
       "the offset added to the target's own Doppler")
     w(f"  the direct path ({f0['direct_over_target_db']:.1f} dB over the target) pays too: the offset turns its chips inside a packet, the pair no longer cancels, and its range sidelobes stand on the zero-Doppler row.  "
-      f"A path that stands still fills the Doppler cells 0 and +-1 under the {s.doppler_window} window and no other.  On the exchange's burst the target is {f0['target_bins']:.2f} cells from zero, so its peak is in cell 1; "
+      f"A path that stands still fills the Doppler cells 0 and +-1 under the {s.doppler_window} window and no other.  On the exchange's burst the target is {f0['target_bins']:.2f} cells from zero and its peak is read in cell "
+      f"{round(f0['target_bins'])}: {'one of those three' if round(f0['target_bins']) <= 1 else 'the first cell clear of them, by where this frame length puts the grid and not by a margin (the sweep below moves the target)'}; "
       f"with a packet every {s.interval_s.value * 1e6:g} us it was {f0['spread']['target_bins']:.2f} cells off, clear of all three.  "
       "The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)")
+    sw0 = f0["sweep"]
+    khz = [f"{c / 1e3:g} kHz" if c else "no offset" for c in sw0["offsets_hz"]]
+    w(f"  the target's speed swept across the burst's Doppler cells (one cell is {sw0['cell_mps']:.2f} m/s along the bisector): the direct path alone in the cell the target's peak is read in, "
+      f"against the target's own peak at that speed (one frame, no noise)")
+    for f in sy["fields"]:
+        sw = f["sweep"]
+        dbc = lambda v, bound=sw["rounding_dbc"]: "nothing (rounding)" if v <= bound else f"{v:.1f} dBc"      # noqa: E731
+        w(f"  {f['name']}:")
+        w(f"{'target [cells]':>18s} {'[m/s]':>8s} {'':>14s} {'peak read in cell':>18s} {'peak against a target on cell ' + format(sw['reference_cell'], 'g') + ': closed':>40s} {'simulated':>10s} "
+          + " ".join(f"{k:>20s}" for k in khz))
+        mark = "(the table's)"
+        for r in sw["rows"]:
+            w(f"{r['cells']:18.2f} {r['velocity_mps']:8.2f} {mark if r['the_tables'] else '':>14s} {r['read_cell']:18d} {_no_signed_zero(r['peak_closed_db'], 2):37.2f} dB {_no_signed_zero(r['peak_sim_db'], 2):7.2f} dB "
+              + " ".join(f"{dbc(v):>20s}" for v in r["direct_dbc"]))
+        seen, clear = [b for b in sw["by_cell"] if b["filled_db"][0] is not None], sw["clear_from_cell"]
+        gone = all(x <= sw["rounding_dbc"] for b in sw["by_cell"] for x in b["clear_dbc"])
+        w("      the direct path alone at that delay, in cell 0: " + " / ".join(dbc(b["cell0_dbc"]) for b in sw["by_cell"]) + f" of the target on cell {sw['reference_cell']:g}; in cell 1 "
+          + " / ".join(f"{b['filled_db'][0]:.2f}" for b in seen) + f" dB under that (the window: {sw['filled_closed_db'][0]:.2f} dB); in cells {clear} and {clear + 1} "
+          + ("nothing (rounding), as the window says" if gone else "NOT nothing: " + " / ".join(dbc(b["clear_dbc"][0]) for b in sw["by_cell"])))
+        w(f"      against the thermal noise of a cell (a target on a cell's centre is {sw['snr_reference_db']:.2f} dB over it; the direct path's level there does not go by the target): "
+          + "; ".join(f"cell {k} " + " / ".join(f"{b['over_noise_db'][k]:+.1f}" for b in seen) + " dB" for k in range(clear)))
+        one, zero = ([x["by_read_cell"].get(k) for x in sw["worst"]] for k in (1, 0))
+        w(f"      the worst of the targets read in cell 1 (at {one[0]['cells']:g} cells, {one[0]['velocity_mps']:.2f} m/s): " + " / ".join(dbc(x["dbc"]) for x in one)
+          + ".  "
+          + f"A target read in cell 0 (at {zero[0]['cells']:g} cells, {zero[0]['velocity_mps']:.2f} m/s): " + " / ".join(dbc(x["dbc"]) for x in zero)
+          + f".  From cell {clear} on (past {(clear - 0.5) * sw['cell_mps']:.2f} m/s) the direct path leaves nothing, whatever the offset")
+    edge = sw0["clear_from_cell"] - 0.5
+    w(f"  what the sweep says: the cost is to targets within {edge:g} cells of zero Doppler, and it is set by the offset left, not by the cell -- the table's target clears it by "
+      f"{f0['target_bins'] - edge:.2f} of a cell.  Not swept: the target's range (the direct path's sidelobes differ from one delay to the next), approaching targets (the window is symmetric), "
+      "a static reflector at the target's own range")
     w("")
     rw = t["window"]
     w(f"== 9. the range window: the table's ({rw['the_tables']}; row A's is {rw['window']}) across the occupied band, after the matched filter, and the other choice beside ==")
