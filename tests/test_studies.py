@@ -293,7 +293,7 @@ def test_on_the_exchanges_burst_the_target_reads_on_hanns_null_for_the_direct_pa
     target, then leaves only the rounding bound in the target's cell, whatever carrier offset is left: the offset turns
     its chips inside a packet, but between packets it stays on zero Doppler.  That is where the grid fell, not a cost
     gone: on 2 units (28.78 us, 1.29 cells, read in cell 1) the same columns read -78.6 dBc without an offset and
-    -48.6 / -28.4 / +0.9 dBc (L-CEF), -48.7 / -45.3 / -27.1 dBc (TRN field) at 5 / 50 / 2420 kHz (ROADMAP item 9).
+    -48.6 / -28.4 / +0.9 dBc (L-CEF), -48.7 / -45.3 / -27.1 dBc (TRN field) at 5 / 50 / 2420 kHz (cairn/comparison-table.md, the table under the 2026-12-05 correction).
     Spread out at a packet every 100 us the target is in cell 4, where a static path leaves nothing either."""
     lcef, trn = st["sync"]["fields"]
     for f in (lcef, trn):
@@ -585,6 +585,51 @@ def test_the_frame_that_comes_back_has_margin():
     ex = studies.build()["exchange"]["reply"]
     assert ex["mcs"] == 1 and ex["sensitivity_dbm"] == -68.0
     assert [(r["reading"], round(r["level_dbm"], 1), round(r["margin_db"], 1)) for r in ex["readings"]] == [("communication limit", -50.1, 17.9), ("radar limit", -52.1, 15.9)]
+
+
+def test_the_direct_paths_cost_in_the_targets_cell_goes_by_the_cell_the_target_is_read_in(st):
+    """ROADMAP item 9, 2026-12-11.  The table's target (1.68 cells) is read in cell 2, the window's null for a path that
+    stands still; a target within 1.5 cells of zero is not.  Each half has two roads: the direct path across the cells
+    is the slow-time window's response, and the target's peak off a cell's centre is the same response."""
+    cells = (0.25, 0.75, 1.0, 1.25, 1.45, 1.55, 2.0, 2.45)
+    for f in st["sync"]["fields"]:
+        sw = f["sweep"]
+        rows = {round(r["cells"], 2): r for r in sw["rows"]}
+        assert [rows[c]["read_cell"] for c in cells] == [0, 1, 1, 1, 1, 2, 2, 2] and sw["cell_mps"] == pytest.approx(1.192, abs=1e-3)
+        table = next(r for r in sw["rows"] if r["the_tables"])
+        assert table["cells"] == pytest.approx(1.678, abs=1e-3) and table["read_cell"] == 2 and table["velocity_mps"] == pytest.approx(2.0)
+        # what the section's own table reads at the table's speed is this sweep's row: one reading, not two
+        assert table["direct_dbc"] == pytest.approx([f["direct_clean_dbc"]] + [r["direct_at_target_dbc"] for r in f["rows"]], abs=1e-9)
+        # law 4, the target: off a cell's centre by 0.25 / 0.45 of a cell it is 0.35 / 1.15 dB lower, both roads
+        assert all(abs(r["peak_closed_db"] - r["peak_sim_db"]) < 0.06 for r in sw["rows"])
+        assert (rows[1.25]["peak_closed_db"], rows[1.45]["peak_closed_db"]) == (pytest.approx(-0.35, abs=0.006), pytest.approx(-1.15, abs=0.01))
+        # law 4, the direct path: in cell 1 it is the window's -6.02 dB under cell 0 at every offset, and nothing past it
+        assert sw["filled_closed_db"] == [pytest.approx(-6.02, abs=0.005)] and sw["clear_from_cell"] == 2
+        for b in sw["by_cell"]:
+            assert b["filled_db"] == [pytest.approx(sw["filled_closed_db"][0], abs=0.005)] and b["clear_dbc"] == [sw["rounding_dbc"]] * 2
+        assert all(v == sw["rounding_dbc"] for r in sw["rows"] if r["read_cell"] >= 2 for v in r["direct_dbc"])
+        assert all(v > sw["rounding_dbc"] + 50 for r in sw["rows"] if r["read_cell"] <= 1 for v in r["direct_dbc"])
+        # a target in cell 0 is on the direct path's own row: the 6.02 dB back, and its own straddle
+        assert [a - b for a, b in zip(rows[0.25]["direct_dbc"], rows[1.0]["direct_dbc"])] == pytest.approx([6.02 - rows[0.25]["peak_sim_db"]] * 4, abs=0.01)
+    lcef, trn = ({round(r["cells"], 2): r["direct_dbc"] for r in f["sweep"]["rows"]} for f in st["sync"]["fields"])
+    # no offset / 5 kHz / 50 kHz / 2.42 MHz.  On 2 TRN units the table's target sat at 1.29 cells and read -78.6 / -48.6
+    # / -28.4 / +0.9 (L-CEF) and -48.7 / -45.3 / -27.1 (TRN field, with an offset)
+    assert lcef[1.0] == pytest.approx([-79.1, -49.1, -28.8, 0.4], abs=0.06) and trn[1.0] == pytest.approx([-79.1, -49.3, -42.7, -28.6], abs=0.06)
+    assert lcef[1.45] == pytest.approx([-77.9, -47.9, -27.7, 1.6], abs=0.06) and trn[1.45] == pytest.approx([-77.9, -48.2, -41.6, -27.5], abs=0.06)
+    assert lcef[0.25] == pytest.approx([-72.7, -42.7, -22.4, 6.8], abs=0.06) and trn[0.25] == pytest.approx([-72.7, -42.9, -36.3, -22.2], abs=0.06)
+    # against the thermal noise of a cell the direct path's level does not go by the target (cell 0, cell 1; offsets as
+    # above).  With 5 kHz left the L-CEF's is far under the noise; the TRN field's is over it in cell 0 and 5 dB under in cell 1
+    want = ([[-43.6, -49.6], [-13.6, -19.6], [6.7, 0.65], [35.9, 29.9]], [[-28.8, -34.8], [0.97, -5.05], [7.5, 1.5], [21.6, 15.6]])
+    for f, per_offset, ref in zip(st["sync"]["fields"], want, (29.47, 44.24)):
+        sw = f["sweep"]
+        assert sw["snr_reference_db"] == pytest.approx(ref, abs=0.01)      # row C on the grid (28.88 / 43.66 dB) and the 0.59 dB its target loses between two cells
+        for b, w in zip(sw["by_cell"], per_offset):
+            assert b["over_noise_db"] == pytest.approx(w, abs=0.06)
+            assert b["over_noise_db"][0] - b["over_noise_db"][1] == pytest.approx(6.02, abs=0.001)
+        one = [x["by_read_cell"][1] for x in sw["worst"]]
+        assert all(x["cells"] == 1.45 for x in one)
+    text = studies.render(st)
+    assert "its peak is read in cell 2" in text and "so its peak is in cell 1" not in text
 
 
 def test_a_reading_of_0_db_prints_the_same_on_every_platform():
