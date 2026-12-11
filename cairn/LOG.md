@@ -4,6 +4,15 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-11 · 预期：table.build() 不再把别人手里的 setup 换代（ROADMAP 第 10 条；feat/table-build-keeps-setup；跑之前写）
+
+`pytest tests/test_rxarray.py tests/test_arrays.py`（这个次序）下铁律 2 的一条测试红。不建表就能复现根因：`arrays.setup()` 之后执行 `table.build()` 开头那四行（清 `TRACE`、清 `config.setup` / `frontend.shared` / `field.l_cef` 三处缓存），阵列缓存着的前端 12 个字段里 11 个成了上一代对象（值与出处相同，`is` 不成立），`field` 也不是同一个。清缓存只为一件事：让 `TRACE` 里留下建表读过的每一条引用。预期：
+- **O1（改法）**：`build()` 不清缓存，清 `TRACE` 之后把三处的读数重放一遍（各调一次未缓存的本体，结果丢掉），对象不换代。重放出的 trace 与清缓存那种写法键、值相同（先量过：80 条，键集合与每条的值相同；次序不同，而 trace 只在排序后印、测试不看次序）。
+- **O2**：两个次序的阵列测试都绿；别的测试不动。
+- **O3**：指纹 3423 个值逐位相同，不带 numbers-move；四个示例期望输出逐字不变（示例 00 末尾的出处表同样 80 多条）。
+- **O4（守着它的测试）**：重放前后 `config.setup()`、`frontend.shared()`、`field.l_cef()`、`arrays.setup()` 各是同一个对象，重放出的引用都在表的 trace 里。break-check：把清缓存加回去 → 这条红；重放漏掉前端 → trace 少条目，红。
+- 铁律 2 说的“一个实例交给每一行”此前在建表之后对阵列不成立（数相同、对象不同）；这次改完才名副其实。结论的数不受影响。
+
 ## 2026-12-08 · fmcw_radar 重新 pin 到 0ff6a11，A 行那一格读它自己配置的引擎之差（#53；feat/fmcw-repin-0ff6a11；numbers-move）
 
 对着下一条的 R1–R4，全中：
