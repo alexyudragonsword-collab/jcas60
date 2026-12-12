@@ -1,4 +1,4 @@
-# Vendored from mmw60_trx@442fabd99c16b0e6cfc4432d35fe64dc053dc515: src/mmw60/data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml
+# Vendored from mmw60_trx@80cdf70e3de39bab5f6981e6f465602f77a8af23: src/mmw60/data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # pllsim clock phase-noise profile
 # l_dbc_hz is the total L(f) = S_phi/2 of the linear model in dBc/Hz;

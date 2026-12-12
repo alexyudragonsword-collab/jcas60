@@ -1,4 +1,4 @@
-# Vendored from mmw60_trx@442fabd99c16b0e6cfc4432d35fe64dc053dc515: src/mmw60/data/spec/survey.yaml
+# Vendored from mmw60_trx@80cdf70e3de39bab5f6981e6f465602f77a8af23: src/mmw60/data/spec/survey.yaml
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # 本库自己的数字表（铁律 5）—— 本库的取舍（assumed）、本库的产出（derived）与 3 条留下的 survey。
 #
@@ -170,6 +170,13 @@ entries:
     source: assumed
     cite: "本库"
     note: "网格判定'能'的口径：损伤 EVM 底板要低于该 MCS 的 TX EVM 要求（wifitrx link/mcs.py tx_evm_limit_db）3 dB，给热噪声留余量。"
+
+  assumed.cal_td_packets:
+    value: 12
+    unit: packets
+    source: assumed
+    cite: "本库 compare.calibrated_td；tools/diag_a3_readings_sign.py 的读数（2026-12-10）"
+    note: "同台表里 be 行在校准过的链上读时域 EVM 时平均的包数（每包 16 个符号，按功率平均）。一个包的读数在 56 个音的基准上包间散 0.45–0.95 dB（12 个包的最小到最大），996 个音的基准散 0.22–0.48 dB；2026-12-10 之前只读第一个包，它在五个 11ac 行上都是 12 个里最差的。12 个包的均值的标准误（各包线性 EVM 的样本标准差除以 √12，换成 dB；同台表 18 行，2026-12-10 实测）：11ac 基准 0.034–0.072 dB，11be 基准 0.018–0.036 dB；解码器上限的档位边界离各行 0.34 dB 以上（2.56 GHz 那行除外，它加上 GI 外 ISI 后离 MCS6 的线 0.01 dB，标 MCS5–6）。示例 04 §1b 把第一个包的读数与各包的范围并排印出来作灵敏度行。未校准的时域列（td_evm_db）仍读一个包（ROADMAP A3）。"
 
   assumed.dpd_rate_over_bw:
     value: 4.0
@@ -657,3 +664,11 @@ entries:
     source: assumed
     cite: "本库；mmw60.calcheck.run_cal_ay"
     note: "在 ay 的链（2.16 GHz、5.28 GS/s）上跑 wifitrx 校准序列用的评分波形：wifitrx 的序列要一个带标准导频的 OFDM 波形，且采样率 = 带宽 × 整数过采样。2.16 GHz 配 5.28 GS/s 是 2.44 倍，不是整数；5.28 GS/s 的整数分之一里，1.76 GHz（× 3）既落在链的通带里，又能写成标准波形升频：11be 80 MHz × 22，996 个音、音距 1.71875 MHz，占 1.71 GHz。链自己的步骤（LPF 角频、IQ 的 FIR、DC、LO 泄漏）按链的参数走（tx.params.bandwidth_hz、lpf.fc_nominal_hz），探针只用于快照、终检和 DPD 训练。探针比 ay 波形窄：OFDM 占 ±0.92 GHz、SC 成形后 ±1.10 GHz，探针只到 ±0.86 GHz，带边的 IQ 校正是外推出来的，所以校准后的链要用 ay 波形自己再读（示例 15 §7–§8）。"
+
+  # ------------------------------------------------------------ mmw60_trx#97（jcas60 发来）：ay 单载波的频偏估计残差
+  derived.ay_sc_cfo_residual_hz:
+    value: {snr_db: [0.0, 5.0, 10.0, 15.0, 20.0, 30.0], rms_hz: [39800.0, 14200.0, 5780.0, 2710.0, 1430.0, 434.0], p95_abs_hz: [77000.0, 28200.0, 11300.0, 5310.0, 2820.0, 841.0], rms_phase_noise_hz: [42600.0, 18200.0, 12900.0, 12000.0, 11600.0, 11600.0], p95_abs_phase_noise_hz: [83300.0, 35300.0, 25700.0, 23400.0, 22800.0, 22500.0], rms_calibrated_chain_hz: [43500.0, 18400.0, 13200.0, 12000.0, 11600.0, 11600.0], p95_abs_calibrated_chain_hz: [84700.0, 36300.0, 25800.0, 23300.0, 22700.0, 22800.0], packets: 4000, cfo_true_hz: 2419200.0}
+    unit: "dB (in band, per chip: noise bandwidth = the 1.76 GHz chip rate); Hz; Hz; Hz; Hz; Hz; Hz; packets per point; Hz"
+    source: derived
+    cite: "examples/expected/16_ay_sc_cfo_residual.txt §2（2026-12-12，mmw60.ay.cfo_residual.build，wifitrx 0.7.50）：三行各 6 个 SNR 点的 rms 与 |误差| 的 95 % 分位，取三位有效数字。误差 = 链路自己那一包的估计值 − 真值（rx.cfo_hat_hz − cfo_true_hz）。按 SNR 取数：ref('derived.ay_sc_cfo_residual_hz#rms_hz@snr_db=20')"
+    note: "ay 单载波接收机的载波频偏估计残差（jcas60 的双站行用它当包内残余转动，替它原先借来的 5 kHz）。**估计用了什么**：只有一步——本库的 SC 训练场（assumed.ay_preamble：128 码片的 Golay 序列发 16 次，共 2048 码片；不是标准的 L-STF）上滞后 128 码片的自相关取相位，第 1 个周期跳过，1792 个乘积，匹配滤波后每码片一个样本，范围 ±6.875 MHz；后面没有更细的一步（L-CEF 不发；逐块保护间隔上的相位跟踪跟的是数据）。真值 +2.4192 MHz（预设的 20 + 20 ppm × 60.48 GHz），flat 信道，每点 4000 包。**三组列**：rms_hz / p95_abs_hz 是估计器本身——理想链、白噪声，PA、转换器、IQ、泄漏、DC、相噪全关；*_phase_noise_hz 只再打开预设的 LO 相噪（pole-zero，−93 dBc/Hz、极点 1 MHz、零点 100 MHz，收发两侧各一份，assumed.pn_apply_sides）；*_calibrated_chain_hz 是预设的整条链（PA 在预设回退、转换器、相噪……）跑过 wifitrx 校准序列之后。**读法**：白噪声下与一阶公式 fs/(2πP)·sqrt(P/(M²·SNR) + 1/(2M·SNR²))（P = 128，M = 1792）差 2 % 以内，是长为 2048 的单音的 CRB 的 1.9–5.3 倍（滞后相关里中间各周期的噪声一阶相消，只剩首尾两个周期）；有相噪时 15 dB 以上停在 11.6–12.0 kHz 不再降——估计跨 1.02 µs，量到的是两个本振在这段时间里的相位游走，校准链与只开相噪的一行相同。用哪一组由读的人定：对方若自己另建相噪，用白噪声那一组，免得算两遍；要本库预设的本振下整机的读数，用后两组。**不动它的**（示例 16 §3）：真值的大小与符号、包长、链的滤波器、PA、转换器、CR 多径、RX DC。**没校准时动它的**：IQ 失配留下 −72 kHz 的偏置（镜像项以 −θ 转），TX LO 泄漏 −2.1 kHz。**一个小偏置**：链上接收机在包前 1024 个样本的静默段估 DC 再减掉，估计的噪声是一个不随频偏转的常数，把估计往零拉 f·0.81·3/(1024·SNR)（0 dB 时 −5.6 kHz、20 dB 时 −41 Hz，已含在 rms 里；rx.dc_removal 关掉即消失，TX 泄漏那 −2.1 kHz 同源）。tests/test_ay_cfo_residual.py 逐位对期望输出，并用 300 包复测 20 dB 的两点。"
