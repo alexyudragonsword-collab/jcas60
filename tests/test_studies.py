@@ -681,9 +681,12 @@ def test_law4_a_leftover_offset_puts_the_direct_paths_sidelobes_under_the_cfar(s
     assert rates(lcef, "beside")[3:] == pytest.approx([1.26e-4, 1.46e-4, 2.62e-4, 2.78e-3], rel=0.02)
     assert rates(trn, "cell0") == pytest.approx([1.20e-4, 3.48e-4, 4.05e-3, 6.93e-2, 1.47e-1, 1.96e-1, 1.65e-1], rel=0.02)
     assert rates(trn, "beside") == pytest.approx([1.18e-4, 1.43e-4, 2.82e-4, 4.88e-3, 2.81e-2, 4.53e-2, 3.48e-2], rel=0.02)
-    # at one lag every map alarms: the TRN field's cell 0 at lag 165 with 5 kHz left
+    # at the lag the sidelobe is highest at (the levels' own) every map alarms: the TRN field's cell 0, lag 91, 5 kHz left
     five = trn["cfar"]["rows"][3]
-    assert five["cell0_worst"]["lag_chips"] == 165 and five["cell0_worst"]["rate"] == pytest.approx([1.0, 1.0], abs=0.002) and five["beside_worst"]["rate"] == pytest.approx([0.27, 0.25], abs=0.03)
+    assert [r["worst"]["lag_chips"] for r in trn["cfar"]["rows"]] == [r["worst_lag_chips"] for r in trn["levels"]] and five["worst"]["lag_chips"] == 91
+    assert five["worst"]["cell0"] == pytest.approx([1.0, 1.0], abs=0.005) and five["worst"]["beside"] == pytest.approx([0.18, 0.17], abs=0.03)
+    # nothing is kept that rounding decides: no "worst lag" where every lag is alike (the cells further off)
+    assert all(set(r) == {"cfo_hz", "cell0", "beside", "elsewhere", "worst", "at_target_closed"} for f in (lcef, trn) for r in f["cfar"]["rows"])
     assert five["at_target_closed"] == pytest.approx([2.20e-2, 1.31e-3], rel=0.02)
     # what the target on cell 1 needs more than without an offset, closed [dB]: the ring's rise is the small part of it
     loss = lambda f: [r["loss_db"][0] for r in f["slow"]["rows"]]      # noqa: E731

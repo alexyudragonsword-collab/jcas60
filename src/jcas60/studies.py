@@ -634,8 +634,8 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
         row = {"cfo_hz": c}
         for name, rr in rows_of.items():
             row[name] = [float(p_closed[rr][:, read].mean()), float(rate[rr][:, read].mean())]
-            k = int(np.flatnonzero(read)[int(np.argmax(p_closed[rr][:, read].mean(axis=0)))])   # the lag the closed form puts most of them at
-            row[name + "_worst"] = {"lag_chips": int(lags[k]), "rate": [float(p_closed[rr][:, k].mean()), float(rate[rr][:, k].mean())]}
+        k = int(np.flatnonzero(read)[int(np.argmax(d[mid, read]))])               # the lag its sidelobe is highest at (the levels' own worst lag)
+        row["worst"] = {"lag_chips": int(lags[k]), **{name: [float(p_closed[rows_of[name]][:, k].mean()), float(rate[rows_of[name]][:, k].mean())] for name in ("cell0", "beside")}}
         row["at_target_closed"] = [float(p_closed[mid, at]), float(p_closed[mid + 1, at])]
         cfar.append(row)
 
@@ -1356,11 +1356,11 @@ def render(t: dict | None = None) -> str:
         w(f"    false alarms a cell (closed without the direct path: {rate(cf['pfa_cell_closed'])}); closed: a non-central chi-square over the threshold the ring's share of the sidelobes raises; "
           f"counted: the CFAR on {cf['maps']} maps of noise with the direct path's frame added")
         w(f"{'offset':>14s} {'cell 0, all lags: closed':>26s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'further cells: closed':>22s} {'counted':>10s} "
-          f"{'cell 0 worst lag':>18s} {'closed':>10s} {'counted':>10s} {'cells +-1 worst lag':>20s} {'closed':>10s} {'counted':>10s} {'at the target lag, closed only: cell 0':>40s} {'cells +-1':>10s}")
+          f"{'at the worst lag':>18s} {'cell 0: closed':>16s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'at the target lag, closed only: cell 0':>40s} {'cells +-1':>10s}")
         for r in cf["rows"]:
             w(f"{khz(r['cfo_hz']):>14s} {rate(r['cell0'][0]):>26s} {rate(r['cell0'][1]):>10s} {rate(r['beside'][0]):>20s} {rate(r['beside'][1]):>10s} {rate(r['elsewhere'][0]):>22s} {rate(r['elsewhere'][1]):>10s} "
-              f"{r['cell0_worst']['lag_chips']:18d} {rate(r['cell0_worst']['rate'][0]):>10s} {rate(r['cell0_worst']['rate'][1]):>10s} "
-              f"{r['beside_worst']['lag_chips']:20d} {rate(r['beside_worst']['rate'][0]):>10s} {rate(r['beside_worst']['rate'][1]):>10s} {rate(r['at_target_closed'][0]):>40s} {rate(r['at_target_closed'][1]):>10s}")
+              f"{r['worst']['lag_chips']:18d} {rate(r['worst']['cell0'][0]):>16s} {rate(r['worst']['cell0'][1]):>10s} "
+              f"{rate(r['worst']['beside'][0]):>20s} {rate(r['worst']['beside'][1]):>10s} {rate(r['at_target_closed'][0]):>40s} {rate(r['at_target_closed'][1]):>10s}")
         w(f"      counted over {cf['cells']['cell0']} / {cf['cells']['beside']} / {cf['cells']['elsewhere']} cells; one lag is {cf['maps']} cells in cell 0 and {2 * cf['maps']} in cells +-1, "
           "so a count there resolves nothing under a few in a thousand")
         w(f"    a target on cell {sl['cell']:g} ({sl['velocity_mps']:.2f} m/s; read at lag {sl['rows'][0]['lag_chips']}): the SNR its own cell needs for Pd {sl['pd']:g} "
