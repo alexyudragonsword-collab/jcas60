@@ -9,7 +9,7 @@ import pytest
 import vendor_check as V
 
 REPO = Path(__file__).resolve().parent.parent
-PINS = {"spec_sources": "7340e8eab1b32c35023e19c82a7e49b6e3aa05ff", "mmw60_trx": "442fabd99c16b0e6cfc4432d35fe64dc053dc515",
+PINS = {"spec_sources": "7340e8eab1b32c35023e19c82a7e49b6e3aa05ff", "mmw60_trx": "80cdf70e3de39bab5f6981e6f465602f77a8af23",
         "fmcw_radar": "0ff6a112e1c283ef2f9d3502a2e28da6a21869b6"}
 
 

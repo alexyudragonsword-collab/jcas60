@@ -1,4 +1,4 @@
-# Vendored from mmw60_trx@442fabd99c16b0e6cfc4432d35fe64dc053dc515: src/mmw60/ay/preamble.py
+# Vendored from mmw60_trx@80cdf70e3de39bab5f6981e6f465602f77a8af23: src/mmw60/ay/preamble.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """The standard's Golay channel-estimation field (the DMG / EDMG L-CEF), built from numbers handed in.
 

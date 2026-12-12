@@ -268,22 +268,48 @@ def dataclass_fields_equal(a, b) -> bool:
 # ----------------------------------------------------------------------------- 8. the bistatic rows' synchronisation
 def test_the_leftover_carrier_offset_is_the_fast_targets_loss(st):
     lcef, trn = st["sync"]["fields"]
+    left = st["sync"]["estimate"][0]["rms_hz"]      # the first offset is what the estimate leaves (mmw60_trx's entry), not a number of this library's
     for f in (lcef, trn):
-        rows = {round(r["cfo_hz"]): r for r in f["rows"]}
-        assert set(rows) == {5000, 50000, 2420000}
-        assert abs(rows[5000]["loss_sim_db"] - rows[5000]["loss_closed_db"]) < 0.002
+        assert [r["cfo_hz"] for r in f["rows"]] == [left, 50000.0, 2420000.0]
+        rows = {round(r["cfo_hz"]): r for r in f["rows"][1:]}
+        assert abs(f["rows"][0]["loss_sim_db"] - f["rows"][0]["loss_closed_db"]) < 0.002
         assert abs(rows[50000]["loss_sim_db"] - rows[50000]["loss_closed_db"]) < 0.01
         assert abs(rows[2420000]["loss_sim_db"] - rows[2420000]["loss_closed_db"]) < 0.1 and rows[2420000]["loss_closed_db"] > 10.0
-    t5 = {round(r["cfo_hz"]): r for r in trn["rows"]}[5000]
-    # 5 kHz across the table's TRN field: 0.18 dB on 3 units (0.08 on 2: the span is 1.5 times longer, the loss 2.3
-    # times, as the phase across it squared)
-    assert 0.15 < t5["loss_closed_db"] < 0.2
+    # 1.59 kHz across the table's TRN field: 0.003 dB (the 5 kHz borrowed before mmw60_trx#97 read 0.18 dB).  The loss
+    # is what the offset adds to the target's own: the two rotate against each other here (the target's path closes at
+    # 3.46 m/s, the offset is 7.87 m/s of path rate the other way), so it does not go as the offset squared
+    assert trn["rows"][0]["loss_closed_db"] == pytest.approx(0.0029, abs=0.0003) and abs(lcef["rows"][0]["loss_closed_db"]) < 1e-4
     # uncompensated, the loss follows where the windows sit, not only how long the field is: 34.6 dB on the table's
     # TRN field (33.7 dB on 2 units; 29.3 dB on 128-chip blocks of that span); and past a turn across the field the
     # loss is no longer monotonic in the offset's size -- 50 kHz (1.31 turns) loses 14.2 dB, 2 units' 0.87 turns 16.1
     rows = {round(r["cfo_hz"]): r for r in trn["rows"]}
     assert rows[2420000]["loss_closed_db"] == pytest.approx(34.64, abs=0.05) and rows[50000]["loss_closed_db"] == pytest.approx(14.17, abs=0.05)
-    assert st["sync"]["equivalent_mps_per_hz"] * 5000 == pytest.approx(12.4, abs=0.05)
+    assert st["sync"]["equivalent_mps_per_hz"] * left == pytest.approx(3.93, abs=0.01)
+
+
+def test_law4_what_the_estimate_leaves_is_mmw60s_entry_and_the_first_order_form_beside_it(st):
+    """mmw60_trx#97.  The first offset of section 8 (and two rows of section 15) is read off mmw60_trx's entry at the
+    direct path's SNR a chip, per reading of the limit; the second road is the first-order form of a lag estimate on the
+    training field that entry was read on (128 chips a period, 14 periods of products)."""
+    from jcas60 import budget as B, config
+    from jcas60 import sources as S
+    est = st["sync"]["estimate"]
+    assert [e["reading"] for e in est] == ["communication limit", "radar limit"]
+    assert [e["snr_chip_db"] for e in est] == pytest.approx([19.19, 17.19], abs=0.01)
+    assert [e["rms_hz"] for e in est] == pytest.approx([1587, 2049], abs=1) and [e["p95_hz"] for e in est] == pytest.approx([3126, 4027], abs=2)
+    for e in est:
+        assert e["between_db"] == [15.0, 20.0] and e["between_rms_hz"] == [2710.0, 1430.0] and 1430.0 < e["rms_hz"] < 2710.0
+        assert (e["period_chips"], e["products"]) == (128, 1792)
+        assert e["rms_closed_hz"] == pytest.approx(e["rms_hz"], rel=0.01)                   # 0.4 / 0.7 % apart
+        assert e["rms_with_its_lo_hz"] == pytest.approx(11.7e3, abs=200)                     # printed as not taken: seven times the white-noise set here
+    assert [e["rms_closed_hz"] for e in est] == pytest.approx([1580, 2034], abs=1)
+    # the form against the entry's own six points (mmw60_trx: within 2 %)
+    rate = config.setup().chip_rate_hz.value
+    for snr, rms in zip(S.raw(studies.ESTIMATE + "#snr_db"), S.raw(studies.ESTIMATE + "#rms_hz")):
+        assert B.lag_estimate_rms_hz(rate, 128, 1792, snr) == pytest.approx(rms, rel=0.02)
+    # section 15 reads the communication limit's, the reading its direct path is at
+    assert st["sync_cfar"]["estimate"] == {k: v for k, v in est[0].items() if k != "reading"}
+    assert "derived.ay_sc_cfo_residual_hz" in studies.render(st)
 
 
 def test_on_the_exchanges_burst_the_target_reads_on_hanns_null_for_the_direct_path(st):
@@ -612,14 +638,16 @@ def test_the_direct_paths_cost_in_the_targets_cell_goes_by_the_cell_the_target_i
         # a target in cell 0 is on the direct path's own row: the 6.02 dB back, and its own straddle
         assert [a - b for a, b in zip(rows[0.25]["direct_dbc"], rows[1.0]["direct_dbc"])] == pytest.approx([6.02 - rows[0.25]["peak_sim_db"]] * 4, abs=0.01)
     lcef, trn = ({round(r["cells"], 2): r["direct_dbc"] for r in f["sweep"]["rows"]} for f in st["sync"]["fields"])
-    # no offset / 5 kHz / 50 kHz / 2.42 MHz.  On 2 TRN units the table's target sat at 1.29 cells and read -78.6 / -48.6
-    # / -28.4 / +0.9 (L-CEF) and -48.7 / -45.3 / -27.1 (TRN field, with an offset)
-    assert lcef[1.0] == pytest.approx([-79.1, -49.1, -28.8, 0.4], abs=0.06) and trn[1.0] == pytest.approx([-79.1, -49.3, -42.7, -28.6], abs=0.06)
-    assert lcef[1.45] == pytest.approx([-77.9, -47.9, -27.7, 1.6], abs=0.06) and trn[1.45] == pytest.approx([-77.9, -48.2, -41.6, -27.5], abs=0.06)
-    assert lcef[0.25] == pytest.approx([-72.7, -42.7, -22.4, 6.8], abs=0.06) and trn[0.25] == pytest.approx([-72.7, -42.9, -36.3, -22.2], abs=0.06)
+    # no offset / the estimate's 1.59 kHz / 50 kHz / 2.42 MHz.  With the 5 kHz borrowed before mmw60_trx#97 the second
+    # column read 10.4 to 10.5 dB higher everywhere: the offsets' ratio is 10.0 dB, the rest is the no-offset floor of the
+    # first column adding nearly in antiphase to what the offset brings
+    assert lcef[1.0] == pytest.approx([-79.1, -59.63, -28.8, 0.4], abs=0.06) and trn[1.0] == pytest.approx([-79.1, -59.66, -42.7, -28.6], abs=0.06)
+    assert lcef[1.45] == pytest.approx([-77.9, -58.50, -27.7, 1.6], abs=0.06) and trn[1.45] == pytest.approx([-77.9, -58.52, -41.6, -27.5], abs=0.06)
+    assert lcef[0.25] == pytest.approx([-72.7, -53.24, -22.4, 6.8], abs=0.06) and trn[0.25] == pytest.approx([-72.7, -53.26, -36.3, -22.2], abs=0.06)
     # against the thermal noise of a cell the direct path's level does not go by the target (cell 0, cell 1; offsets as
-    # above).  With 5 kHz left the L-CEF's is far under the noise; the TRN field's is over it in cell 0 and 5 dB under in cell 1
-    want = ([[-43.6, -49.6], [-13.6, -19.6], [6.7, 0.65], [35.9, 29.9]], [[-28.8, -34.8], [0.97, -5.05], [7.5, 1.5], [21.6, 15.6]])
+    # above).  With the estimate's rms left the L-CEF's is 24 dB under the noise; the TRN field's is 9 dB under it in cell
+    # 0 and 15 dB in cell 1 -- at the target's lag: over the lags the CFAR reads it is not (section 15)
+    want = ([[-43.6, -49.6], [-24.14, -30.16], [6.7, 0.65], [35.9, 29.9]], [[-28.8, -34.8], [-9.39, -15.41], [7.5, 1.5], [21.6, 15.6]])
     for f, per_offset, ref in zip(st["sync"]["fields"], want, (29.47, 44.24)):
         sw = f["sweep"]
         assert sw["snr_reference_db"] == pytest.approx(ref, abs=0.01)      # row C on the grid (28.88 / 43.66 dB) and the 0.59 dB its target loses between two cells
@@ -692,8 +720,46 @@ def test_law4_a_leftover_offset_puts_the_direct_paths_sidelobes_under_the_cfar(s
     loss = lambda f: [r["loss_db"][0] for r in f["slow"]["rows"]]      # noqa: E731
     assert loss(lcef) == pytest.approx([0.0, 0.001, 0.003, 0.018, 0.068, 0.257, 1.286], abs=0.005) and loss(trn) == pytest.approx([0.0, 0.033, 0.102, 0.483, 1.291, 1.985, 1.489], abs=0.005)
     assert [r["ring_db"] for r in trn["slow"]["rows"]] == pytest.approx([0.006, 0.010, 0.019, 0.077, 0.233, 0.410, 0.282], abs=0.002)
+    # ---- the two rows at what the estimate leaves (mmw60_trx's entry at the direct path's 19.19 dB a chip): its rms and
+    # its 95 % point, held over the burst.  Same three readings, same two roads; the sweep's own rows are as they were
+    est = st["sync_cfar"]["estimate"]
+    for f in (lcef, trn):
+        ae = f["at_estimate"]
+        for part in ("levels", "cfar", "slow"):
+            assert [(r["which"], r["cfo_hz"]) for r in ae[part]] == [("rms", est["rms_hz"]), ("p95", est["p95_hz"])]
+        assert all(r["roads_db"] < 0.02 and r["beside_db"] == pytest.approx(-6.02, abs=0.005) for r in ae["levels"])
+        for r in ae["cfar"]:
+            assert r["elsewhere"][0] == pytest.approx(f["cfar"]["pfa_cell_closed"], rel=0.01)
+            for k in ("cell0", "beside"):
+                if r[k][1] * f["cfar"]["cells"][k] >= 100:
+                    assert r[k][0] == pytest.approx(r[k][1], rel=0.15), (f["name"], r["which"], k)
+        assert all(abs(r["need_db"][0] - r["need_db"][1]) < 0.2 and abs(r["loss_db"][0] - r["loss_db"][1]) < 0.2 for r in ae["slow"])
+        # 1.59 kHz lies between the sweep's 1 and 2 kHz rows, 3.13 kHz between its 2 and 5 kHz rows: so do the readings
+        for (lo, hi), r in zip(((1, 2), (2, 3)), ae["cfar"]):
+            assert f["cfar"]["rows"][lo]["cell0"][0] < r["cell0"][0] < f["cfar"]["rows"][hi]["cell0"][0]
+        for (lo, hi), r in zip(((1, 2), (2, 3)), ae["levels"]):
+            assert f["levels"][lo]["at_target_db"][0] < r["at_target_db"][0] < f["levels"][hi]["at_target_db"][0]
+    le, te = lcef["at_estimate"], trn["at_estimate"]
+    # the L-CEF: sidelobes 18 / 12 dB under a cell's noise at the worst lag, false alarms a cell within 10 % of no direct path
+    assert [r["worst_db"][0] for r in le["levels"]] == pytest.approx([-18.02, -12.15], abs=0.02) and [r["worst_lag_chips"] for r in le["levels"]] == [95, 95]
+    assert [r["cell0"][0] for r in le["cfar"]] == pytest.approx([1.23e-4, 1.32e-4], rel=0.02) and [r["loss_db"][0] for r in le["slow"]] == pytest.approx([0.002, 0.008], abs=0.002)
+    # the TRN field: at the worst lag (91) the sidelobe is 5 / 11 dB over a cell's noise; cell 0 alarms 13 / 200 times as
+    # often as a cell without the direct path, cells +-1 1.7 / 7.6 times; the slow target needs 0.07 / 0.22 dB more
+    assert [r["at_target_db"][0] for r in te["levels"]] == pytest.approx([-5.04, -0.10], abs=0.02)
+    assert [r["worst_db"][0] for r in te["levels"]] == pytest.approx([4.99, 10.80], abs=0.02) and [r["worst_lag_chips"] for r in te["levels"]] == [91, 91]
+    assert [r["cell0"][0] for r in te["cfar"]] == pytest.approx([1.53e-3, 2.37e-2], rel=0.02) and [r["beside"][0] for r in te["cfar"]] == pytest.approx([2.00e-4, 9.08e-4], rel=0.02)
+    assert [r["worst"]["cell0"][0] for r in te["cfar"]] == pytest.approx([4.88e-2, 0.690], rel=0.02)
+    assert [r["loss_db"][0] for r in te["slow"]] == pytest.approx([0.069, 0.219], abs=0.005)
+    # closed form only: were the estimate made anew on every packet, the direct path's sidelobes would be spread over all
+    # 64 cells, 16.3 dB under what a held offset of the same size puts in cell 0 -- a floor up 0.31 dB at the TRN field's
+    # worst lag (0.02 dB over the lags read) instead of false alarms in three cells
+    for f in (lcef, trn):
+        assert f["at_estimate"]["every_packet_anew"]["spread_db"] == pytest.approx(-16.30, abs=0.01)
+    assert (te["every_packet_anew"]["worst_db"], te["every_packet_anew"]["mean_db"]) == (pytest.approx(-11.33, abs=0.02), pytest.approx(-22.50, abs=0.02))
+    assert te["every_packet_anew"]["rise_db"] == pytest.approx([0.309, 0.024], abs=0.003) and max(le["every_packet_anew"]["rise_db"]) < 0.002
     text = studies.render(st)
     assert "== 15. row C: the direct path with a carrier offset left on it" in text and "already without an offset" in text
+    assert "the estimate's rms: 1.59 kHz" in text and "its 95 % point: 3.13 kHz" in text and "Closed form only (first order in the offset)" in text
 
 
 def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend():

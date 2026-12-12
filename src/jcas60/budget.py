@@ -378,6 +378,17 @@ def inpacket_loss_db(s: Setup, field, path_rate_mps: float) -> float:
     return 2.0 * db(abs(acc) / field.n_correlated)
 
 
+def lag_estimate_rms_hz(rate_hz: float, period: float, products: float, snr_db: float) -> float:
+    """The rms error of a carrier offset read off the phase of an autocorrelation one period apart, to first order in
+    white noise: ``period`` samples a repetition, ``products`` lag products summed, ``snr_db`` a sample.
+
+    ``rate / (2 pi period) sqrt(period / (products^2 SNR) + 1 / (2 products SNR^2))``: summed over consecutive periods
+    the noise of the inner ones cancels in the phase and only the first and the last period's is left (the first term);
+    the second is the noise-by-noise products.  The form mmw60_trx gives beside its own readings (mmw60_trx#97)."""
+    x = undb(snr_db)
+    return rate_hz / (2.0 * math.pi * period) * math.sqrt(period / (products ** 2 * x) + 1.0 / (2.0 * products * x ** 2))
+
+
 def offset_sidelobes(s: Setup, field, cfo_hz: float, lags_chips) -> np.ndarray:
     """A static path's correlation ``lags_chips`` (whole chips) from its own lag with a carrier offset ``cfo_hz`` left on
     it: complex, 1 at its own lag without an offset.  The offset turns each chip by where it stands in the packet, so

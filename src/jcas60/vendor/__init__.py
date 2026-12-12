@@ -32,15 +32,18 @@ Pins
   the two knees fitted for fmcw_radar#65 -- not read yet either.
   Every number about the outside world enters here (law 1).
 
-* ``mmw60/`` -- mmw60_trx @ ``442fabd99c16b0e6cfc4432d35fe64dc053dc515`` (0.3.0 plus its unreleased
-  ``ay/preamble.py``, mmw60_trx#89):
+* ``mmw60/`` -- mmw60_trx @ ``80cdf70e3de39bab5f6981e6f465602f77a8af23`` (0.3.0 plus its unreleased
+  ``ay/preamble.py``, mmw60_trx#89, and the carrier-offset residual of mmw60_trx#97):
 
   - ``ay/golay.py`` (the Golay recursion; numpy only),
   - ``ay/preamble.py`` (the standard single-carrier training field: Gu512 /
     Gv512 from Ga128 / Gb128, the CEF, its cyclic prefix, the pi/2 rotation;
     numpy and ``golay.py`` only, the spec_sources entries are its arguments),
   - ``data/spec/survey.yaml`` (its own table: the SC pulse and the converter
-    model are read from it by key),
+    model are read from it by key; since this pin also what its ay SC
+    receiver's carrier-offset estimate leaves against SNR,
+    ``derived.ay_sc_cfo_residual_hz``, and the training field that estimate is
+    made on, ``assumed.ay_preamble``),
   - ``examples/expected/04_comparison_table.txt`` (its comparison table as
     printed: the ay_sc row's rate is read from it),
   - ``data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml`` (its x10 LO's

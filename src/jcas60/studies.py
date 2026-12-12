@@ -430,7 +430,38 @@ def same_lo(s, bench) -> dict:
 
 
 # ----------------------------------------------------------------------------- 8. the bistatic rows' synchronisation
-def _sync_rows(s, bench, sim, field, eirp) -> dict:
+ESTIMATE = "derived.ay_sc_cfo_residual_hz"        # mmw60_trx's reading of what its ay SC receiver's estimate leaves (mmw60_trx#97)
+
+
+def cfo_estimate(s, eirp) -> dict:
+    """What is left of the two devices' carrier offset once the receiver has estimated it on the direct path's preamble
+    and turned it back (``s`` is the bistatic view): mmw60_trx's own reading of its ay single-carrier receiver, taken at
+    the direct path's SNR a chip.
+
+    The entry has the estimator alone (white noise, an ideal chain) at six SNRs; between two of them the logarithm of
+    the error is taken as linear in dB.  Beside it the first-order form of that estimator (``budget.lag_estimate_rms_hz``),
+    on the training field the entry says the estimate is made on (mmw60_trx's own: not the standard's L-STF).  Its
+    columns with its preset LO's phase noise are read only to be printed: that LO is a pole-zero model, the table's is
+    the x10 LO's file, and what the table's LO does to this estimate is not built (ROADMAP item 9)."""
+    direct = T.strong_path_dbm(s, "bistatic", eirp)
+    snr = direct.value - B.link(s, "bistatic", eirp).noise_chip_dbm.value
+    grid = [float(x) for x in S.raw(ESTIMATE + "#snr_db")]
+    if not grid[0] <= snr <= grid[-1]:
+        raise ValueError(f"the direct path's SNR a chip ({snr:.2f} dB) is outside what {ESTIMATE} was read on ({grid[0]:g} to {grid[-1]:g} dB)")
+
+    def at(column):
+        return float(10.0 ** np.interp(snr, grid, np.log10(S.raw(f"{ESTIMATE}#{column}"))))
+    k = int(np.searchsorted(grid, snr, side="right")) - 1
+    k = min(k, len(grid) - 2)
+    period, repeats = S.num("assumed.ay_preamble#stf_length"), S.num("assumed.ay_preamble#stf_repeats")
+    products = period.value * (repeats.value - 2)                    # the first period skipped, the last has no partner
+    return {"snr_chip_db": snr, "rms_hz": at("rms_hz"), "p95_hz": at("p95_abs_hz"), "between_db": grid[k: k + 2],
+            "between_rms_hz": [S.num(f"{ESTIMATE}#rms_hz@snr_db={grid[k + n]:g}").value for n in (0, 1)],
+            "rms_closed_hz": B.lag_estimate_rms_hz(s.chip_rate_hz.value, period.value, products, snr),
+            "period_chips": period.value, "products": products, "rms_with_its_lo_hz": at("rms_phase_noise_hz")}
+
+
+def _sync_rows(s, bench, sim, field, eirp, offsets) -> dict:
     """One field's rows on ``sim``'s packet spacing (``s`` is the bistatic view)."""
     link = B.link(s, "bistatic", eirp, field=field)
     direct = T.strong_path_dbm(s, "bistatic", eirp)
@@ -453,7 +484,7 @@ def _sync_rows(s, bench, sim, field, eirp) -> dict:
     floor = sim.rounding_dbc + direct.value - link.p_rx_dbm.value
     rate = tgt.path_rate_mps                                    # the target's own Doppler is in the same sum: the offset adds to it
     rows = [{"cfo_hz": 0.0, "direct_at_target_dbc": max(db(float(abs(alone[i, j]) ** 2) / clean + 1e-300), floor)}]
-    for c in S.raw(KEY + "#cfo_hz"):
+    for c in offsets:
         both, alone = maps(float(c))
         rows.append({"cfo_hz": float(c), "turns": float(c) * field.chips.size / s.chip_rate_hz.value,
                      "loss_closed_db": B.inpacket_loss_db(s, field, rate) - B.inpacket_loss_db(s, field, rate - float(c) * s.wavelength_m),
@@ -463,7 +494,7 @@ def _sync_rows(s, bench, sim, field, eirp) -> dict:
             "direct_over_target_db": direct.value - link.p_rx_dbm.value, "rounding_dbc": floor}
 
 
-def _sync_sweep(s, bench, sim, field, eirp) -> dict:
+def _sync_sweep(s, bench, sim, field, eirp, left) -> dict:
     """The target's speed swept across the burst's Doppler cells (``sync_target_cells``, and the table's own speed): the
     direct path alone, read at the cell the target's peak is in, against the target's own peak at that speed.
 
@@ -477,7 +508,7 @@ def _sync_sweep(s, bench, sim, field, eirp) -> dict:
     m = int(s.n_packets.value)
     mid, j0, span = m // 2, int(round(g.delay_s * sim.fs)) - sim.lag_lo, 2 * sim.osr
     per_mps = g.path_rate(1.0) / s.wavelength_m * m * s.interval_s.value        # Doppler cells a m/s along the bisector
-    offsets = [0.0] + [float(c) for c in S.raw(KEY + "#cfo_hz")]
+    offsets = [0.0] + list(left)
     alone = {c: sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd for c in offsets}
     floor = sim.rounding_dbc + direct.value - link.p_rx_dbm.value               # as in ``_sync_rows``
 
@@ -535,18 +566,21 @@ def bistatic_sync(s, bench) -> dict:
     cell is inside the main lobe of on the exchange's short burst, and was not on a burst spread out like row B's."""
     sb = s.bistatic
     eirp = R.readings(sb)[0].eirp_dbm
+    estimate = [{"reading": r.name, **cfo_estimate(sb, r.eirp_dbm)} for r in R.readings(sb)]
+    # the offsets: what the estimate leaves (its rms, at the reading the section runs on), then the assumed ones beyond it
+    offsets = [estimate[0]["rms_hz"]] + [float(c) for c in S.raw(KEY + "#cfo_hz")]
     out = []
     for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field)):
-        on = _sync_rows(sb, bench, bench.sim_for(field, "bistatic"), field, eirp)
-        spread = _sync_rows(sb, bench, bench.sim_for(field), field, eirp)      # the same packets' field, a packet every 100 us
+        on = _sync_rows(sb, bench, bench.sim_for(field, "bistatic"), field, eirp, offsets)
+        spread = _sync_rows(sb, bench, bench.sim_for(field), field, eirp, offsets)      # the same packets' field, a packet every 100 us
         for r, r0 in zip(on["rows"], spread["rows"]):
             r["direct_at_target_spread_dbc"] = r0["direct_at_target_dbc"]
         out.append({"name": name, **on, "spread": {"target_bins": spread["target_bins"], "direct_clean_dbc": spread["direct_clean_dbc"], "rounding_dbc": spread["rounding_dbc"]},
-                    "sweep": _sync_sweep(sb, bench, bench.sim_for(field, "bistatic"), field, eirp)})
-    return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0}
+                    "sweep": _sync_sweep(sb, bench, bench.sim_for(field, "bistatic"), field, eirp, offsets)})
+    return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0, "estimate": estimate}
 
 
-def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
+def _offset_cfar(s, bench, sim, field, eirp, pfa: Num, estimate: dict) -> dict:
     """The direct path with a carrier offset left on it, as the detector sees it: on the chip-spaced lags the CA-CFAR
     runs on, in the Doppler cells a path that stands still fills (0 and the one each side).
 
@@ -572,7 +606,8 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
     allowed = db(undb(s.desense_allowed_db.value) - 1.0)                         # the level that lifts a cell's floor by what the table allows
     beside = db(float(B.doppler_response([1.0], s.doppler_window, m)[0]))        # the cell each side of zero, against cell 0
     offsets = [0.0] + [float(c) for c in S.raw(KEY + "#sync_cfar_offsets_hz")]
-    alone = {c: sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip] for c in offsets}
+    marks = {estimate["rms_hz"]: "rms", estimate["p95_hz"]: "p95"}            # what the estimate leaves: read beside the sweep, not in it
+    alone = {c: sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip] for c in offsets + list(marks)}
     peak = float(abs(alone[0.0][mid, own]) ** 2)
 
     def closed(c):
@@ -582,7 +617,7 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
         return 10.0 * np.log10(np.abs(alone[c][row]) ** 2 / peak + 1e-300) + over_noise
 
     levels = []
-    for c in offsets:
+    for c in offsets + list(marks):
         sm, cl = simulated(c), closed(c)
         k = int(np.flatnonzero(read)[int(np.argmax(sm[read]))])
         loud = read & (sm > sm[k] - 20)                                           # the lags that matter at this offset
@@ -622,7 +657,7 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
     unit = _cfar.ca_cfar_2d(np.ones((m, lags.size)), guard, train, pfa.value)[0]
     rows_of = {"cell0": [mid], "beside": [mid - 1, mid + 1], "elsewhere": [r for r in range(m) if abs(r - mid) > half + 1]}
     cfar, ring = [], {}
-    for c in offsets:
+    for c in offsets + list(marks):
         dm = alone[c] * scale
         d = np.abs(dm) ** 2 / noise
         ring[c] = _cfar.ca_cfar_2d(d, guard, train, pfa.value)[0] / unit         # what the training ring holds of the direct path, over the noise
@@ -654,7 +689,7 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
     ring_cells = _cfarstats.training_mask(guard, train)
     factor = _cfar.threshold_factor(int(ring_cells.sum()), pfa.value)             # ca_cfar_2d's own threshold, on the window around one cell
     slow = []
-    for c in offsets:
+    for c in offsets + list(marks):
         mine = sim.frame([tgt, st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip] - alone[c]
         i, dj = np.unravel_index(int(np.argmax(np.abs(mine[:, at - guard: at + guard + 1]))), (m, 2 * guard + 1))
         j = at - guard + int(dj)
@@ -679,11 +714,24 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
                      "need_db": [float(brentq(lambda x, level=level, around=around: B.cfar_pd_on_a_steady_level(x, stats, level, around) - s.pd.value, lo, hi)) if top else None, need]})
     for r in slow:
         r["loss_db"] = [None if a is None or b is None else a - b for a, b in zip(r["need_db"], slow[0]["need_db"])]
+    # ---- the estimate made anew on every packet: the residual differs from one to the next, so what it adds to the
+    # sidelobe is not steady and does not stay in the three slow cells.  To first order the sidelobe is its level
+    # without an offset plus a term in proportion to the offset; that term, of the residual's rms, spread over the
+    # burst's cells by the slow-time window (the same power in every cell).  Closed form only
+    n = len(offsets)
+    spread = db(float(np.sum(wd ** 2)) / float(np.sum(wd)) ** 2)
+    turned = B.undb_arr(over_noise) * np.abs(B.offset_sidelobes(s, field, estimate["rms_hz"], lags) - B.offset_sidelobes(s, field, 0.0, lags))[read] ** 2
+    anew = {"spread_db": spread, "worst_db": db(float(turned.max())) + spread, "mean_db": db(float(turned.mean())) + spread}
+    anew["rise_db"] = [db(1.0 + undb(anew[k])) for k in ("worst_db", "mean_db")]
+    for rows in (levels, cfar, slow):
+        for r, which in zip(rows[n:], marks.values()):
+            r["which"] = which
     return {"read_lags_chips": [int(lags[read][0]), int(lags[read][-1])], "target_lag_chips": int(lags[at]), "direct_over_noise_db": over_noise, "allowed_db": allowed,
-            "beside_closed_db": beside, "levels": levels, "thresholds_hz": thresholds,
+            "beside_closed_db": beside, "levels": levels[:n], "thresholds_hz": thresholds,
             "cfar": {"pfa": pfa.value, "pfa_cell_closed": stats["pfa_cell"], "maps": n_maps, "guard": guard, "train": train,
-                     "cells": {k: len(v) * int(read.sum()) * n_maps for k, v in rows_of.items()}, "rows": cfar},
-            "slow": {"cell": cell, "velocity_mps": cell / per_mps, "need_table_db": need0, "pd": s.pd.value, "draws": len(n_box), "rows": slow}}
+                     "cells": {k: len(v) * int(read.sum()) * n_maps for k, v in rows_of.items()}, "rows": cfar[:n]},
+            "slow": {"cell": cell, "velocity_mps": cell / per_mps, "need_table_db": need0, "pd": s.pd.value, "draws": len(n_box), "rows": slow[:n]},
+            "at_estimate": {"levels": levels[n:], "cfar": cfar[n:], "slow": slow[n:], "every_packet_anew": anew}}
 
 
 def offset_cfar(s, bench) -> dict:
@@ -693,7 +741,9 @@ def offset_cfar(s, bench) -> dict:
     sb = s.bistatic
     eirp = R.readings(sb)[0].eirp_dbm
     pfa = A.rep("detection.pfa", "assumed")
-    return {"fields": [{"name": name, **_offset_cfar(sb, bench, bench.sim_for(field, "bistatic"), field, eirp, pfa)} for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field))]}
+    estimate = cfo_estimate(sb, eirp)
+    return {"estimate": estimate,
+            "fields": [{"name": name, **_offset_cfar(sb, bench, bench.sim_for(field, "bistatic"), field, eirp, pfa, estimate)} for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field))]}
 
 
 # ----------------------------------------------------------------------------- 9. a range window
@@ -1019,6 +1069,10 @@ def build() -> dict:
             "sync_cfar": offset_cfar(s, bench)}
 
 
+def _khz(c) -> str:
+    return "no offset" if not c else f"{c / 1e3:.2f}".rstrip("0").rstrip(".") + " kHz"
+
+
 def _f(v, fmt="{:.2f}") -> str:
     return "—" if v is None else fmt.format(v)
 
@@ -1150,15 +1204,27 @@ def render(t: dict | None = None) -> str:
     w("")
     sy = t["sync"]
     w("== 8. the bistatic rows: the carrier offset the two devices are left with (one frame, no noise; every packet's phase taken from the direct path) ==")
+    e0 = sy["estimate"][0]
+    w(f"  what is left is what the receiver's estimate on the direct path's preamble leaves: mmw60_trx's reading of its ay single-carrier receiver ({ESTIMATE}; the estimator alone, white noise), "
+      "taken at the direct path's SNR a chip")
+    w(f"{'':>24s} {'direct path, SNR a chip':>26s} {'rms left: the entry':>22s} {'first-order form':>18s} {'apart':>8s} {'|error| at 95 %':>18s}")
+    for e in sy["estimate"]:
+        w(f"{e['reading']:>24s} {e['snr_chip_db']:23.2f} dB {e['rms_hz'] / 1e3:18.2f} kHz {e['rms_closed_hz'] / 1e3:14.2f} kHz {(e['rms_closed_hz'] / e['rms_hz'] - 1) * 100:+6.1f} % {e['p95_hz'] / 1e3:14.2f} kHz")
+    w(f"  the entry between its points at {e0['between_db'][0]:g} and {e0['between_db'][1]:g} dB ({e0['between_rms_hz'][0] / 1e3:g} and {e0['between_rms_hz'][1] / 1e3:g} kHz), the logarithm of the error linear in dB; "
+      f"the form is for a lag autocorrelation over {e0['products']:g} products {e0['period_chips']:g} chips apart: the estimate is one step, on mmw60_trx's own training field (not the standard's L-STF)")
+    w(f"  not used: the entry's columns with mmw60_trx's preset LO, where the estimate stops at {e0['rms_with_its_lo_hz'] / 1e3:.1f} kHz -- over its microsecond it reads the two LOs' wander as an offset.  "
+      "The table's LO is mmw60_trx's x10 LO file, not that pole-zero model, and its phase noise is section 7's; what that LO does to the estimate is not built.  An estimate that far off is still one wrong correction held over the packet: "
+      "were it this library's, section 15's rows from 10 kHz up would be the reading, not the two at the estimate")
+    w(f"  the first offset below is that rms on the {e0['reading']} ({_khz(e0['rms_hz'])}), held over the burst; the others are assumed (jcas60.studies cfo_hz)")
     for f in sy["fields"]:
         w(f"  {f['name']}:")
         w(f"{'offset':>16s} {'as a velocity':>16s} {'turns across the field':>24s} {'the target loses: closed':>26s} {'simulated':>12s} "
           f"{'the direct path at the target cell':>36s} {'with a packet every ' + format(s.interval_s.value * 1e6, 'g') + ' us':>30s}")
         dbc = lambda v, bound=f["rounding_dbc"]: "nothing (rounding)" if v <= bound else f"{v:.1f} dBc"      # noqa: E731
         far = f["spread"]["rounding_dbc"]
-        w(f"{0:12.0f} kHz {0:12.1f} m/s {0:24.3f} {'':>26s} {'':>12s} {dbc(f['direct_clean_dbc']):>36s} {dbc(f['spread']['direct_clean_dbc'], far):>30s}")
+        w(f"{0:12.2f} kHz {0:12.1f} m/s {0:24.3f} {'':>26s} {'':>12s} {dbc(f['direct_clean_dbc']):>36s} {dbc(f['spread']['direct_clean_dbc'], far):>30s}")
         for r in f["rows"]:
-            w(f"{r['cfo_hz'] / 1e3:12.0f} kHz {r['cfo_hz'] * sy['equivalent_mps_per_hz']:12.1f} m/s {r['turns']:24.3f} {r['loss_closed_db']:23.4f} dB {r['loss_sim_db']:9.4f} dB "
+            w(f"{r['cfo_hz'] / 1e3:12.2f} kHz {r['cfo_hz'] * sy['equivalent_mps_per_hz']:12.1f} m/s {r['turns']:24.3f} {r['loss_closed_db']:23.4f} dB {r['loss_sim_db']:9.4f} dB "
               f"{dbc(r['direct_at_target_dbc']):>36s} {dbc(r['direct_at_target_spread_dbc'], far):>30s}")
     f0 = sy["fields"][0]
     w("  between packets nothing is left: the offset is common to the target and to the direct path the phase is read on; inside a packet it is the fast target's loss of section 4, "
@@ -1169,7 +1235,7 @@ def render(t: dict | None = None) -> str:
       f"with a packet every {s.interval_s.value * 1e6:g} us it was {f0['spread']['target_bins']:.2f} cells off, clear of all three.  "
       "The last two columns are the direct path alone, read at the target's cell, against the target's own peak without an offset (simulation only)")
     sw0 = f0["sweep"]
-    khz = [f"{c / 1e3:g} kHz" if c else "no offset" for c in sw0["offsets_hz"]]
+    khz = [_khz(c) for c in sw0["offsets_hz"]]
     w(f"  the target's speed swept across the burst's Doppler cells (one cell is {sw0['cell_mps']:.2f} m/s along the bisector): the direct path alone in the cell the target's peak is read in, "
       f"against the target's own peak at that speed (one frame, no noise)")
     for f in sy["fields"]:
@@ -1196,7 +1262,7 @@ def render(t: dict | None = None) -> str:
           + f".  From cell {clear} on (past {(clear - 0.5) * sw['cell_mps']:.2f} m/s) the direct path leaves nothing, whatever the offset")
     edge = sw0["clear_from_cell"] - 0.5
     w(f"  what the sweep says: the cost is to targets within {edge:g} cells of zero Doppler, and it is set by the offset left, not by the cell -- the table's target clears it by "
-      f"{f0['target_bins'] - edge:.2f} of a cell.  Not swept: the target's range (the direct path's sidelobes differ from one delay to the next), approaching targets (the window is symmetric), "
+      f"{f0['target_bins'] - edge:.2f} of a cell.  The direct path's sidelobes lag by lag (they differ from one delay to the next) and what the table's CFAR makes of them: section 15.  Not swept: approaching targets (the window is symmetric), "
       "a static reflector at the target's own range")
     w("")
     rw = t["window"]
@@ -1330,17 +1396,21 @@ def render(t: dict | None = None) -> str:
     c0 = oc["fields"][0]["cfar"]
     w(f"== 15. row C: the direct path with a carrier offset left on it, under the table's CA-CFAR (guard {c0['guard']}, train {c0['train']}, design Pfa {c0['pfa']:g}; "
       "chip-spaced lags; the receiver linear and the LO ideal: sums of maps) ==")
-    khz = lambda c: f"{c / 1e3:g} kHz" if c else "no offset"      # noqa: E731
+    est = oc["estimate"]
+    label = {"rms": "the estimate's rms", "p95": "its 95 % point"}
+    khz = lambda r: (label[r["which"]] + ": " if "which" in r else "") + _khz(r["cfo_hz"])      # noqa: E731
     rate = lambda v: f"{v:.2e}"                                    # noqa: E731
+    w(f"  beside the sweep, two rows at what the receiver's estimate leaves at the direct path's SNR a chip ({est['snr_chip_db']:.2f} dB; section 8): "
+      f"its rms {_khz(est['rms_hz'])} and the 95 % point of |error| {_khz(est['p95_hz'])}, each held over the burst")
     for f in oc["fields"]:
         cf, sl = f["cfar"], f["slow"]
         w(f"  {f['name']}: the direct path {f['direct_over_noise_db']:.2f} dB over a cell's noise in its own cell; read {f['read_lags_chips'][0]} to {f['read_lags_chips'][1]} chips from it "
           f"(a training ring clear of its own spot and of the zero-sidelobe zone's end); the table's target nearest lag {f['target_lag_chips']}")
         w(f"    its sidelobes in Doppler cell 0, over a cell's noise (cells +-1: {-f['beside_closed_db']:.2f} dB under, the {s.doppler_window} window; further cells: nothing)")
-        w(f"{'offset':>14s} {'at the target lag: closed':>28s} {'simulated':>10s} {'worst lag read: closed':>24s} {'simulated':>10s} {'at lag':>7s} {'mean over the lags: closed':>28s} {'simulated':>10s} "
+        w(f"{'offset':>30s} {'at the target lag: closed':>28s} {'simulated':>10s} {'worst lag read: closed':>24s} {'simulated':>10s} {'at lag':>7s} {'mean over the lags: closed':>28s} {'simulated':>10s} "
           f"{'two roads apart, top 20 dB':>28s} {'cells +-1: simulated':>22s}")
-        for r in f["levels"]:
-            w(f"{khz(r['cfo_hz']):>14s} {r['at_target_db'][0]:25.2f} dB {r['at_target_db'][1]:7.2f} dB {r['worst_db'][0]:21.2f} dB {r['worst_db'][1]:7.2f} dB {r['worst_lag_chips']:7d} "
+        for r in f["levels"] + f["at_estimate"]["levels"]:
+            w(f"{khz(r):>30s} {r['at_target_db'][0]:25.2f} dB {r['at_target_db'][1]:7.2f} dB {r['worst_db'][0]:21.2f} dB {r['worst_db'][1]:7.2f} dB {r['worst_lag_chips']:7d} "
               f"{r['mean_db'][0]:25.2f} dB {r['mean_db'][1]:7.2f} dB {r['roads_db']:25.3f} dB {r['beside_db']:19.2f} dB")
 
         def at(x):
@@ -1355,10 +1425,10 @@ def render(t: dict | None = None) -> str:
             w(f"      {name:>10s}: at the target's lag {at(th[k]['at_target'])}; at the worst lag read {at(th[k]['worst'])}")
         w(f"    false alarms a cell (closed without the direct path: {rate(cf['pfa_cell_closed'])}); closed: a non-central chi-square over the threshold the ring's share of the sidelobes raises; "
           f"counted: the CFAR on {cf['maps']} maps of noise with the direct path's frame added")
-        w(f"{'offset':>14s} {'cell 0, all lags: closed':>26s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'further cells: closed':>22s} {'counted':>10s} "
+        w(f"{'offset':>30s} {'cell 0, all lags: closed':>26s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'further cells: closed':>22s} {'counted':>10s} "
           f"{'at the worst lag':>18s} {'cell 0: closed':>16s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'at the target lag, closed only: cell 0':>40s} {'cells +-1':>10s}")
-        for r in cf["rows"]:
-            w(f"{khz(r['cfo_hz']):>14s} {rate(r['cell0'][0]):>26s} {rate(r['cell0'][1]):>10s} {rate(r['beside'][0]):>20s} {rate(r['beside'][1]):>10s} {rate(r['elsewhere'][0]):>22s} {rate(r['elsewhere'][1]):>10s} "
+        for r in cf["rows"] + f["at_estimate"]["cfar"]:
+            w(f"{khz(r):>30s} {rate(r['cell0'][0]):>26s} {rate(r['cell0'][1]):>10s} {rate(r['beside'][0]):>20s} {rate(r['beside'][1]):>10s} {rate(r['elsewhere'][0]):>22s} {rate(r['elsewhere'][1]):>10s} "
               f"{r['worst']['lag_chips']:18d} {rate(r['worst']['cell0'][0]):>16s} {rate(r['worst']['cell0'][1]):>10s} "
               f"{rate(r['worst']['beside'][0]):>20s} {rate(r['worst']['beside'][1]):>10s} {rate(r['at_target_closed'][0]):>40s} {rate(r['at_target_closed'][1]):>10s}")
         w(f"      counted over {cf['cells']['cell0']} / {cf['cells']['beside']} / {cf['cells']['elsewhere']} cells; one lag is {cf['maps']} cells in cell 0 and {2 * cf['maps']} in cells +-1, "
@@ -1366,10 +1436,15 @@ def render(t: dict | None = None) -> str:
         w(f"    a target on cell {sl['cell']:g} ({sl['velocity_mps']:.2f} m/s; read at lag {sl['rows'][0]['lag_chips']}): the SNR its own cell needs for Pd {sl['pd']:g} "
           f"(the table's closed form, nothing else in the map: {sl['need_table_db']:.2f} dB); closed: the sidelobe in its cell at any carrier phase against it, the ring's share in the threshold; "
           f"counted: {sl['draws']} draws")
-        w(f"{'offset':>14s} {'the sidelobe in its cell':>26s} {'the ring raises the threshold':>30s} {'needs: closed':>16s} {'counted':>10s} {'more than without an offset: closed':>36s} {'counted':>10s}")
-        for r in sl["rows"]:
-            w(f"{khz(r['cfo_hz']):>14s} {r['level_db']:23.2f} dB {r['ring_db']:27.3f} dB {_f(r['need_db'][0]):>13s} dB {_f(r['need_db'][1]):>7s} dB "
+        w(f"{'offset':>30s} {'the sidelobe in its cell':>26s} {'the ring raises the threshold':>30s} {'needs: closed':>16s} {'counted':>10s} {'more than without an offset: closed':>36s} {'counted':>10s}")
+        for r in sl["rows"] + f["at_estimate"]["slow"]:
+            w(f"{khz(r):>30s} {r['level_db']:23.2f} dB {r['ring_db']:27.3f} dB {_f(r['need_db'][0]):>13s} dB {_f(r['need_db'][1]):>7s} dB "
               f"{_f(None if r['loss_db'][0] is None else _no_signed_zero(r['loss_db'][0], 2)):>33s} dB {_f(None if r['loss_db'][1] is None else _no_signed_zero(r['loss_db'][1], 2)):>7s} dB")
-    w("  the offset is the assumed one swept, not an estimate's (mmw60_trx#97 asks for the ay receiver's); the two LOs' phase noise on the same path is section 7's and adds to this; "
-      "estimating the offset inside the packet from the direct path itself is not built")
+        an = f["at_estimate"]["every_packet_anew"]
+        w(f"    if the estimate is made anew on every packet (each frame of the exchange has its own preamble), the residual differs from packet to packet: what it adds to a sidelobe is no longer steady, "
+          f"and the slow-time window spreads it over every Doppler cell, {-an['spread_db']:.1f} dB under what a held offset puts in cell 0.  At the estimate's rms: "
+          f"{an['worst_db']:.1f} dB against a cell's noise at the worst lag (the floor up {an['rise_db'][0]:.2f} dB), {an['mean_db']:.1f} dB over the lags ({an['rise_db'][1]:.2f} dB) -- "
+          "in every cell, the table's target's too.  Closed form only (first order in the offset); the simulator turns every packet of a frame alike")
+    w("  the sweep's offsets are assumed; the two rows beside it are the estimate's.  The table's rows take the offset as held over the burst (one estimate, used for all its packets): the worse case for the slow cells.  "
+      "The two LOs' phase noise on the same path is section 7's and adds to this; estimating the offset inside the packet from the direct path itself is not built")
     return "\n".join(L) + "\n"

@@ -1,4 +1,4 @@
-# Vendored from mmw60_trx@442fabd99c16b0e6cfc4432d35fe64dc053dc515: src/mmw60/vendor/arraytx/beam.py
+# Vendored from mmw60_trx@80cdf70e3de39bab5f6981e6f465602f77a8af23: src/mmw60/vendor/arraytx/beam.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # Vendored from array_tx@286609e99c495712e026a913d4a2a066be11352c: src/arraytx/beam.py
 # Adapted-copy policy: see src/mmw60/vendor/__init__.py
