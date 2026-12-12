@@ -64,6 +64,7 @@ class Options:
     reference_lag: int | None = None   # bistatic: the lag (in samples) whose phase every packet is turned back by
     random_packet_phase: bool = False  # bistatic: an unknown carrier phase per packet (no common LO)
     cfo_hz: float = 0.0                # bistatic: what is left of the two devices' carrier offset, turning everything received
+    cfo_packets_hz: tuple | None = None   # the same, one value per packet (an estimate made anew on every packet); in place of ``cfo_hz``
     seed: int = 1
     noise_seed: int | None = None      # a stream of its own for the thermal noise and the dither (default: the one stream of
     #                                    ``seed``): the chains of a receive array share the LO's phase noise and nothing else
@@ -227,8 +228,9 @@ class Simulator:
                 fd = -p.path_rate_mps / lam                                             # receding: negative Doppler
                 wave = np.fft.ifft(tx_f * np.exp(-2j * np.pi * self.g_freq * tau))
                 y += (math.sqrt(undb(p.power_dbm)) * scale * np.exp(-2j * np.pi * s.carrier_hz.value * tau)) * wave * np.exp(2j * np.pi * fd * self.g_t)
-            if opt.cfo_hz:
-                y *= np.exp(2j * np.pi * opt.cfo_hz * (self.g_t + t_k))
+            cfo = opt.cfo_hz if opt.cfo_packets_hz is None else float(opt.cfo_packets_hz[k])
+            if cfo:
+                y *= np.exp(2j * np.pi * cfo * (self.g_t + t_k))
             if opt.random_packet_phase:
                 y *= np.exp(2j * np.pi * rng.uniform())
             if phi_rx is not None:
