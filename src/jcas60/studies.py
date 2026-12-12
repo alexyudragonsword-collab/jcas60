@@ -49,6 +49,10 @@ where it draws a conclusion (law 4):
     zone, correlation windows twice as long.
 14. :func:`bistatic_exchange` -- row C laid on the exchange the 802.11bf
     entry has (BRP frames, SIFS, BRPIFS, a reply): closed form only.
+15. :func:`offset_cfar` -- row C's direct path with a carrier offset left on
+    it, on the cells the table's CA-CFAR runs on, the offset swept: its
+    sidelobes lag by lag, the false alarms they make, and what a slow target
+    then needs; each on two roads.
 """
 from __future__ import annotations
 
@@ -71,6 +75,10 @@ from . import wavesim as W
 from .physconst import C0, db, undb
 from .sources import Num
 from .vendor.fmcw_radar.link.compression import rapp
+from .vendor.fmcw_radar.processing import cfar as _cfar
+from .vendor.fmcw_radar.processing import cfarstats as _cfarstats
+from .vendor.fmcw_radar.processing.detection import ncx2_sf
+from .vendor.fmcw_radar.processing.windows import window as _window
 
 KEY = "jcas60.studies"
 FIG = "rx60.radar_iwr6843_fig7_2"
@@ -538,6 +546,156 @@ def bistatic_sync(s, bench) -> dict:
     return {"fields": out, "equivalent_mps_per_hz": s.wavelength_m / 2.0}
 
 
+def _offset_cfar(s, bench, sim, field, eirp, pfa: Num) -> dict:
+    """The direct path with a carrier offset left on it, as the detector sees it: on the chip-spaced lags the CA-CFAR
+    runs on, in the Doppler cells a path that stands still fills (0 and the one each side).
+
+    Three things, each on two roads where there are two.  The level of its sidelobes over a cell's thermal noise,
+    lag by lag: ``budget.offset_sidelobes`` and the simulator's frame of the direct path alone.  The false alarms: the
+    sidelobes are a steady level, not noise, so the cells they stand in cross the threshold on their own -- the tail of
+    a non-central chi-square over a threshold raised by what the training ring holds of them, and the CFAR itself run
+    on that frame plus maps of noise drawn as ``table.cfar_check`` draws them.  And what a slow target then needs for
+    the table's Pd: the ring's rise alone in closed form, the CFAR on the same maps with the target's own frame added.
+    The receiver is linear here and the LO ideal (the maps are sums); what the two LOs' phase noise adds is section 7's."""
+    link = B.link(s, "bistatic", eirp, field=field)
+    direct = T.strong_path_dbm(s, "bistatic", eirp)
+    g, _, st = bench.paths("bistatic", link, direct.value)
+    m = int(s.n_packets.value)
+    mid = m // 2
+    guard, train, clear = (int(s.sim[k]) for k in ("cfar_guard", "cfar_train", "exclude_range_lags"))
+    half = guard + train
+    chip = slice((-sim.lag_lo) % sim.osr, None, sim.osr)                         # the lags the CFAR runs on
+    lags = sim.lags[chip] // sim.osr
+    read = (lags >= clear + half) & (lags <= field.zero_sidelobe_chips - half)   # a training ring clear of the path's own spot, and of the zone's end
+    own, at = int(np.flatnonzero(lags == 0)[0]), int(np.argmin(np.abs(lags - g.delay_s * s.chip_rate_hz.value)))
+    over_noise = link.snr_cell_db.value + direct.value - link.p_rx_dbm.value     # the direct path in its own cell over a cell's thermal noise
+    allowed = db(undb(s.desense_allowed_db.value) - 1.0)                         # the level that lifts a cell's floor by what the table allows
+    beside = db(float(B.doppler_response([1.0], s.doppler_window, m)[0]))        # the cell each side of zero, against cell 0
+    offsets = [0.0] + [float(c) for c in S.raw(KEY + "#sync_cfar_offsets_hz")]
+    alone = {c: sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip] for c in offsets}
+    peak = float(abs(alone[0.0][mid, own]) ** 2)
+
+    def closed(c):
+        return 20.0 * np.log10(np.abs(B.offset_sidelobes(s, field, c, lags)) + 1e-300) + over_noise
+
+    def simulated(c, row=mid):
+        return 10.0 * np.log10(np.abs(alone[c][row]) ** 2 / peak + 1e-300) + over_noise
+
+    levels = []
+    for c in offsets:
+        sm, cl = simulated(c), closed(c)
+        k = int(np.flatnonzero(read)[int(np.argmax(sm[read]))])
+        loud = read & (sm > sm[k] - 20)                                           # the lags that matter at this offset
+        levels.append({"cfo_hz": c, "at_target_db": [float(cl[at]), float(sm[at])], "worst_db": [float(cl[read].max()), float(sm[k])], "worst_lag_chips": int(lags[k]),
+                       "mean_db": [db(float(np.mean(B.undb_arr(cl[read])))), db(float(np.mean(B.undb_arr(sm[read]))))],
+                       "roads_db": float(np.abs(sm - cl)[loud].max()), "beside_db": float(simulated(c, mid + 1)[k] - sm[k])})
+
+    # the offset at which a cell's floor is up by the allowed amount -- cell 0 or the one beside it, at the lag nearest
+    # the table's target or at the worst lag read: the closed form's first crossing, and the simulator run at that offset
+    def crossing(where, shift):
+        def over(v):
+            return float(v[where].max()) + shift - allowed
+        hit = next((n for n, c in enumerate(offsets) if over(closed(c)) >= 0.0), None)
+        if hit is None:
+            return {"hz": None, "sim_over_db": None}
+        c = 0.0 if hit == 0 else float(brentq(lambda x: over(closed(x)), offsets[hit - 1], offsets[hit]))
+        if c not in alone:
+            alone[c] = sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip]
+        return {"hz": c, "sim_over_db": over(simulated(c))}
+
+    one = np.zeros(lags.size, dtype=bool)
+    one[at] = True
+    thresholds = {"cell0": {"at_target": crossing(one, 0.0), "worst": crossing(read, 0.0)}, "beside": {"at_target": crossing(one, beside), "worst": crossing(read, beside)}}
+
+    # ---- the CFAR on it: maps of noise as the ay map makes them, the direct path's frame added in the same units
+    key = "jcas60.cfar_monte_carlo"
+    n_maps, rng = int(S.num(key + "#maps").value), np.random.default_rng(int(S.num(key + "#seed").value))
+    wd, wn = _window(s.doppler_window, m), B.range_cells(s.rolloff.value, s.range_window, lags.size)[0]
+    noise = float(np.sum(wd ** 2)) * float(np.sum(wn ** 2))                      # a cell's noise power in the maps' units
+    scale = math.sqrt(noise * undb(over_noise) / peak)                            # the simulator's frame in those units
+    noise_maps = []
+    for _ in range(n_maps):
+        x = (rng.standard_normal((m, lags.size)) + 1j * rng.standard_normal((m, lags.size))) / math.sqrt(2.0) * wn[None, :]
+        noise_maps.append(np.fft.fftshift(np.fft.fft(np.fft.fft(x, axis=1) * wd[:, None], axis=0), axes=0))
+    stats = B.cfar_statistics(s, pfa.value)
+    t0 = -math.log(stats["pfa_cell"])                                             # the fixed threshold with this CFAR's false-alarm rate on noise alone
+    unit = _cfar.ca_cfar_2d(np.ones((m, lags.size)), guard, train, pfa.value)[0]
+    rows_of = {"cell0": [mid], "beside": [mid - 1, mid + 1], "elsewhere": [r for r in range(m) if abs(r - mid) > half + 1]}
+    cfar, ring = [], {}
+    for c in offsets:
+        dm = alone[c] * scale
+        d = np.abs(dm) ** 2 / noise
+        ring[c] = _cfar.ca_cfar_2d(d, guard, train, pfa.value)[0] / unit         # what the training ring holds of the direct path, over the noise
+        p_closed = ncx2_sf(2.0 * t0 * (1.0 + ring[c]), 2, np.maximum(2.0 * d, 1e-9))
+        hits = np.zeros((m, lags.size))
+        for y in noise_maps:
+            hits += _cfar.ca_cfar_2d(np.abs(y + dm) ** 2, guard, train, pfa.value)[1]
+        rate = hits / n_maps
+        row = {"cfo_hz": c}
+        for name, rr in rows_of.items():
+            row[name] = [float(p_closed[rr][:, read].mean()), float(rate[rr][:, read].mean())]
+        k = int(np.flatnonzero(read)[int(np.argmax(d[mid, read]))])               # the lag its sidelobe is highest at (the levels' own worst lag)
+        row["worst"] = {"lag_chips": int(lags[k]), **{name: [float(p_closed[rows_of[name]][:, k].mean()), float(rate[rows_of[name]][:, k].mean())] for name in ("cell0", "beside")}}
+        row["at_target_closed"] = [float(p_closed[mid, at]), float(p_closed[mid + 1, at])]
+        cfar.append(row)
+
+    # ---- a slow target on a cell's centre beside zero: the SNR its own cell needs for the table's Pd
+    per_mps = g.path_rate(1.0) / s.wavelength_m * m * s.interval_s.value
+    cell = float(S.raw(KEY + "#sync_reference_cell"))
+    _, tgt, _ = bench.paths("bistatic", link, direct.value, velocity=cell / per_mps)
+    need0 = B.cfar_snr_required(s, pfa).value
+    # draws: each noise map read at every place a training window apart from the last (the maps wrap on both axes, as
+    # the transforms that made them do), the target's carrier phase against the direct path's any
+    step = int(S.num(key + "#target_spacing_cells").value)
+    span = np.arange(-half, half + 1)
+    places = [(r0, c0) for r0 in range(0, m - m % step, step) for c0 in range(0, lags.size - lags.size % step, step)]
+    n_box = np.array([y[np.ix_((r0 + span) % m, (c0 + span) % lags.size)] for y in noise_maps for r0, c0 in places])
+    turns = np.exp(2j * np.pi * rng.uniform(size=len(n_box)))[:, None, None]
+    ring_cells = _cfarstats.training_mask(guard, train)
+    factor = _cfar.threshold_factor(int(ring_cells.sum()), pfa.value)             # ca_cfar_2d's own threshold, on the window around one cell
+    slow = []
+    for c in offsets:
+        mine = sim.frame([tgt, st], bench.options("bistatic", noise=False, cfo_hz=c), 0).rd[:, chip] - alone[c]
+        i, dj = np.unravel_index(int(np.argmax(np.abs(mine[:, at - guard: at + guard + 1]))), (m, 2 * guard + 1))
+        j = at - guard + int(dj)
+        box = (slice(i - half, i + half + 1), slice(j - half, j + half + 1))
+        t_unit, d_box = mine[box] / abs(mine[i, j]), (alone[c] * scale)[box]
+
+        def pd(snr_db, t_unit=t_unit, d_box=d_box):
+            p = np.abs(n_box + d_box + math.sqrt(noise * undb(snr_db)) * turns * t_unit) ** 2
+            return float(np.mean(p[:, half, half] > factor * p[:, ring_cells].mean(axis=1)))
+
+        lo, hi = need0 - 6, need0 + 20
+        need = None
+        if pd(hi) >= s.pd.value:
+            a, b = lo, hi
+            while b - a > 0.01:
+                x = 0.5 * (a + b)
+                a, b = (a, x) if pd(x) >= s.pd.value else (x, b)
+            need = 0.5 * (a + b)
+        level, around = float(np.abs(d_box[half, half]) ** 2 / noise), float(ring[c][i, j])
+        top = B.cfar_pd_on_a_steady_level(hi, stats, level, around) >= s.pd.value
+        slow.append({"cfo_hz": c, "read_cell": abs(int(i) - mid), "lag_chips": int(lags[j]), "level_db": db(level), "ring_db": db(1.0 + around),
+                     "need_db": [float(brentq(lambda x, level=level, around=around: B.cfar_pd_on_a_steady_level(x, stats, level, around) - s.pd.value, lo, hi)) if top else None, need]})
+    for r in slow:
+        r["loss_db"] = [None if a is None or b is None else a - b for a, b in zip(r["need_db"], slow[0]["need_db"])]
+    return {"read_lags_chips": [int(lags[read][0]), int(lags[read][-1])], "target_lag_chips": int(lags[at]), "direct_over_noise_db": over_noise, "allowed_db": allowed,
+            "beside_closed_db": beside, "levels": levels, "thresholds_hz": thresholds,
+            "cfar": {"pfa": pfa.value, "pfa_cell_closed": stats["pfa_cell"], "maps": n_maps, "guard": guard, "train": train,
+                     "cells": {k: len(v) * int(read.sum()) * n_maps for k, v in rows_of.items()}, "rows": cfar},
+            "slow": {"cell": cell, "velocity_mps": cell / per_mps, "need_table_db": need0, "pd": s.pd.value, "draws": len(n_box), "rows": slow}}
+
+
+def offset_cfar(s, bench) -> dict:
+    """Row C's direct path with a residual carrier offset, under the table's own CA-CFAR, the offset swept
+    (``sync_cfar_offsets_hz``): what stands in the slow cells, what it does to the false alarms there, and what a slow
+    target then needs."""
+    sb = s.bistatic
+    eirp = R.readings(sb)[0].eirp_dbm
+    pfa = A.rep("detection.pfa", "assumed")
+    return {"fields": [{"name": name, **_offset_cfar(sb, bench, bench.sim_for(field, "bistatic"), field, eirp, pfa)} for name, field in (("L-CEF", s.field), ("TRN field", s.trn_field))]}
+
+
 # ----------------------------------------------------------------------------- 9. a range window
 def range_window(s, bench) -> dict:
     """The table's range window -- row A's, by name -- against the pulse alone (or, were the table's none, against
@@ -857,7 +1015,8 @@ def build() -> dict:
     return {"setup": s, "limiter": limiter(s, bench), "gains": gain_settings(s, bench), "beyond": beyond_window(s, bench),
             "fast": fast_targets(s, bench), "adc": undithered_adc(s, bench), "leak": leakage_paths(s, bench),
             "lo": same_lo(s, bench), "sync": bistatic_sync(s, bench), "window": range_window(s, bench), "second": second_target(s, bench),
-            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s, bench)}
+            "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s, bench),
+            "sync_cfar": offset_cfar(s, bench)}
 
 
 def _f(v, fmt="{:.2f}") -> str:
@@ -1166,4 +1325,51 @@ def render(t: dict | None = None) -> str:
       + f" against the sensitivity of MCS {rp['mcs']} ({rp['sensitivity_dbm']:g} dBm, dmg.rx_sensitivity_dbm); the sounding frames' data field has the same margin the other way")
     w("  not built: the frames' bits, the session's set-up (its first BRP packet is in control mode), what the frame back reports.  "
       "Not found in public material (spec_sources#59): the MAC header's length, a reply once per several exchanges, an exchange with no reply")
+    w("")
+    oc = t["sync_cfar"]
+    c0 = oc["fields"][0]["cfar"]
+    w(f"== 15. row C: the direct path with a carrier offset left on it, under the table's CA-CFAR (guard {c0['guard']}, train {c0['train']}, design Pfa {c0['pfa']:g}; "
+      "chip-spaced lags; the receiver linear and the LO ideal: sums of maps) ==")
+    khz = lambda c: f"{c / 1e3:g} kHz" if c else "no offset"      # noqa: E731
+    rate = lambda v: f"{v:.2e}"                                    # noqa: E731
+    for f in oc["fields"]:
+        cf, sl = f["cfar"], f["slow"]
+        w(f"  {f['name']}: the direct path {f['direct_over_noise_db']:.2f} dB over a cell's noise in its own cell; read {f['read_lags_chips'][0]} to {f['read_lags_chips'][1]} chips from it "
+          f"(a training ring clear of its own spot and of the zero-sidelobe zone's end); the table's target nearest lag {f['target_lag_chips']}")
+        w(f"    its sidelobes in Doppler cell 0, over a cell's noise (cells +-1: {-f['beside_closed_db']:.2f} dB under, the {s.doppler_window} window; further cells: nothing)")
+        w(f"{'offset':>14s} {'at the target lag: closed':>28s} {'simulated':>10s} {'worst lag read: closed':>24s} {'simulated':>10s} {'at lag':>7s} {'mean over the lags: closed':>28s} {'simulated':>10s} "
+          f"{'two roads apart, top 20 dB':>28s} {'cells +-1: simulated':>22s}")
+        for r in f["levels"]:
+            w(f"{khz(r['cfo_hz']):>14s} {r['at_target_db'][0]:25.2f} dB {r['at_target_db'][1]:7.2f} dB {r['worst_db'][0]:21.2f} dB {r['worst_db'][1]:7.2f} dB {r['worst_lag_chips']:7d} "
+              f"{r['mean_db'][0]:25.2f} dB {r['mean_db'][1]:7.2f} dB {r['roads_db']:25.3f} dB {r['beside_db']:19.2f} dB")
+
+        def at(x):
+            if x["hz"] is None:
+                return "not within the sweep"
+            if not x["hz"]:
+                return f"already without an offset ({x['sim_over_db']:+.2f} dB over the level)"
+            return f"{x['hz'] / 1e3:.2f} kHz (the simulator there: {_no_signed_zero(x['sim_over_db'], 3):+.3f} dB off the level)"
+        th = f["thresholds_hz"]
+        w(f"    the offset that lifts a cell's floor by {s.desense_allowed_db.value:g} dB (the sidelobe {-f['allowed_db']:.2f} dB under the noise; closed form, the simulator run at it):")
+        for name, k in (("cell 0", "cell0"), ("cells +-1", "beside")):
+            w(f"      {name:>10s}: at the target's lag {at(th[k]['at_target'])}; at the worst lag read {at(th[k]['worst'])}")
+        w(f"    false alarms a cell (closed without the direct path: {rate(cf['pfa_cell_closed'])}); closed: a non-central chi-square over the threshold the ring's share of the sidelobes raises; "
+          f"counted: the CFAR on {cf['maps']} maps of noise with the direct path's frame added")
+        w(f"{'offset':>14s} {'cell 0, all lags: closed':>26s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'further cells: closed':>22s} {'counted':>10s} "
+          f"{'at the worst lag':>18s} {'cell 0: closed':>16s} {'counted':>10s} {'cells +-1: closed':>20s} {'counted':>10s} {'at the target lag, closed only: cell 0':>40s} {'cells +-1':>10s}")
+        for r in cf["rows"]:
+            w(f"{khz(r['cfo_hz']):>14s} {rate(r['cell0'][0]):>26s} {rate(r['cell0'][1]):>10s} {rate(r['beside'][0]):>20s} {rate(r['beside'][1]):>10s} {rate(r['elsewhere'][0]):>22s} {rate(r['elsewhere'][1]):>10s} "
+              f"{r['worst']['lag_chips']:18d} {rate(r['worst']['cell0'][0]):>16s} {rate(r['worst']['cell0'][1]):>10s} "
+              f"{rate(r['worst']['beside'][0]):>20s} {rate(r['worst']['beside'][1]):>10s} {rate(r['at_target_closed'][0]):>40s} {rate(r['at_target_closed'][1]):>10s}")
+        w(f"      counted over {cf['cells']['cell0']} / {cf['cells']['beside']} / {cf['cells']['elsewhere']} cells; one lag is {cf['maps']} cells in cell 0 and {2 * cf['maps']} in cells +-1, "
+          "so a count there resolves nothing under a few in a thousand")
+        w(f"    a target on cell {sl['cell']:g} ({sl['velocity_mps']:.2f} m/s; read at lag {sl['rows'][0]['lag_chips']}): the SNR its own cell needs for Pd {sl['pd']:g} "
+          f"(the table's closed form, nothing else in the map: {sl['need_table_db']:.2f} dB); closed: the sidelobe in its cell at any carrier phase against it, the ring's share in the threshold; "
+          f"counted: {sl['draws']} draws")
+        w(f"{'offset':>14s} {'the sidelobe in its cell':>26s} {'the ring raises the threshold':>30s} {'needs: closed':>16s} {'counted':>10s} {'more than without an offset: closed':>36s} {'counted':>10s}")
+        for r in sl["rows"]:
+            w(f"{khz(r['cfo_hz']):>14s} {r['level_db']:23.2f} dB {r['ring_db']:27.3f} dB {_f(r['need_db'][0]):>13s} dB {_f(r['need_db'][1]):>7s} dB "
+              f"{_f(None if r['loss_db'][0] is None else _no_signed_zero(r['loss_db'][0], 2)):>33s} dB {_f(None if r['loss_db'][1] is None else _no_signed_zero(r['loss_db'][1], 2)):>7s} dB")
+    w("  the offset is the assumed one swept, not an estimate's (mmw60_trx#97 asks for the ay receiver's); the two LOs' phase noise on the same path is section 7's and adds to this; "
+      "estimating the offset inside the packet from the direct path itself is not built")
     return "\n".join(L) + "\n"

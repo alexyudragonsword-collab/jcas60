@@ -25,12 +25,14 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.stats import gamma as _gamma
 
 from .config import Setup
 from .physconst import C0, db, undb
 from .sources import Num, derive
 from .vendor.fmcw_radar.link.compression import small_signal
 from .vendor.fmcw_radar.processing import cfarstats as _cfarstats
+from .vendor.fmcw_radar.processing.detection import ncx2_sf as _ncx2_sf
 from .vendor.fmcw_radar.processing.detection import pd_swerling0, snr_for_pd
 from .vendor.fmcw_radar.processing.windows import enbw_bins, window
 
@@ -268,6 +270,25 @@ def cfar_snr_required(s: Setup, pfa: Num) -> Num:
     return derive(need, "the cell SNR this map's CA-CFAR needs for Pd at Pfa (fmcw_radar's cfarstats on the ay map)", s.pd, pfa, s.n_packets, unit="dB")
 
 
+def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ring: float = 0.0) -> float:
+    """``cfarstats.cfar_pd`` for one look, with something steady that is not the target in the map: ``level`` its power in
+    the target's own cell and ``ring`` its mean over the training cells, both over a cell's noise.
+
+    The cell then holds the target, that level at whatever carrier phase it has against the target (any: averaged
+    over) and the noise; the training mean has ``ring`` more in it.  Completing the square as ``cfar_pd`` does: the tail
+    of a non-central chi-square, 2 degrees, non-centrality ``2 |a + d|^2 / (1 - alpha c)^2``, over
+    ``2 [alpha (c_w S + ring + (1 - c) G) + |a + d|^2 alpha c / (1 - alpha c)] / (1 - alpha c)``, averaged over the
+    training cells' Gamma ``G`` and the phase.  With ``level = ring = 0`` it is ``cfar_pd``."""
+    alpha, c, c_w, shape = stats["threshold_factor"], stats["cut_correlation"], stats["tone_leak"], stats["n_train_eff"]
+    n = 400
+    g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)        # equal-probability nodes
+    turn = np.exp(2j * np.pi * (np.arange(40) + 0.5) / 40)
+    snr = undb(snr_db)
+    cell = np.abs(math.sqrt(snr) + math.sqrt(level) * turn) ** 2
+    rhs = (alpha * (c_w * snr + ring + (1.0 - c) * g[None, :]) + cell[:, None] * alpha * c / (1.0 - alpha * c)) / (1.0 - alpha * c)
+    return float(_ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean())
+
+
 def pd_at(snr_db: float, pfa: float) -> float:
     return float(pd_swerling0(snr_db, pfa))
 
@@ -355,6 +376,27 @@ def inpacket_loss_db(s: Setup, field, path_rate_mps: float) -> float:
     fd = path_rate_mps / s.wavelength_m
     acc = sum(np.exp(2j * np.pi * fd * (w0 + np.arange(len(ref))) / s.chip_rate_hz.value).sum() for w0, ref in field.windows)
     return 2.0 * db(abs(acc) / field.n_correlated)
+
+
+def offset_sidelobes(s: Setup, field, cfo_hz: float, lags_chips) -> np.ndarray:
+    """A static path's correlation ``lags_chips`` (whole chips) from its own lag with a carrier offset ``cfo_hz`` left on
+    it: complex, 1 at its own lag without an offset.  The offset turns each chip by where it stands in the packet, so
+    the pair's sidelobes no longer cancel in the sum over the correlation windows.  The turned chips are correlated
+    against every window's reference at whole-chip lags, and the pulse under the range window (``pulse``) carries each
+    of those onto the lag read.  A chip is turned in one piece (the offset is far under the chip rate); the turn from
+    one packet to the next is not in here -- the bistatic rows take the phase per packet off this same path."""
+    lags = np.asarray(lags_chips, dtype=int)
+    tail = int(s.sim["exclude_range_lags"])                      # the pulse's tails: as far as the floor is read clear of a strong path
+    q = np.arange(int(lags.min()) - tail, int(lags.max()) + tail + 1)
+    pad = int(np.abs(q).max())
+    turned = np.zeros(field.chips.size + 2 * pad, dtype=complex)
+    turned[pad: pad + field.chips.size] = field.chips * np.exp(2j * np.pi * cfo_hz * np.arange(field.chips.size) / s.chip_rate_hz.value)
+    at_chips = np.zeros(q.size, dtype=complex)
+    for w0, ref in field.windows:
+        at_chips += np.correlate(turned[pad + w0 + q[0]: pad + w0 + q[-1] + len(ref)], ref, "valid")
+    d = np.arange(int(lags.min()) - int(q[-1]), int(lags.max()) - int(q[0]) + 1)
+    h = pulse(d, s.rolloff.value, s.range_window)
+    return h[lags[:, None] - q[None, :] - d[0]] @ (at_chips / field.n_correlated)
 
 
 def pn_residual_independent(s: Setup, t_ref_s: float) -> float:
