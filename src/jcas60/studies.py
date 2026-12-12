@@ -714,15 +714,10 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num, estimate: dict) -> dict:
                      "need_db": [float(brentq(lambda x, level=level, around=around: B.cfar_pd_on_a_steady_level(x, stats, level, around) - s.pd.value, lo, hi)) if top else None, need]})
     for r in slow:
         r["loss_db"] = [None if a is None or b is None else a - b for a, b in zip(r["need_db"], slow[0]["need_db"])]
-    # ---- the estimate made anew on every packet: the residual differs from one to the next, so what it adds to the
-    # sidelobe is not steady and does not stay in the three slow cells.  To first order the sidelobe is its level
-    # without an offset plus a term in proportion to the offset; that term, of the residual's rms, spread over the
-    # burst's cells by the slow-time window (the same power in every cell).  Closed form only
+    # ---- the estimate made anew on every packet (what mmw60_trx's entry was read on: its receiver estimates per packet)
     n = len(offsets)
-    spread = db(float(np.sum(wd ** 2)) / float(np.sum(wd)) ** 2)
-    turned = B.undb_arr(over_noise) * np.abs(B.offset_sidelobes(s, field, estimate["rms_hz"], lags) - B.offset_sidelobes(s, field, 0.0, lags))[read] ** 2
-    anew = {"spread_db": spread, "worst_db": db(float(turned.max())) + spread, "mean_db": db(float(turned.mean())) + spread}
-    anew["rise_db"] = [db(1.0 + undb(anew[k])) for k in ("worst_db", "mean_db")]
+    anew = _anew(s, bench, sim, field, st, estimate["rms_hz"], lags, chip, read, at, peak, over_noise, wd,
+                 {"guard": guard, "train": train, "pfa": pfa.value, "t0": t0, "unit": unit, "rows_of": rows_of})
     for rows in (levels, cfar, slow):
         for r, which in zip(rows[n:], marks.values()):
             r["which"] = which
@@ -732,6 +727,60 @@ def _offset_cfar(s, bench, sim, field, eirp, pfa: Num, estimate: dict) -> dict:
                      "cells": {k: len(v) * int(read.sum()) * n_maps for k, v in rows_of.items()}, "rows": cfar[:n]},
             "slow": {"cell": cell, "velocity_mps": cell / per_mps, "need_table_db": need0, "pd": s.pd.value, "draws": len(n_box), "rows": slow[:n]},
             "at_estimate": {"levels": levels[n:], "cfar": cfar[n:], "slow": slow[n:], "every_packet_anew": anew}}
+
+
+def _anew(s, bench, sim, field, st, rms_hz, lags, chip, read, at, peak, over_noise, wd, cf) -> dict:
+    """The estimate made anew on every packet: the residual differs from one packet to the next (independent, Gaussian,
+    of the estimate's rms), so what it adds to the direct path's sidelobes is not steady and does not stay in the three
+    slow cells.  Each packet is turned back by the phase of its own peak, as the bistatic rows do.  What is the same in
+    every packet (the mean) stays in cell 0 and beside it; the rest is spread by the slow-time window over every
+    Doppler cell alike, ``spread_db`` under its variance.
+
+    Two roads for the level in each kind of cell: ``budget.anew_sidelobes`` and the simulator, the direct path alone,
+    every packet of a frame with its own draw (``Options.cfo_packets_hz``), the cells' power averaged over
+    ``sync_anew_frames`` frames.  The false alarms are a closed form only: the spread part is Gaussian beside the
+    thermal noise (a sum over the packets of Gaussian draws, to first order in them), so it lifts a cell's floor; the
+    steady part is section 15's steady level.  What that changes is below what the maps can count (said in the text)."""
+    m = int(s.n_packets.value)
+    mid = m // 2
+    key = "jcas60.cfar_monte_carlo"
+    frames = int(S.raw(KEY + "#sync_anew_frames"))
+    spread = float(np.sum(wd ** 2)) / float(np.sum(wd)) ** 2
+    beside = float(B.doppler_response([1.0], s.doppler_window, m)[0])
+    mean2, var = B.anew_sidelobes(s, field, rms_hz, lags)
+    d0 = undb(over_noise)
+    rows = {"cell0": [mid], "beside": [mid - 1, mid + 1], "elsewhere": [r for r in range(m) if abs(r - mid) > 1]}
+    closed = {"cell0": d0 * (mean2 + var * spread), "beside": d0 * (mean2 * beside + var * spread), "elsewhere": d0 * var * spread}
+    power = np.zeros((m, lags.size))
+    for k in range(frames):
+        draw = np.random.default_rng([int(S.num(key + "#seed").value), k]).standard_normal(m) * rms_hz
+        power += np.abs(sim.frame([st], bench.options("bistatic", noise=False, cfo_packets_hz=tuple(float(x) for x in draw)), k).rd[:, chip]) ** 2
+    power *= d0 / (peak * frames)
+    simulated = {name: power[rr].mean(axis=0) for name, rr in rows.items()}
+    k = int(np.flatnonzero(read)[int(np.argmax(closed["elsewhere"][read]))])     # the lag the spread part is highest at
+    loud = read & (closed["elsewhere"] > closed["elsewhere"][k] / 10.0)
+    out = {"frames": frames, "spread_db": db(spread), "worst_lag_chips": int(lags[k]), "target_lag_chips": int(lags[at]), "rms_hz": rms_hz}
+    for name in rows:
+        c, v = closed[name], simulated[name]
+        out[name] = {"worst_db": [db(float(c[k])), db(float(v[k]))], "at_target_db": [db(float(c[at])), db(float(v[at]))],
+                     "mean_db": [db(float(c[read].mean())), db(float(v[read].mean()))]}
+    out["elsewhere"]["roads_db"] = float(np.abs(10.0 * np.log10(simulated["elsewhere"][loud] / closed["elsewhere"][loud])).max())
+    out["elsewhere"]["cells_averaged"] = frames * len(rows["elsewhere"])
+    # the step this replaces (2026-12-12's first reading): the sidelobe's change with the offset, to first order, without the turn back by the peak
+    first = d0 * spread * np.abs(B.offset_sidelobes(s, field, rms_hz, lags) - B.offset_sidelobes(s, field, 0.0, lags))[read] ** 2
+    out["first_order_db"] = {"worst": db(float(first.max())), "mean": db(float(first.mean()))}
+    out["rise_db"] = {"worst": db(1.0 + float(closed["elsewhere"][k])), "at_target": db(1.0 + float(closed["elsewhere"][at])), "mean": db(1.0 + float(closed["elsewhere"][read].mean()))}
+    # ---- false alarms a cell, closed form only: the steady part over a floor (and a threshold) the spread part lifts
+    steady = np.zeros((m, lags.size))
+    steady[mid] = d0 * mean2
+    steady[[mid - 1, mid + 1]] = d0 * mean2 * beside
+    floor = np.tile(d0 * var * spread, (m, 1))
+    ring = _cfar.ca_cfar_2d(steady + floor, cf["guard"], cf["train"], cf["pfa"])[0] / cf["unit"]
+    p = ncx2_sf(2.0 * cf["t0"] * (1.0 + ring) / (1.0 + floor), 2, np.maximum(2.0 * steady / (1.0 + floor), 1e-9))
+    far = cf["rows_of"]["elsewhere"]                                               # a training ring off zero Doppler, as the sweep's rows read it
+    out["false_alarms"] = {"cell0": float(p[mid, read].mean()), "beside": float(p[[mid - 1, mid + 1]][:, read].mean()), "elsewhere": float(p[far][:, read].mean()),
+                           "elsewhere_worst": float(p[far][:, k].mean()), "cells_at_worst_lag": len(far) * int(S.num(key + "#maps").value)}
+    return out
 
 
 def offset_cfar(s, bench) -> dict:
@@ -1441,10 +1490,22 @@ def render(t: dict | None = None) -> str:
             w(f"{khz(r):>30s} {r['level_db']:23.2f} dB {r['ring_db']:27.3f} dB {_f(r['need_db'][0]):>13s} dB {_f(r['need_db'][1]):>7s} dB "
               f"{_f(None if r['loss_db'][0] is None else _no_signed_zero(r['loss_db'][0], 2)):>33s} dB {_f(None if r['loss_db'][1] is None else _no_signed_zero(r['loss_db'][1], 2)):>7s} dB")
         an = f["at_estimate"]["every_packet_anew"]
-        w(f"    if the estimate is made anew on every packet (each frame of the exchange has its own preamble), the residual differs from packet to packet: what it adds to a sidelobe is no longer steady, "
-          f"and the slow-time window spreads it over every Doppler cell, {-an['spread_db']:.1f} dB under what a held offset puts in cell 0.  At the estimate's rms: "
-          f"{an['worst_db']:.1f} dB against a cell's noise at the worst lag (the floor up {an['rise_db'][0]:.2f} dB), {an['mean_db']:.1f} dB over the lags ({an['rise_db'][1]:.2f} dB) -- "
-          "in every cell, the table's target's too.  Closed form only (first order in the offset); the simulator turns every packet of a frame alike")
-    w("  the sweep's offsets are assumed; the two rows beside it are the estimate's.  The table's rows take the offset as held over the burst (one estimate, used for all its packets): the worse case for the slow cells.  "
-      "The two LOs' phase noise on the same path is section 7's and adds to this; estimating the offset inside the packet from the direct path itself is not built")
+        w(f"    the estimate made anew on every packet -- what the entry was read on: mmw60_trx's receiver estimates on each packet, and it found one packet's error independent of the next's (mmw60_trx#97).  "
+          f"Every packet's residual drawn on its own (Gaussian, rms {_khz(an['rms_hz'])}), each packet turned back by its own peak's phase; the direct path's sidelobes against a cell's noise, closed form / simulated ({an['frames']} frames):")
+        heads = (f"at the worst lag ({an['worst_lag_chips']} chips)", "at the target's lag", "over the lags read")
+        w(f"    {'':>34s} " + " ".join(f"{h:>28s}" for h in heads))
+        for name, title in (("cell0", "Doppler cell 0"), ("beside", "cells +-1"), ("elsewhere", "every other cell")):
+            r = an[name]
+            w(f"    {title:>34s} " + " ".join(f"{r[k][0]:13.2f} dB {r[k][1]:8.2f} dB" for k in ("worst_db", "at_target_db", "mean_db")))
+        w(f"    what is alike in every packet stays in cell 0 and beside it (the row without an offset above, nearly); the rest is spread over every cell, {-an['spread_db']:.1f} dB under its variance.  In the other cells the two roads are at most "
+          f"{an['elsewhere']['roads_db']:.2f} dB apart on the lags within 10 dB of the worst ({an['elsewhere']['cells_averaged']} cells averaged a lag; cell 0 has {an['frames']}).  "
+          f"The first-order step this replaces, without the turn back by the peak: {an['first_order_db']['worst']:.1f} / {an['first_order_db']['mean']:.1f} dB (worst lag / over the lags)")
+        fa = an["false_alarms"]
+        w(f"    so every cell's floor is up {an['rise_db']['worst']:.2f} dB at the worst lag, {an['rise_db']['at_target']:.2f} dB at the target's, {an['rise_db']['mean']:.2f} dB over the lags read.  "
+          f"False alarms a cell, closed form only ({cf['pfa_cell_closed']:.2e} without the direct path): cell 0 {fa['cell0']:.2e}, cells +-1 {fa['beside']:.2e}, further off {fa['elsewhere']:.2e} over the lags and "
+          f"{fa['elsewhere_worst']:.2e} at the worst lag -- where the maps' {fa['cells_at_worst_lag']} cells would hold {fa['elsewhere_worst'] * fa['cells_at_worst_lag']:.1f} alarms, too few to count")
+    w("  the sweep's offsets are assumed; the two rows beside it are the estimate's, held over the burst (one estimate, used for all its packets): the worse case for the slow cells.  The entry itself is the other case, "
+      "an estimate on every packet, read under each field above.  Which of the two a bistatic receiver is, is its design: the exchange gives every frame a preamble of its own.")
+    w("  Not in either: the two LOs' phase noise on the same path (section 7's, and it adds to this), what the table's LO does to the estimate, a slow drift common to a burst's packets; "
+      "estimating the offset inside the packet from the direct path itself is not built")
     return "\n".join(L) + "\n"

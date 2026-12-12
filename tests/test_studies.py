@@ -750,16 +750,39 @@ def test_law4_a_leftover_offset_puts_the_direct_paths_sidelobes_under_the_cfar(s
     assert [r["cell0"][0] for r in te["cfar"]] == pytest.approx([1.53e-3, 2.37e-2], rel=0.02) and [r["beside"][0] for r in te["cfar"]] == pytest.approx([2.00e-4, 9.08e-4], rel=0.02)
     assert [r["worst"]["cell0"][0] for r in te["cfar"]] == pytest.approx([4.88e-2, 0.690], rel=0.02)
     assert [r["loss_db"][0] for r in te["slow"]] == pytest.approx([0.069, 0.219], abs=0.005)
-    # closed form only: were the estimate made anew on every packet, the direct path's sidelobes would be spread over all
-    # 64 cells, 16.3 dB under what a held offset of the same size puts in cell 0 -- a floor up 0.31 dB at the TRN field's
-    # worst lag (0.02 dB over the lags read) instead of false alarms in three cells
+    # ---- the estimate made anew on every packet (the case mmw60_trx's entry was read on; ROADMAP item 9 (8), 2026-12-12):
+    # every packet its own Gaussian draw of the estimate's rms, turned back by its own peak.  Law 4 for the level in the
+    # cells off zero Doppler: budget.anew_sidelobes against the simulator with an offset per packet, 16 frames
     for f in (lcef, trn):
-        assert f["at_estimate"]["every_packet_anew"]["spread_db"] == pytest.approx(-16.30, abs=0.01)
-    assert (te["every_packet_anew"]["worst_db"], te["every_packet_anew"]["mean_db"]) == (pytest.approx(-11.33, abs=0.02), pytest.approx(-22.50, abs=0.02))
-    assert te["every_packet_anew"]["rise_db"] == pytest.approx([0.309, 0.024], abs=0.003) and max(le["every_packet_anew"]["rise_db"]) < 0.002
+        an = f["at_estimate"]["every_packet_anew"]
+        assert an["spread_db"] == pytest.approx(-16.30, abs=0.01) and an["frames"] == 16 and an["rms_hz"] == est["rms_hz"] and an["target_lag_chips"] == 29
+        # 976 cells a lag share the 1024 draws' own scatter (3 %: 0.14 dB at one sigma); the same draws on both fields
+        assert an["elsewhere"]["cells_averaged"] == 976 and an["elsewhere"]["roads_db"] < 0.4
+        assert all(abs(an["elsewhere"][k][0] - an["elsewhere"][k][1]) < 0.4 for k in ("worst_db", "at_target_db", "mean_db"))
+        # what is alike in every packet stays in cell 0 and beside it: at the worst lag of the spread part there is none of
+        # it, so all three kinds of cell read alike there; cell 0 has 16 samples a lag, cells +-1 32
+        assert an["cell0"]["worst_db"][0] == pytest.approx(an["elsewhere"]["worst_db"][0], abs=0.01) and an["beside"]["worst_db"][0] == pytest.approx(an["elsewhere"]["worst_db"][0], abs=0.01)
+        assert all(abs(an[name][k][0] - an[name][k][1]) < 1.5 for name in ("cell0", "beside") for k in ("worst_db", "at_target_db", "mean_db"))
+        # the first-order step it replaces (no turn back by the peak) was 0.05 dB off: the peak's own skirt turns with the peak
+        assert an["first_order_db"]["worst"] == pytest.approx(an["elsewhere"]["worst_db"][0], abs=0.06) and an["first_order_db"]["mean"] == pytest.approx(an["elsewhere"]["mean_db"][0], abs=0.06)
+    la, ta = lcef["at_estimate"]["every_packet_anew"], trn["at_estimate"]["every_packet_anew"]
+    assert ta["worst_lag_chips"] == 91 and la["worst_lag_chips"] == 95
+    assert ta["elsewhere"]["worst_db"] == pytest.approx([-11.38, -11.21], abs=0.02) and ta["elsewhere"]["mean_db"] == pytest.approx([-22.55, -22.38], abs=0.02)
+    assert ta["elsewhere"]["at_target_db"][0] == pytest.approx(-23.27, abs=0.02) and la["elsewhere"]["worst_db"] == pytest.approx([-34.36, -34.19], abs=0.02)
+    # the TRN field's cell 0 at the target's lag: the level without an offset (-19.2 dB) and the spread part (-23.3 dB) by power
+    assert ta["cell0"]["at_target_db"][0] == pytest.approx(db(10 ** -1.922 + 10 ** -2.327), abs=0.03)
+    # so every cell's floor is up 0.31 dB at the worst lag and 0.02 dB at the target's and over the lags -- not three cells alarming
+    assert [ta["rise_db"][k] for k in ("worst", "at_target", "mean")] == pytest.approx([0.305, 0.020, 0.024], abs=0.003) and max(la["rise_db"].values()) < 0.002
+    # false alarms a cell, closed form only: the slow cells as without an offset (1.20e-4 / 1.18e-4), not the held offset's
+    # 1.53e-3 / 2.00e-4; every other cell 1.6 times at the worst lag, where 8200 cells of the maps would hold 1.6 alarms
+    fa = ta["false_alarms"]
+    assert (fa["cell0"], fa["beside"], fa["elsewhere"]) == (pytest.approx(1.21e-4, rel=0.01), pytest.approx(1.19e-4, rel=0.01), pytest.approx(1.20e-4, rel=0.01))
+    assert fa["elsewhere_worst"] == pytest.approx(1.90e-4, rel=0.01) and fa["cells_at_worst_lag"] == 8200 and fa["elsewhere_worst"] * fa["cells_at_worst_lag"] < 2
+    assert all(v == pytest.approx(1.20e-4, rel=0.01) for k, v in la["false_alarms"].items() if k != "cells_at_worst_lag")
     text = studies.render(st)
     assert "== 15. row C: the direct path with a carrier offset left on it" in text and "already without an offset" in text
-    assert "the estimate's rms: 1.59 kHz" in text and "its 95 % point: 3.13 kHz" in text and "Closed form only (first order in the offset)" in text
+    assert "the estimate's rms: 1.59 kHz" in text and "its 95 % point: 3.13 kHz" in text and "the estimate made anew on every packet" in text
+    assert "closed form only (1.20e-04 without the direct path)" in text and "too few to count" in text
 
 
 def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend():
@@ -778,6 +801,20 @@ def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend(
         # inside the zero-sidelobe zone, without an offset, only the window's skirt is left
         inside = np.abs(B.offset_sidelobes(sb, field, 0.0, np.arange(30, field.zero_sidelobe_chips - 10)))
         assert inside.max() < 1e-4
+        # the form does not go by which lags are asked for: the path's own main lobe is in the sum whichever they are
+        whole = B.offset_sidelobes(sb, field, 5e3, np.arange(-8, field.zero_sidelobe_chips))
+        assert abs(B.offset_sidelobes(sb, field, 5e3, [18])[0] - whole[18 + 8]) < 1e-6 < abs(whole[18 + 8])
+        # an offset drawn anew on every packet: with no spread it is the path without an offset, nothing varying; a small
+        # spread varies the sidelobe in proportion to it (a tenth of the spread: a hundredth of the variance), and where
+        # the pair cancels without an offset (91 chips on the TRN field, 95 on the L-CEF) nothing is alike from packet to packet
+        lags = np.arange(-8, field.zero_sidelobe_chips)
+        mean2, var = B.anew_sidelobes(sb, field, 0.0, lags)
+        assert np.allclose(mean2, np.abs(B.offset_sidelobes(sb, field, 0.0, lags)) ** 2, atol=1e-18) and var.max() < 1e-30
+        (m1, v1), (_, v2) = B.anew_sidelobes(sb, field, 1e3, lags), B.anew_sidelobes(sb, field, 1e2, lags)
+        k = int(np.argmax(v1[26:])) + 26
+        assert v1[k] / v2[k] == pytest.approx(100.0, rel=0.01) and m1[k] < v1[k] / 10
+        # turned back by its own peak, the path's own lag does not vary: a hundredth of a percent of its power at 1 kHz
+        assert v1[8] < 1e-4 and m1[8] == pytest.approx(1.0, abs=0.01)
     stats = B.cfar_statistics(sb, 1e-4)
     for snr_db in (8.0, 12.0, 14.0):
         assert B.cfar_pd_on_a_steady_level(snr_db, stats) == pytest.approx(float(cfarstats.cfar_pd(snr_db, stats)[0]), abs=1e-4)
@@ -785,6 +822,33 @@ def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend(
     # threshold is 1 dB up and the cell's own noise is not
     assert B.cfar_pd_on_a_steady_level(12.0, stats, level=1.0) < B.cfar_pd_on_a_steady_level(12.0, stats) - 0.02
     assert B.cfar_pd_on_a_steady_level(12.0, stats) + 0.01 < B.cfar_pd_on_a_steady_level(13.0, stats, ring=10 ** 0.1 - 1) < B.cfar_pd_on_a_steady_level(13.0, stats) - 0.01
+
+
+def test_an_offset_per_packet_is_the_one_simulator_and_fills_every_doppler_cell():
+    """``Options.cfo_packets_hz``: with the same value on every packet it is ``cfo_hz`` bit for bit (one line of the
+    simulator, not a second one); with a draw per packet the direct path's sidelobe leaves the three cells a path that
+    stands still fills (law 4's simulated road for the estimate made anew on every packet)."""
+    import numpy as np
+
+    from jcas60 import budget as B, config
+    from jcas60 import regulatory as R
+    from jcas60 import table as T
+    s = config.setup()
+    sb, bench = s.bistatic, studies._bench(s)
+    sim, eirp = bench.sim_for(s.field, "bistatic"), R.readings(s.bistatic)[0].eirp_dbm
+    _, _, st = bench.paths("bistatic", B.link(sb, "bistatic", eirp, field=s.field), T.strong_path_dbm(sb, "bistatic", eirp).value)
+    m = int(sb.n_packets.value)
+    mid, col = m // 2, 95 * sim.osr - sim.lag_lo                                   # the L-CEF's worst lag read
+    held = sim.frame([st], bench.options("bistatic", noise=False, cfo_hz=2e3), 0).rd
+    alike = sim.frame([st], bench.options("bistatic", noise=False, cfo_packets_hz=(2e3,) * m), 0).rd
+    assert np.array_equal(held, alike)
+    draws = tuple(float(x) for x in np.random.default_rng(1).standard_normal(m) * 2e3)
+    anew = np.abs(sim.frame([st], bench.options("bistatic", noise=False, cfo_packets_hz=draws), 0).rd[:, col]) ** 2
+    held = np.abs(held[:, col]) ** 2
+    far = np.abs(np.arange(m) - mid) > 1
+    assert held[far].max() < 1e-12 * held[mid]                                     # the window's nulls: nothing but rounding
+    # spread over the cells 16.3 dB under the variance: one frame's 61 cells average within 2 dB of that
+    assert db(float(anew[far].mean()) / float(held[mid])) == pytest.approx(-16.3, abs=2.0)
 
 
 def test_a_reading_of_0_db_prints_the_same_on_every_platform():

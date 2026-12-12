@@ -389,6 +389,25 @@ def lag_estimate_rms_hz(rate_hz: float, period: float, products: float, snr_db: 
     return rate_hz / (2.0 * math.pi * period) * math.sqrt(period / (products ** 2 * x) + 1.0 / (2.0 * products * x ** 2))
 
 
+def anew_sidelobes(s: Setup, field, rms_hz: float, lags_chips) -> tuple[np.ndarray, np.ndarray]:
+    """``offset_sidelobes`` where the offset is drawn anew on every packet -- Gaussian, zero mean, ``rms_hz`` -- and
+    each packet is turned back by the phase of its own peak (the bistatic rows' reference): the squared mean of the
+    sidelobe at each lag and its variance about that mean, both against the path's own level.  The mean is the same in
+    every packet, so it stays where a path that stands still is (Doppler cell 0 and the window's cells beside it); the
+    rest differs from packet to packet and the slow-time window spreads its power over every cell alike.  The integral
+    over the Gaussian is a Gauss-Hermite sum: no first-order step in the offset."""
+    lags = np.asarray(lags_chips, dtype=int)
+    x, w = np.polynomial.hermite_e.hermegauss(20)
+    w = w / w.sum()
+    seen = []
+    for xi in x:
+        v = offset_sidelobes(s, field, rms_hz * float(xi), np.concatenate(([0], lags)))
+        seen.append(v[1:] * np.exp(-1j * np.angle(v[0])))
+    seen = np.array(seen)
+    mean = w @ seen
+    return np.abs(mean) ** 2, w @ (np.abs(seen - mean[None, :]) ** 2)
+
+
 def offset_sidelobes(s: Setup, field, cfo_hz: float, lags_chips) -> np.ndarray:
     """A static path's correlation ``lags_chips`` (whole chips) from its own lag with a carrier offset ``cfo_hz`` left on
     it: complex, 1 at its own lag without an offset.  The offset turns each chip by where it stands in the packet, so
@@ -398,7 +417,8 @@ def offset_sidelobes(s: Setup, field, cfo_hz: float, lags_chips) -> np.ndarray:
     one packet to the next is not in here -- the bistatic rows take the phase per packet off this same path."""
     lags = np.asarray(lags_chips, dtype=int)
     tail = int(s.sim["exclude_range_lags"])                      # the pulse's tails: as far as the floor is read clear of a strong path
-    q = np.arange(int(lags.min()) - tail, int(lags.max()) + tail + 1)
+    # the path's own lag is always among the chips summed: its main lobe's skirt reaches the lags asked for, whichever they are
+    q = np.arange(min(int(lags.min()), 0) - tail, max(int(lags.max()), 0) + tail + 1)
     pad = int(np.abs(q).max())
     turned = np.zeros(field.chips.size + 2 * pad, dtype=complex)
     turned[pad: pad + field.chips.size] = field.chips * np.exp(2j * np.pi * cfo_hz * np.arange(field.chips.size) / s.chip_rate_hz.value)
