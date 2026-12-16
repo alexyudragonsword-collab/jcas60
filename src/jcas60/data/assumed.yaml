@@ -210,6 +210,22 @@ entries:
     cite: "本库；数取 spec_sources 的 antenna60.bgt60tr13c_aip（Infineon 数据手册 Table 72，λ/2 间距的嵌入单元）与 antenna60.li2021_pcb5x5_center_element；用户 2026-12-04 定的口径"
     note: "阵列（示例 02 / 03）里一个单元的收发增益：第一种是基线，其余是灵敏度行（示例 02 §6、示例 03 §9）。基线取 λ/2 间距的封装天线 typ 3.5 dBi：数据手册给的就是阵列里的单元，间距与本库的阵列相同；columns 是该条目列表的次序（它的单位写着 min, typ, max，代码核对）。li2021 的 5.0 dBi 是实测，但间距 0.6 λ；表里单天线的 10 dBi 只作对照（它的口径比半波长大，放不进 λ/2 的阵）。对照表的单天线行不读这一条。换了会动什么：每 1 dB 单元增益，满功率时一个单元的 EIRP +1 dB、到通信上限要的单元数按 10^(−1/20) 少；接收那一程每 1 dB 动 SNR 1 dB；同一 EIRP 下每个单元的传导功率 −1 dB，泄漏跟着 −1 dB。"
 
+  jcas60.array_pattern:
+    value:
+      model: "cos^m through the half-power point"
+      columns: [min, typ, max]
+      column: typ
+      cases:
+        - {name: "E plane, tx", hpbw: "antenna60.bgt60tr13c_aip#hpbw_tx_e_deg"}
+        - {name: "E plane, rx", hpbw: "antenna60.bgt60tr13c_aip#hpbw_rx_e_deg"}
+        - {name: "H plane, tx", hpbw: "antenna60.bgt60tr13c_aip#hpbw_tx_h_deg"}
+        - {name: "H plane, rx", hpbw: "antenna60.bgt60tr13c_aip#hpbw_rx_h_deg"}
+      planes: [["E plane, tx", "E plane, rx"], ["H plane, tx", "H plane, rx"]]
+    unit: "text, -, text, 引用（度）, text"
+    source: assumed
+    cite: "本库；数取 spec_sources 的 antenna60.bgt60tr13c_aip（Infineon 数据手册 Table 72：单个收 / 发天线在 E、H 面的半功率宽度，与 jcas60.array_element 的基线同一条）；用户 2026-12-16 定：主口径不换，加灵敏度行"
+    note: "单元方向图的灵敏度行（示例 02 §2，只有闭式）。阵列的主口径仍是 jcas60.array 的 cos（arraytx 的单元因子：幅度 cos θ，功率 cos² θ，半功率在 ±45°）；给单元增益的那条数据手册同时列了单元的半功率宽度，比 cos 的 90° 窄。这里把每个半功率宽度画成功率方向图 cos^m θ，m 取到恰好过半功率点（m = ln ½ / ln cos(宽度 / 2)；cos 单元是 m = 2）。半功率点是手册的数；过了它的形状是本库定的——手册每个面只给这一个点，真的方向图有肩与旁瓣，H 面外推到 60° 的几十 dB 不是测量。column：读 (min, typ, max) 的哪一列；planes：哪两行合成一个面的双程。手册的半功率宽度按 41253 / (θE·θH) 估出的方向性远高于同表的 3.5 dBi，原文没有解释（spec_sources 记着），所以这只是灵敏度，不换主口径。换了会动什么：只动示例 02 §2 的这几行；若把主口径换成其中一行，示例 02 §2 的视场边损失、示例 03 目标在 20° 处的方向图损失（cos 双程 1.08 dB）与它后面每个 SNR 都按该行的差动，法规读法、到限值的单元数（都在视轴上）不动。"
+
   jcas60.rx_array:
     value: {rx_elements: [1, 2, 4, 8, 16], simulated_elements: 8, target_angle_deg: 20, angle_trials: 32, leak_frames: 4, null_shares: [1, 0.9, 0.5, 0.125, 0], direct_share: 0.125, reflector_shares: [0.125, 0.5], ridge_lags: [-2, 3], rank_floor_db: 24, angle_share: 0.5, mispoint_deg: [0, 1, 2]}
     unit: "-, -, 度, 帧, 帧, -, -, -, 采样, dB, -, 度"

@@ -216,6 +216,18 @@ def test_the_adaptive_combiner_is_never_under_the_other_two(rx):
     assert _null_row(rx, 0.5)["methods"]["adaptive"]["snr_closed_db"] == pytest.approx(20.82, abs=0.006)
 
 
+def test_what_a_null_cannot_give_back_is_the_limiters_and_the_adcs(rx):
+    """The ceiling under a perfect null is short of the undisturbed array by two things in every chain, ahead of any
+    combiner: the limiter takes the echo further down than the thermal floor, and the ADC's noise lifts that floor.
+    On the table's 36 dB gain setting the ADC's is the larger part (the same ADC that binds the isolation, section 3)."""
+    z, k = rx["nulling"], rx["leakage"]
+    parts = z["null_limit_parts_db"]
+    assert parts["limiter"] > 0.0 and parts["adc"] > 0.0
+    assert z["no_leak_closed_db"] - z["null_limit_closed_db"] == pytest.approx(parts["limiter"] + parts["adc"], abs=1e-9)
+    assert parts["limiter"] == pytest.approx(0.47, abs=0.006) and parts["adc"] == pytest.approx(1.33, abs=0.006)
+    assert parts["adc"] > parts["limiter"] and k["need_db"] > k["need_compression_db"]
+
+
 def test_a_null_costs_one_beams_worth_whatever_the_leakage_looks_like(rx):
     """Parseval over the N orthogonal beams: the shares of any vector sum to one, so the projected null's gain,
     averaged over the beams, is 1 - 1 / N -- no model of the leakage's phases needed."""

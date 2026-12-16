@@ -50,7 +50,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
                  0.500  26.97 deg     20.17 /  20.26 dB     19.19 /  19.30 dB     20.82 /  20.93 dB             -3.01 /  -3.01 dB   -0.64 dB                  -46.9 dB    -7.9 dB
                  0.125  31.37 deg     21.60 /  21.36 dB     21.62 /  21.38 dB     21.89 /  21.70 dB             -0.58 /  -0.58 dB   -0.20 dB                  -46.9 dB   -15.5 dB
                  0.000  36.30 deg     22.20 /  22.26 dB     22.20 /  22.26 dB     22.20 /  22.29 dB              0.00 /  -0.00 dB   -0.03 dB                  -48.9 dB   -27.4 dB
-  without leakage 24.00 dB; the most a null can give back 22.20 dB (each chain's limiter has already taken its part: that is not undone)
+  without leakage 24.00 dB; the most a null can give back 22.20 dB (each chain's limiter and ADC have already taken their parts -- the limiter takes the echo 0.47 dB further down than the thermal floor, the ADC's noise lifts that floor 1.33 dB -- and neither is undone)
   the projection is blind where the leakage sits at the look, and loses to the conventional combiner near it; the adaptive weights are never under either
   whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: a plane wave's phases: sum 1.000000, largest 0.978; random gains and phases: sum 1.000000, largest 0.271
   so a projected null costs one beam's worth of gain in all: -0.58 dB on the average beam (-0.58, -0.58 dB counted)
