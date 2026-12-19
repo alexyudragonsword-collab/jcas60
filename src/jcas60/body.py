@@ -25,7 +25,10 @@ Two roads (law 4), twice:
   ``table.cfar_check`` does it for one steady target).
 
 Row A has the closed form only: its map's cells are its report's, and the
-report with a list of targets is step 5.
+report with a list of targets is step 5.  Its training cells hold much of the
+person, so its line takes every draw of the phases with its own training
+cells; the quicker form (their mean over all phases) is right for row B,
+where the count agrees with it, and is what the sensitivity rows use.
 """
 from __future__ import annotations
 
@@ -315,7 +318,7 @@ def _grouped(power: np.ndarray) -> np.ndarray:
     return np.sort(power).reshape(int(cfg("draw_groups")), -1).mean(axis=1)
 
 
-def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float) -> dict:
+def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, per_draw: bool = False) -> dict:
     """Detecting the person's strongest cell under the row's CA-CFAR, in closed form, in terms of the cell SNR one point
     of the whole RCS would have (the table's SNR).
 
@@ -323,7 +326,12 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     one number per draw.  The training cells hold the person's other parts (and every point's skirts): their mean
     there, phases averaged, goes into the threshold (``budget.cfar_pd_cells``).  Both grow with the SNR as the target
     does.  The one point is put through the same sums (its own skirts in its training cells are the report's
-    ``tone_leak``), so what is printed as its need is this function's and can be held against the table's."""
+    ``tone_leak``), so what is printed as its need is this function's and can be held against the table's.
+
+    ``per_draw``: every draw of ``turn`` is taken as it is -- its own cell power against its own training cells' mean,
+    which move together as the phases do -- instead of the cell's draws in groups against the training cells' mean
+    over all phases.  The grouped form is the quicker one and is right where the training cells hold little of the
+    person (row B); where they hold much (row A) it asks too much."""
     a = around(grid, placed, guard + train)
     mask = _cfarstats.training_mask(guard, train)
     unit = float(abs(a["one"][a["origin"]]) ** 2)
@@ -333,11 +341,15 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     i, j = (int(x) + h for x in np.unravel_index(int(np.argmax(inner)), inner.shape))
     cell = np.abs(turn @ a["amps"][:, i, j]) ** 2 / unit
     ring, nodes = _ring(mean, i, j, mask), _grouped(cell)
+    rings = ring
+    if per_draw:
+        nodes = cell
+        rings = np.array([_ring(np.abs(np.tensordot(row, a["amps"], axes=1)) ** 2 / unit, i, j, mask) for row in turn])
     ring_one = _ring(np.abs(a["one"]) ** 2 / unit, *a["origin"], mask)
 
     def pd_person(snr_db):
         x = undb(snr_db)
-        return float(B.cfar_pd_cells(x * nodes, stats, x * ring).mean())
+        return float(B.cfar_pd_cells(x * nodes, stats, x * rings).mean())
 
     def pd_one(snr_db):
         x = undb(snr_db)
@@ -347,7 +359,7 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     return {"strongest_from_torso": (i - o[0], j - o[1]), "mean_db": db(float(mean[i, j])), "swing": _swing(cell, 1.0), "ring_db": db(ring), "ring_one_db": db(ring_one),
             "need_one_db": need_one, "need_db": need, "more_db": None if need is None else need - need_one, "range_fraction": None if need is None else undb((need_one - need) / 4.0),
             "pd_at_one_points_need": pd_person(need_one), "threshold_up_db": None if need is None else db(1.0 + undb(need) * ring),
-            "threshold_up_one_db": db(1.0 + undb(need_one) * ring_one), "_work": {"around": a, "mean": mean, "cell": (i, j), "ring": ring, "unit": unit}}
+            "threshold_up_one_db": db(1.0 + undb(need_one) * ring_one), "_work": {"around": a, "mean": mean, "cell": (i, j), "ring": ring, "unit": unit, "nodes": nodes, "rings": rings}}
 
 
 def candidates(d: dict, half: int) -> list:
@@ -500,7 +512,8 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
     for name in INSTANTS:
         pts = points(name)
         placed, turn = place(g, pts, height), phases(len(pts))
-        d_b, d_a = _both(grids, placed, turn, pd)
+        d_b, d_a_grouped = _both(grids, placed, turn, pd)
+        d_a = detection(fm, st_a, guard_a, train_a, placed, turn, pd, per_draw=True)      # row A has no second road: the careful form
         run = counted(s, pfa.value, placed, d_b, [x for x in (d_b["need_one_db"], d_b["need_db"]) if x is not None])
         work = d_b["_work"]
         cell = _grouped(np.abs(turn @ work["around"]["amps"][(slice(None),) + work["cell"]]) ** 2 / work["unit"])
@@ -511,7 +524,7 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
         instants.append({"name": name, "points": [dataclasses.asdict(p) for p in pts],
                          "b": on_map(s, bench.sim, g, placed, turn), "c": on_map(sb, bench.sim_for(sb.field, "bistatic"), gb, place(gb, pts, height), turn),
                          "a_points": [{"name": p.name, "rows_from_torso": -r, "cells_from_torso": c / fm.pad} for p, (r, c) in zip(placed, _offsets(fm, placed))],
-                         "detect_b": _public(d_b), "detect_a": _public(d_a), "counted": run})
+                         "detect_b": _public(d_b), "detect_a": _public(d_a), "detect_a_grouped": _public(d_a_grouped), "counted": run})
     first = instants[0]
     lone = fluctuating_point(st_b, undb(first["detect_b"]["ring_one_db"]), first["detect_b"]["need_one_db"], pd)
     sens = []
@@ -519,7 +532,7 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
         pts = points(INSTANTS[0], model)
         placed = place(g, pts, h)
         if (model, h) == (who["model"], height):
-            d_b, d_a = first["detect_b"], first["detect_a"]
+            d_b, d_a = first["detect_b"], first["detect_a_grouped"]
         else:
             d_b, d_a = (_public(d) for d in _both(grids, placed, phases(len(pts)), pd))
         who_m = person(model)
@@ -585,6 +598,9 @@ def render(b: dict) -> list:
         w(f"  {'SNR':>12s} {'the strongest cell: counted':>28s} {'closed':>8s} {'diff':>8s} {'any of its ' + str(r['cells']) + ' cells: counted':>30s} {'closed':>8s} {'diff':>8s}")
         for q in r["rows"]:
             w(f"  {q['snr_db']:9.2f} dB {q['pd']:28.4f} {q['pd_closed']:8.4f} {q['pd'] - q['pd_closed']:+8.4f} {q['pd_any']:30.4f} {q['pd_any_closed']:8.4f} {q['pd_any'] - q['pd_any_closed']:+8.4f}")
+        q = it["detect_a_grouped"]
+        w(f"  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's "
+          f"closed form have it: {_dbs(q['need_db'])} dB, {_dbs(q['more_db'], '+.2f')} dB, {_pct(q['range_fraction']).strip()}")
     w(f"  the one point by the same sums needs {b['instants'][0]['detect_b']['need_one_db']:.2f} dB on row B (the table: {b['need_table_db']:.2f}) and {b['instants'][0]['detect_a']['need_one_db']:.2f} dB on row A (its report: {b['need_a_report_db']:.2f})")
     w("  row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)")
     f = b["fluctuating"]
@@ -594,7 +610,7 @@ def render(b: dict) -> list:
     w(f"  on the zero row at the stance foot's lag ({z['lag_chips']:g} chips; row B, communication limit): the foot's cell {z['foot_cell_dbm']:.1f} dBm, a cell's noise {z['noise_cell_dbm']:.1f} dBm; the leakage's skirt there "
       + "; ".join(f"{q['closed_dbm']:.1f} dBm closed, {q['sim_dbm']:.1f} waveform (isolation {q['isolation_db']:g} dB)" for q in z["rows"]))
     w("  the leakage alone does not hide the feet at 5 m; whatever stands still in the room is on that row with them (step 3)")
-    w("  sensitivity (mid-swing; closed form):")
+    w("  sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows -- row A's figures run high by what the line above shows):")
     w(f"  {'':>16s} {'height':>7s} {'head / torso / legs':>21s} {'head beyond torso':>18s} {'row B: strongest cell':>22s} {'beats down to':>14s} {'threshold up':>13s} {'needs more':>11s} {'out to':>7s} "
       f"{'row A: strongest cell':>22s} {'beats down to':>14s} {'threshold up':>13s} {'needs more':>11s} {'out to':>7s}")
     for r in b["sensitivity"]:

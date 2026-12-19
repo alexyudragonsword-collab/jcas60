@@ -215,11 +215,12 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   detection, the torso on a cell; SNR is the cell SNR one point of the whole RCS has (the table's); detected out to: SNR as R^-4, the points laid out as at this range:
                      row  strongest cell: mean                                   as the points beat  own parts in the training cells: threshold up  Pd 0.9 needs  more than one point  detected out to Pd at the one point's need
             B (1.76 GHz)              -2.87 dB    -8.50 .. -0.25 dB, one draw in ten under -6.94 dB                       0.33 dB (one point 0.00)      17.33 dB             +5.51 dB             73 %                      0.394
-  A (4 GHz), closed only              -3.15 dB    -6.68 .. -1.07 dB, one draw in ten under -5.79 dB                       2.34 dB (one point 0.43)      18.27 dB             +6.03 dB             71 %                      0.323
+  A (4 GHz), closed only              -3.15 dB    -6.68 .. -1.07 dB, one draw in ten under -5.79 dB                       2.18 dB (one point 0.43)      17.88 dB             +5.64 dB             72 %                      0.318
   row B, the CA-CFAR run on 200 noise maps with 66 persons in each, phases drawn anew (13200 persons):
            SNR  the strongest cell: counted   closed     diff    any of its 5 cells: counted   closed     diff
       11.82 dB                       0.4000   0.3943  +0.0057                         0.4242   0.4168  +0.0074
       17.33 dB                       0.9063   0.9000  +0.0063                         0.9491   0.9390  +0.0101
+  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's closed form have it: 18.27 dB, +6.03 dB, 71 %
   -- double support --
           point   height     speed       echo  row B: rows from zero  from the torso: rows, cells           row A           row C  its cell on row B: closed  waveform   diff  on row C: closed  waveform   diff
            head   1.59 m  1.10 m/s  -11.03 dB                 2.82               -0.02, +0.38       -0.02,  +0.86    -0.01, +0.38                   -2.69 dB  -2.69 dB  -0.00          -2.77 dB  -2.77 dB  +0.00
@@ -239,18 +240,19 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   detection, the torso on a cell; SNR is the cell SNR one point of the whole RCS has (the table's); detected out to: SNR as R^-4, the points laid out as at this range:
                      row  strongest cell: mean                                   as the points beat  own parts in the training cells: threshold up  Pd 0.9 needs  more than one point  detected out to Pd at the one point's need
             B (1.76 GHz)              -2.89 dB    -7.53 .. -0.66 dB, one draw in ten under -6.98 dB                       0.27 dB (one point 0.00)      17.18 dB             +5.36 dB             73 %                      0.394
-  A (4 GHz), closed only              -3.16 dB    -5.95 .. -1.48 dB, one draw in ten under -5.76 dB                       0.84 dB (one point 0.43)      16.87 dB             +4.62 dB             77 %                      0.385
+  A (4 GHz), closed only              -3.16 dB    -5.95 .. -1.48 dB, one draw in ten under -5.76 dB                       0.79 dB (one point 0.43)      16.58 dB             +4.34 dB             78 %                      0.382
   row B, the CA-CFAR run on 200 noise maps with 69 persons in each, phases drawn anew (13800 persons):
            SNR  the strongest cell: counted   closed     diff    any of its 4 cells: counted   closed     diff
       11.82 dB                       0.3999   0.3944  +0.0054                         0.4273   0.4235  +0.0038
       17.18 dB                       0.9022   0.9000  +0.0022                         0.9536   0.9479  +0.0057
+  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's closed form have it: 16.87 dB, +4.62 dB, 77 %
   the one point by the same sums needs 11.82 dB on row B (the table: 11.82) and 12.24 dB on row A (its report: 12.24)
   row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)
   one point fluctuating instead (log-normal, 3.94 dB: target_rcs.human_tr38901#model1_lognormal_sigma_db; row B, closed form only): Pd 0.9 needs 16.72 dB, +4.91 dB, detected out to 75 %
   every point here is steady: the swing above is only the points of one cell beating; what a real torso does on its own is not in it
   on the zero row at the stance foot's lag (59.5 chips; row B, communication limit): the foot's cell -94.0 dBm, a cell's noise -114.8 dBm; the leakage's skirt there -123.3 dBm closed, -123.3 waveform (isolation 20 dB); -143.3 dBm closed, -143.3 waveform (isolation 40 dB)
   the leakage alone does not hide the feet at 5 m; whatever stands still in the room is on that row with them (step 3)
-  sensitivity (mid-swing; closed form):
+  sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows -- row A's figures run high by what the line above shows):
                     height   head / torso / legs  head beyond torso  row B: strongest cell  beats down to  threshold up  needs more  out to  row A: strongest cell  beats down to  threshold up  needs more  out to
         subject DU  1.70 m     4.1 / 57.7 / 38.2 %            3.23 cm               -2.15 dB       -5.39 dB       0.16 dB    +3.31 dB    83 %               -2.27 dB       -4.40 dB       1.35 dB    +3.54 dB    82 %
         subject PA  1.70 m     8.1 / 45.4 / 46.5 %            3.23 cm               -2.87 dB       -8.50 dB       0.33 dB    +5.51 dB    73 %               -3.15 dB       -6.68 dB       2.34 dB    +6.03 dB    71 %
