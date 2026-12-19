@@ -4,6 +4,18 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-19 · 结果：两个 pin 换了，数不动；预期里漏了一行——表自己印着 A 行的 pin（feat/repin-scene-inputs；numbers-move：只有那一行出处）
+预期在下一条（先单独提交了，`761b0ab`）。Q1、Q2、Q3、Q5、Q6 对；Q4 漏了一处。
+- **Q1 对**：spec_sources 两个 pin 之间 `src/spec_sources/` 只动 `data/radar_targets.yaml`（+138 / −3：15 条、一条 note 的末句、文件头两行说明）与新文件 `data/materials.yaml`（5 条）。vendored 21 → 22 个文件，`vendor_check --strict` 22 个全 verbatim。本库读到的共享条目 122 → 142（spec 126、derived 15、survey 1；assumed 为零），六张表 `grep -c` 的标签行数等于条数（5 / 28 / 68 / 5 / 20 / 16）。
+- **Q2 对**：fmcw_radar 的 8 个 vendored 文件正文逐字相同，只换头上的 SHA。
+- **Q3 对**：三份报告原有的键逐值相同（A 行 646 个，另两份 650、759 个），各新增 10 个：`scene.source` / `scene.n_targets`，`target` 与 `targets[0]` 各 `velocity_map_mps`、`doppler_folds`、`range_walk_m`、`range_walk_cells`。A 行的目标（2 m/s）读在原处、没折，一帧走 1.28 cm = 0.34 格。
+- **Q4 漏了一行**：指纹 5480 个值里 5479 个逐位相同，动的是 `table.text`——示例 00 末尾“row A: fmcw_radar@0ff6a11 …”那一行印着 pin，变成 `@8ab2283`。没有一个数动；示例 01–04 的输出不动。**预期写“不需要 numbers-move”错了**：上一次换 fmcw_radar 的 pin（`320c564`）这一行就动过，我没有回去看。期望输出与入库的指纹记录重录（只差这一个哈希）。
+- **Q5 对**（在 pin 的提交上 `git archive` 出来跑它的报告工具，A 行配置加 `--targets`）：三个目标的映射 → `scene` 节点 `source: file`、文件名、SHA-256 与 `sha256sum` 相同、`n_targets: 3`；5 m、30 m/s 的人读成 **+5.017 m/s、折 1 次、走 19.2 cm = 5.12 格**，−30 m/s 的读 −5.017 m/s、折 −1 次；`custom` 的 `rcs_source` 是 `config`。裸列表报 `TypeError: scene_list.yaml: a scene is a mapping …`，字段名写错报 `KeyError: "scene_typo.yaml: target: unknown config key …"`。30 m/s 与 2 m/s 的 `snr_cell_db` 一样（43.05 dB）：报告的 SNR 不含走动，如它所说。
+- **Q6 对**（5 个新测试，`tests/test_vendor.py`，本库重算、不抄）：Fresnel 反射 9 种材料 × 6 个角度 × TE / TM 共 108 个数与条目差 ≤ 0.005 dB（法向入射七个数：混凝土 −8.12、砖 −9.68、玻璃 −7.31、石膏板 −12.17、木 −15.32、刨花板 −12.63、天花板 −20.19 dB）；三段占比与三段之和由 dBsm 重算，范围头 4.1–15.1 %、躯干 45.4–61.5 %、腿 23.4–46.5 %；吊扇 36 in、2400 ft/min → 254.6 RPM；风速 0.5 / 1 / 2 / 5 m/s → 速度 rms 0.069 / 0.113 / 0.158 / 0.217 m/s。
+- **答复里对本库现有的数不利的三处（这一轮没有动）**：① 表上的人 −10 dBsm，76–81 GHz 实测 −3.51 … −6.86 dBsm、3GPP 模型均值 −1.37 dBsm，高 3.1–8.6 dB（换不换是口径，等用户定）；② 示例 01 §10 的“强 40 dB、3 m”对平墙高 15–24 dB（第 3 步换）；③ fmcw_radar 0.2.39 的遮挡表有三处缺陷（同格、邻格、多折一次），本库此前没有读 `masked`，不受影响，分布目标要读时已是 0.2.40。
+- **A 行的限制记进 ROADMAP“报回上游”**：报告的 SNR / Pd 不含帧内走动（它的 P1 #9，做完再回一次）；参差的 chirp 间隔没有做。
+- 下一步：PR 合并后在两条 issue 里回报提交并关掉；第 2 步（分布目标）开始前等用户定人体总 RCS 的口径。
+
 ## 2026-12-19 · 预期：重新 pin spec_sources@f25d122（#80 答复）与 fmcw_radar@8ab2283（#55 答复），只换 pin（feat/repin-scene-inputs；跑之前写）
 用户说两条都回了。spec_sources#80：PR #81，20 条（15 spec + 5 derived），共享表 207 → 227；fmcw_radar#55：PR #56（0.2.40），目标表从外面给（`--targets`）、报告里快目标多四个键、遮挡表改三处。这一轮只换 pin、验收，新条目怎么用在后面各步的 PR 里（分布目标、多径、会动的杂波、A 行同场景）。
 - **Q1 spec_sources 只动两个文件**：本库 vendor 的六个文件里只有 `data/radar_targets.yaml` 变（只增 15 条，原有 5 条的值不动，一条 note 改末句）；`reader.py` 与另四张表正文逐字节不变；新文件 `data/materials.yaml`（5 条：`itu_p2040.*` 3 条、`tgad_cm.*` 2 条）加进 vendor——第 3 步要读，这一轮的验收测试先读。vendored 文件 21 → 22，`vendor_check --strict` 全 verbatim。

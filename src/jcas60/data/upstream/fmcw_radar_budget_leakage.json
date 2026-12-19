@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo_leakage.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo_leakage.yaml",
   "repo": "fmcw_radar",
-  "sha": "0ff6a112e1c283ef2f9d3502a2e28da6a21869b6"
+  "sha": "8ab2283f960065bc8bba56aa46556dee0da52862"
  },
  "report": {
   "angle": {},
@@ -1047,23 +1047,32 @@
    "velocity_res_mps": 0.39035476302083333,
    "window_sidelobe_db": -32.17281525364844
   },
+  "scene": {
+   "n_targets": 1,
+   "source": "config"
+  },
   "target": {
    "angle_deg": 0.0,
    "beat_khz": 1334.2563807926083,
    "doppler_bin": 5.123544502243616,
+   "doppler_folds": 0,
    "doppler_hz": 800.553828475565,
    "in_if_band": true,
    "kind": "human",
    "range_bin": 133.42563807926084,
    "range_m": 5.0,
+   "range_walk_cells": 0.34156963348290775,
+   "range_walk_m": 0.0128,
    "rcs_dbsm": -10.0,
    "rcs_source": "spec",
+   "velocity_map_mps": 2.0,
    "velocity_mps": 2.0
   },
   "targets": [
    {
     "angle_deg": 0.0,
     "beat_hz": 1334256.3807926083,
+    "doppler_folds": 0,
     "doppler_hz": 800.553828475565,
     "hpf_db": 0.0021919847910976294,
     "in_if_band": true,
@@ -1076,9 +1085,12 @@
     "pd": 1.0,
     "ps_adc_dbm": -57.7809520302423,
     "range_m": 5.0,
+    "range_walk_cells": 0.34156963348290775,
+    "range_walk_m": 0.0128,
     "rcs_dbsm": -10.0,
     "rcs_source": "spec",
     "snr_cell_db": 43.009642441624294,
+    "velocity_map_mps": 2.0,
     "velocity_mps": 2.0
    }
   ]

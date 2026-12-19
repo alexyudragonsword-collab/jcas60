@@ -5429,7 +5429,7 @@
 "table.sensitivity[5][1]": "-16.5",
 "table.sensitivity[5][2]": "13.090807516707759",
 "table.sensitivity[5][3]": "'antennas -16.0 dB, NF +6.1 dB, TX power -6.6 dB; row A is not recomputed on them'",
-"table.text": "'507c691730d7b1be99064765e80e60b9bcbc39537029aa78a506d7b02967dd85'",
+"table.text": "'5c80e47f39dab6d50f1b5d9cf239fd7c270cf6478fd5cd54ea843eee1ccbc3a6'",
 "table.trn_sweep[0][0]": "1",
 "table.trn_sweep[0][1]": "10240",
 "table.trn_sweep[0][2]": "39.590807516707756",
