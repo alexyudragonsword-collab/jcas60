@@ -100,9 +100,11 @@ jobs:
 
   # Numerical fingerprint (law 5): base and head are recorded side by side in this job, so the comparison is
   # bit for bit whatever the runner; a change that moves a number has to say so with (numbers-move: why).
+  # Two records, one after the other: 10 minutes each on a quick runner, 15 on a slow one since example 04 grew (the
+  # job was stopped at 29 min 59 s with every step green when the limit was 30), hence the hour.
   fingerprint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
