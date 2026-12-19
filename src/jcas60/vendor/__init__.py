@@ -8,8 +8,8 @@ and what they import, are copied; code outside this tree imports them through
 
 Pins
 ----
-* ``spec_sources/`` -- spec_sources @ ``7340e8eab1b32c35023e19c82a7e49b6e3aa05ff``:
-  the reader and five tables (``ieee80211`` -- the Golay sequences, the CEF
+* ``spec_sources/`` -- spec_sources @ ``f25d122f574332bd410bf0d0b186353ac6929227``:
+  the reader and six tables (``ieee80211`` -- the Golay sequences, the CEF
   layout, the EDMG SC numbers and PPDU lengths, the DMG timing; ``regulatory``
   -- 47 CFR 15.255, the communication limits and the radar tiers;
   ``frontend60`` -- the 60 GHz radar chip's figures and the TX-RX isolation;
@@ -30,6 +30,16 @@ Pins
   With spec_sources#66 (this pin) ``frontend60`` also holds 60 GHz array
   figures -- element gains, element coupling magnitudes, phase shifters, and
   the two knees fitted for fmcw_radar#65 -- not read yet either.
+  With spec_sources#80 (this pin) ``radar_targets`` also holds what was found
+  on a person as a radar target (the whole body's RCS at 24 / 28 / 77 GHz, the
+  head / torso / legs split, how far a walking person spreads in range, the
+  limbs' speed against the torso, the fluctuation's spread) and on moving
+  clutter (a ceiling fan's tip-speed limits, wind-blown vegetation), and a
+  sixth table is copied: ``materials`` -- ITU-R P.2040's building-material
+  parameters, the 60 GHz reflection loss of a smooth half-space derived from
+  them, and the TGad channel model's measured reflection losses.  Milestone
+  2's steps 2-4 read them; until then ``tests/test_vendor.py`` does (it
+  recomputes the derived entries).
   Every number about the outside world enters here (law 1).
 
 * ``mmw60/`` -- mmw60_trx @ ``80cdf70e3de39bab5f6981e6f465602f77a8af23`` (0.3.0 plus its unreleased
@@ -63,7 +73,12 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``0ff6a112e1c283ef2f9d3502a2e28da6a21869b6`` (0.2.39: its
+* ``fmcw_radar/`` -- fmcw_radar @ ``8ab2283f960065bc8bba56aa46556dee0da52862`` (0.2.40,
+  fmcw_radar#55: its report tool takes a table of targets from outside,
+  ``--targets``, and a target beyond the unambiguous velocity now carries the
+  velocity the map reads, the number of folds and the range walk over the
+  frame; row A's recorded reports gain those ten keys and no other value moves;
+  the modules below are the same text as before.  0.2.39: its
   example 00 also prints the two engines' difference on row A's config,
   fmcw_radar#53; 0.2.38: its noise figure can be read off the receiver's NF-vs-gain figure at the
   config's gain, ``frontend.nf_from: figure``, and it carries the three 10 dBi

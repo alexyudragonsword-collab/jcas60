@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@0ff6a112e1c283ef2f9d3502a2e28da6a21869b6: src/fmcw_radar/processing/cfarstats.py
+# Vendored from fmcw_radar@8ab2283f960065bc8bba56aa46556dee0da52862: src/fmcw_radar/processing/cfarstats.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """What the windows and the zero-padding do to a CA-CFAR's statistics.
 

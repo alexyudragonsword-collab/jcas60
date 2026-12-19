@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@0ff6a112e1c283ef2f9d3502a2e28da6a21869b6: src/fmcw_radar/link/compliance.py
+# Vendored from fmcw_radar@8ab2283f960065bc8bba56aa46556dee0da52862: src/fmcw_radar/link/compliance.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """Regulatory check of the transmitter: 47 CFR 15.255(c)(2), the radar limits
 of the 57-71 GHz band.
