@@ -178,8 +178,24 @@ def test_the_sensitivity_rows_of_the_tables_own_case_are_the_case(ctx):
     b = ctx["b"]
     for label in (f"subject {b['model']}", f"radar {b['radar_height_m']:g} m up"):
         r = next(x for x in b["sensitivity"] if x["label"] == label)
-        assert r["b"] is b["instants"][0]["detect_b"] and r["a"] is b["instants"][0]["detect_a"]
+        assert r["b"] is b["instants"][0]["detect_b"] and r["a"] is b["instants"][0]["detect_a_grouped"]
     assert len(b["sensitivity"]) == 9
+
+
+def test_row_as_line_takes_every_draw_with_its_own_training_cells(ctx):
+    """Row A has no second road, so its line is the careful closed form: every draw of the phases against its own
+    training cells.  The quicker form -- their mean over all phases -- asks 0.2 to 0.6 dB more on row A, where the
+    training cells hold much of the person; on row B, where they hold little, the two are the same to 0.1 dB (and the
+    count agrees with the quicker one)."""
+    s, b = ctx["s"], ctx["b"]
+    for it in b["instants"]:
+        assert 0.2 < it["detect_a_grouped"]["need_db"] - it["detect_a"]["need_db"] < 0.6
+        assert it["detect_a_grouped"]["mean_db"] == it["detect_a"]["mean_db"] and it["detect_a_grouped"]["need_one_db"] == it["detect_a"]["need_one_db"]
+    g = B.geometry(s, "monostatic")
+    pts = body.points(body.INSTANTS[0])
+    placed, turn = body.place(g, pts, b["radar_height_m"]), body.phases(len(pts))
+    careful = body.detection(body.grid_ay(s), B.cfar_statistics(s, ctx["pfa"].value), int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), placed, turn, s.pd.value, per_draw=True)
+    assert careful["need_db"] == pytest.approx(b["instants"][0]["detect_b"]["need_db"], abs=0.1)
 
 
 def test_a_fluctuating_point_asks_about_as_much(ctx):
@@ -205,5 +221,6 @@ def test_the_whole_rcs_at_measured_values(ctx):
 def test_section_8_says_what_has_one_road(ctx):
     text = "\n".join(body.render(ctx["b"]))
     assert "A (4 GHz), closed only" in text and "closed form only; the report on a list of targets is step 5" in text
-    assert "row B, closed form only" in text and "sensitivity (mid-swing; closed form)" in text
+    assert "row B, closed form only" in text and "sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows" in text
+    assert text.count("row A's line takes every draw with its own training cells") == len(body.INSTANTS)
     assert "every point here is steady" in text
