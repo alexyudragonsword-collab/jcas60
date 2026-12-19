@@ -214,3 +214,34 @@ def test_the_elements_pattern_against_a_60_ghz_arrays_own_scan(ar):
         assert abs(c - e) < 2.0 and abs(c - h) < 2.0, a
         if 20.0 <= a <= 60.0:
             assert h <= c <= e, a
+
+
+def test_the_datasheets_half_power_widths_are_narrower_than_cos(ar):
+    """The sensitivity rows of section 2 (closed form only).  The table's pattern stays arraytx's cos; the datasheet
+    that gave the element's gain lists half-power widths narrower than cos's 90 deg.  Each row is cos^m through its
+    half-power point: 3.01 dB there by construction, the cos row is m = 2 and is the scan table's own cos row, and a
+    narrower width loses more at every angle and keeps fewer of the widest array's beams inside half power."""
+    pt, sc = ar["pattern"], ar["scan"]
+    cos, rows = pt["rows"][0], pt["rows"][1:]
+    assert cos["name"].startswith("cos") and cos["half_deg"] == pytest.approx(45.0, abs=1e-9) and cos["m"] == pytest.approx(2.0, abs=1e-12)
+    assert cos["loss_db"] == sc["cos_db"]                                   # the same numbers the table's rows stand on
+    assert [arrays.pattern_loss_db(cos["m"], a) for a in sc["angles_deg"]] == pytest.approx(cos["loss_db"], abs=1e-12)   # the family holds the baseline
+    assert [r["name"] for r in rows] == ["E plane, tx", "E plane, rx", "H plane, tx", "H plane, rx"]
+    entry = S.entry(pt["entry"]).value
+    for r, field in zip(rows, ("hpbw_tx_e_deg", "hpbw_rx_e_deg", "hpbw_tx_h_deg", "hpbw_rx_h_deg")):
+        lo, typ, hi = entry[field]
+        assert (r["half_range_deg"][0], r["half_deg"], r["half_range_deg"][1]) == (0.5 * lo, 0.5 * typ, 0.5 * hi)
+        assert arrays.pattern_loss_db(r["m"], r["half_deg"]) == pytest.approx(-db(0.5), abs=1e-12)
+        assert r["half_deg"] < cos["half_deg"] and r["m"] > cos["m"]
+        assert all(x >= c for x, c in zip(r["loss_db"], cos["loss_db"])) and r["loss_db"][-1] > 2.0 * cos["loss_db"][-1]
+        assert r["beams_inside"] == sum(1 for b in _row(ar, pt["n"])["beam_directions_deg"] if abs(b) <= r["half_deg"]) < cos["beams_inside"] < pt["beams"]
+    e_tx, e_rx, h_tx, h_rx = rows
+    assert e_tx["loss_db"][-1] == pytest.approx(12.25, abs=0.006) and (cos["beams_inside"], e_tx["beams_inside"], h_tx["beams_inside"], h_rx["beams_inside"]) == (26, 20, 12, 10)
+    # both ways at example 03's target: the pair of rows of each plane, added
+    assert pt["target_deg"] == S.num("jcas60.rx_array#target_angle_deg").value
+    two = {q["name"]: q["db"] for q in pt["two_way"]}
+    assert two["cos"] == pytest.approx(-4.0 * db(math.cos(math.radians(pt["target_deg"]))), abs=1e-12)
+    assert two["E plane"] == e_tx["at_target_db"] + e_rx["at_target_db"] and two["H plane"] == h_tx["at_target_db"] + h_rx["at_target_db"]
+    assert two["cos"] == pytest.approx(1.08, abs=0.006) and two["E plane"] == pytest.approx(2.20, abs=0.006) and two["H plane"] == pytest.approx(6.96, abs=0.006)
+    # the table's own rows do not read these: the edge-of-view loss is still cos's
+    assert all(r["scan_loss_edge_db"] == cos["loss_db"][-1] for r in ar["rows"])

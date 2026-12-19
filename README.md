@@ -28,7 +28,7 @@ pytest && ruff check src tests tools examples
 
 按雷达限值读，ay 的 EIRP 是 20 dBm，SNR 各低 2 dB，空口时间的上界是 50 %；通信设备顺带感知适用哪一款，法规原文没有定论，对照表两种读法都出。
 
-上表是单站（一台设备自发自收）。双站的行（两台设备，一发一收）按 spec_sources 里 802.11bf 条目的一次测量交换排：64 个带 TRN 场的 BRP 帧隔 SIFS 连发、对方回一个，空口时间 5.68 %，SNR 与单站相同，速度分辨 1.55 m/s（单站 0.39 m/s）——包不能拉开，一帧的探测只有 1.84 ms。
+上表是单站（一台设备自发自收）。双站的行（两台设备，一发一收）按 spec_sources 里 802.11bf 条目的一次测量交换排：64 个带 TRN 场的 BRP 帧隔 SIFS 连发、对方回一个，空口时间 7.36 %，SNR 与单站相同，速度分辨 1.19 m/s（单站 0.39 m/s）——包不能拉开，一帧的探测只有 2.40 ms。
 
 - 它是 [mmw60_trx](https://github.com/alexyudragonsword-collab/mmw60_trx)（通信链路）与 [fmcw_radar](https://github.com/alexyudragonsword-collab/fmcw_radar)（FMCW 雷达）的姊妹库；外部的数只从 [spec_sources](https://github.com/alexyudragonsword-collab/spec_sources) 进来，三者按完整 SHA vendor 在 `src/jcas60/vendor/`。
 - 规则在 `AGENTS.md`，没做的在 `ROADMAP.md`，每轮的数字在 `cairn/LOG.md`。

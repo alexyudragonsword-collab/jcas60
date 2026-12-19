@@ -26,6 +26,10 @@ The element's gain is the one number of the front end that changes (the
 table's single antenna has 10 dBi, an aperture wider than lambda/2):
 ``frontend.array_element`` swaps it in and keeps every other number; the
 other elements of ``jcas60.array_element`` are sensitivity rows (section 6).
+The element's pattern is arraytx's cos; the half-power widths the element's
+own datasheet lists are narrower, and stand beside it as sensitivity rows
+(section 2, ``jcas60.array_pattern``; closed form only): the table's pattern
+is not replaced by them.
 """
 from __future__ import annotations
 
@@ -50,6 +54,8 @@ from .vendor.mmw60.arraytx import geometry as G
 
 KEY = "jcas60.array"
 SCAN = "antenna60.li2021_onchip9x9_scan"
+PATTERN = "jcas60.array_pattern"
+RX_KEY = "jcas60.rx_array"
 
 
 @lru_cache(maxsize=None)
@@ -186,6 +192,55 @@ def scan_loss(geom: G.ArrayGeometry) -> dict:
             "spacing_lambda": S.num(SCAN + "#spacing_lambda").value}
 
 
+def pattern_exponent(hpbw_deg: float) -> float:
+    """m of the power pattern cos^m(theta) that is at half power ``hpbw / 2`` off broadside (arraytx's cos element,
+    amplitude cos(theta), is m = 2: half power at 45 deg)."""
+    return math.log(0.5) / math.log(math.cos(math.radians(0.5 * hpbw_deg)))
+
+
+def pattern_loss_db(m: float, theta_deg: float) -> float:
+    """One way, dB below broadside, of the power pattern cos^m(theta)."""
+    return 0.0 - m * db(math.cos(math.radians(theta_deg)))
+
+
+def _hpbw(reference: str) -> tuple[float, float, float]:
+    """A half-power width's (min, picked column, max) by reference; the list's order is checked against the entry's unit."""
+    columns = [str(c) for c in S.raw(PATTERN + "#columns")]
+    key = reference.partition("#")[0]
+    if "(" + ", ".join(columns) + ")" not in S.entry(key).unit:
+        raise ValueError(f"{key}: its unit no longer says its lists are ({', '.join(columns)})")
+    v = [float(x) for x in S.raw(reference)]
+    return v[0], v[columns.index(str(S.raw(PATTERN + "#column")))], v[-1]
+
+
+def pattern_sensitivity(geom: G.ArrayGeometry, widest: dict, angles: list[float]) -> dict:
+    """The element's pattern as a sensitivity (closed form only).  The table's pattern is arraytx's cos; the datasheet
+    that gave the element's gain lists half-power widths narrower than cos's.  Each is drawn here as the power pattern
+    cos^m through its half-power point (``jcas60.array_pattern``): the point is the datasheet's, the shape past it this
+    library's.  Per row: where half power is, the one-way loss at ``angles``, and how many of the widest array's placed
+    beams lie inside half power; per plane, the loss both ways at example 03's target."""
+    target = S.num(RX_KEY + "#target_angle_deg").value
+    beams = widest["beam_directions_deg"]
+
+    def inside(half_deg):
+        return sum(1 for b in beams if abs(b) <= half_deg + 1e-9)
+    half_cos = brentq(lambda th: 2.0 * db(geom.element_gain(th)) - db(0.5), 0.0, max(angles))
+    rows = [{"name": f"{geom.element_pattern} (the rows above)", "half_deg": half_cos, "half_range_deg": None, "m": pattern_exponent(2.0 * half_cos),
+             "loss_db": [0.0 - 2.0 * db(geom.element_gain(a)) for a in angles], "at_target_db": 0.0 - 2.0 * db(geom.element_gain(target)), "beams_inside": inside(half_cos)}]
+    for c in S.raw(PATTERN + "#cases"):
+        lo, at, hi = _hpbw(str(c["hpbw"]))
+        m = pattern_exponent(at)
+        rows.append({"name": str(c["name"]), "half_deg": 0.5 * at, "half_range_deg": (0.5 * lo, 0.5 * hi), "m": m,
+                     "loss_db": [pattern_loss_db(m, a) for a in angles], "at_target_db": pattern_loss_db(m, target), "beams_inside": inside(0.5 * at)})
+    by = {r["name"]: r for r in rows}
+    two_way = [{"name": geom.element_pattern, "db": 2.0 * rows[0]["at_target_db"]}]
+    for pair in S.raw(PATTERN + "#planes"):
+        tx, rx = (str(x) for x in pair)
+        two_way.append({"name": tx.partition(",")[0], "db": by[tx]["at_target_db"] + by[rx]["at_target_db"]})
+    return {"entry": str(S.raw(PATTERN + "#cases")[0]["hpbw"]).partition("#")[0], "column": str(S.raw(PATTERN + "#column")), "model": str(S.raw(PATTERN + "#model")),
+            "n": widest["n"], "beams": len(beams), "target_deg": target, "rows": rows, "two_way": two_way}
+
+
 def element_sensitivity(readings) -> list[dict]:
     """Every element of ``jcas60.array_element`` (closed form only): one element's EIRP, the fewest elements that reach
     each regulatory limit, and row B's SNR(cell) at 5 m with one element and at the limit (the receiver one element)."""
@@ -245,6 +300,7 @@ def build() -> dict:
                      "sweeps_per_s_at_one_beams_air_time": s.frames_per_s.value / len(beams),
                      "scan_loss_edge_db": -2.0 * db(geom.element_gain(fov))})
     scan = scan_loss(geometry(s, 1))
+    pattern = pattern_sensitivity(geometry(s, 1), rows[-1], scan["angles_deg"])
     # the squint, on the widest array: phase steering against true time delay, both roads
     ns = int(S.num(KEY + "#squint_elements").value)
     gs = geometry(s, ns)
@@ -267,7 +323,7 @@ def build() -> dict:
     return {"setup": s, "rows": rows, "squint": squint, "squint_band_edge_deg": math.degrees(math.tan(math.radians(fov)) * edge_hz / s.carrier_hz.value),
             "roads": roads, "leakage": leakage(s, bench, rows, readings), "fov_deg": fov, "air_limit": readings[0].name, "mode": mode, "spacing_lambda": spacing, "element": str(S.raw(KEY + "#element_pattern")),
             "one_element_eirp_dbm": fe.eirp_max_dbm.value, "element_dbi": (fe.tx_gain_dbi.value, fe.rx_gain_dbi.value), "frames_per_s": s.frames_per_s.value,
-            "scan": scan, "sensitivity": element_sensitivity(readings), "isolation_element": isolation_element()}
+            "scan": scan, "pattern": pattern, "sensitivity": element_sensitivity(readings), "isolation_element": isolation_element()}
 
 
 def render(t: dict | None = None) -> str:
@@ -305,6 +361,15 @@ def render(t: dict | None = None) -> str:
     w("    cos, one way " + " ".join(f"{v:6.2f}" for v in sc["cos_db"]))
     w("    li2021 E     " + " ".join(f"{v:6.2f}" for v in sc["e_db"]) + "   (peak at " + " / ".join(f"{a:g}" for a in sc["e_at_deg"]) + " deg)")
     w("    li2021 H     " + " ".join(f"{v:6.2f}" for v in sc["h_db"]) + "   (peak at " + " / ".join(f"{a:g}" for a in sc["h_at_deg"]) + " deg)")
+    pt = t["pattern"]
+    w(f"  sensitivity (closed form only): the half-power widths the element's own datasheet lists ({pt['entry']}, {pt['column']}), each drawn as a power pattern {pt['model']}; one way, dB below broadside")
+    w(f"    {'':22s} {'half power at (min ... max)':>30s} {'m':>6s}   " + " ".join(f"{a:6.0f}" for a in sc["angles_deg"]) + f"  deg {'beams of N = ' + str(pt['n']) + ' inside half power':>34s}")
+    for q in pt["rows"]:
+        rng = f" ({q['half_range_deg'][0]:.1f} ... {q['half_range_deg'][1]:.1f})" if q["half_range_deg"] else ""
+        w(f"    {q['name']:22s} {'+-' + format(q['half_deg'], '.1f') + ' deg' + rng:>30s} {q['m']:6.2f}   " + " ".join(f"{v:6.2f}" for v in q["loss_db"]) + f"      {q['beams_inside']:>28d} of {pt['beams']}")
+    w(f"    both ways at {pt['target_deg']:g} deg (example 03's target): " + ", ".join(f"{q['name']} {q['db']:.2f} dB" for q in pt["two_way"]))
+    w(f"    the half-power points are the datasheet's; past them the shape is this library's ({PATTERN}): one point per plane is all the datasheet gives, and the H plane's tens of dB at the edge of view are an extrapolation, not a measurement")
+    w("    the table's pattern stays cos: these rows say how far the edge-of-view loss above and example 03's pattern loss would move, not which pattern is right")
     w("")
     sq = t["squint"]
     w(f"== 3. phase steering over the occupied band: the squint (N = {sq[0]['n']}; the band's edge points {t['squint_band_edge_deg']:.2f} deg off at the edge of view) ==")

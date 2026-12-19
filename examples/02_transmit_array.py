@@ -6,7 +6,9 @@ N elements, each behind its own PA and steered in phase:
 
 1. EIRP, back-off and the rows' SNR under both regulatory readings.
 2. The beam's width, how many beams cover the field of view, and what a
-   sweep of them costs in air time.
+   sweep of them costs in air time; the element's pattern (cos) against a
+   60 GHz array's own scan and, as sensitivity rows, the half-power widths
+   of the element's datasheet.
 3. Phase steering over a waveform 2.2 GHz wide: the squint.
 4. The link on both roads at the array that reaches the communication limit.
 5. The monostatic row: N power amplifiers beside the receiver.

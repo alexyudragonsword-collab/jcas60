@@ -463,6 +463,8 @@ def nulling(s, bench) -> dict:
     plane = np.conj(weights(s, geom, _direction_at(iso, theta, 1.0 / n, "phase")))
     sums = {"a plane wave's phases": beam_shares(s, geom, plane), "random gains and phases": beam_shares(s, geom, random_v)}
     return {"n": n, "theta_deg": theta, "frames": frames, "rows": rows, "no_leak_closed_db": link.snr_grid_db.value + pattern_db + db(n), "null_limit_closed_db": top - db(own),
+            # what the ceiling is short of the undisturbed array by: the limiter takes the echo further down than the thermal floor; each chain's ADC noise lifts that floor
+            "null_limit_parts_db": {"limiter": c["thermal_db"] - c["echo_db"], "adc": db(1.0 + undb(c["adc_over_thermal_db"]))},
             "floor_cells": int(floor_cells(s, sim, (int(s.n_packets.value), sim.lags.size), (0, 0)).sum()),
             "beam_sums": {k: {"sum": float(v.sum()), "largest": float(v.max()), "mean_gain_db": db(float(np.mean(1.0 - v)))} for k, v in sums.items()},
             "mean_gain_closed_db": db(1.0 - 1.0 / n)}
@@ -766,7 +768,9 @@ def render(t: dict | None = None) -> str:
         cells = " ".join(f"{_d(m[h]['snr_closed_db']):>9s} / {_d(m[h]['snr_sim_db']):>6s} dB" for h in METHODS)
         w(f"{r['share']:22.3f} {r['direction_deg']:6.2f} deg {cells} {_d(r['look_gain_projected_closed_db']):>17s} / {m['projected']['look_gain_db']:6.2f} dB {m['adaptive']['look_gain_db']:7.2f} dB "
           f"{m['projected']['leak_left_db']:22.1f} dB {m['adaptive']['leak_left_db']:7.1f} dB")
-    w(f"  without leakage {z['no_leak_closed_db']:.2f} dB; the most a null can give back {z['null_limit_closed_db']:.2f} dB (each chain's limiter has already taken its part: that is not undone)")
+    w(f"  without leakage {z['no_leak_closed_db']:.2f} dB; the most a null can give back {z['null_limit_closed_db']:.2f} dB "
+      f"(each chain's limiter and ADC have already taken their parts -- the limiter takes the echo {z['null_limit_parts_db']['limiter']:.2f} dB further down than the thermal floor, "
+      f"the ADC's noise lifts that floor {z['null_limit_parts_db']['adc']:.2f} dB -- and neither is undone)")
     w("  the projection is blind where the leakage sits at the look, and loses to the conventional combiner near it; the adaptive weights are never under either")
     b = z["beam_sums"]
     w("  whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: " + "; ".join(f"{k}: sum {v['sum']:.6f}, largest {v['largest']:.3f}" for k, v in b.items()))
