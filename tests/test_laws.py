@@ -75,6 +75,7 @@ ALLOWED = {
     "rxarray.py": {14, 4001},                                    # a column width; the pulse integral's grid
     "arrays.py": {4001},                                         # the band integral's grid
     "scene.py": set(),
+    "body.py": set(),
     "__init__.py": set(),
 }
 
