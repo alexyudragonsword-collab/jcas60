@@ -138,3 +138,56 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
    C  ay L-CEF, bistatic    50 m/s, 1 fold        -0.42 dB                    -0.15 dB                      98 %           97 %           98 %                51 % of that range                45 % of that range
      C  ay TRN, bistatic    50 m/s, 1 fold        -3.64 dB                    -0.15 dB                      81 %           96 %           97 %               100 % of that range                99 % of that range
   the fold maps: its own fold's map at the higher threshold; a slow target: on the map of no fold, which is the one map, at the higher threshold
+
+== 7. every row re-aligned by its own velocity as well: the keystone maps (a cell of fold k on the row of velocity u is aligned for u plus k folds) ==
+  the maps of the folds are then one longer velocity axis, every cell of it aligned by its own velocity (a row is 0.387 m/s, a fold 24.78 m/s); a row and a fold cost one
+  transform of the packet each: the L-CEF's maps are computed whole (64 rows x 5 folds x 289 lags), the TRN field's on the target's row and two either side (5 rows)
+  row B, 5 m; a unit target; dB under one at rest on a cell:
+     field   velocity  folds  by whole folds  keystone: closed   waveform  difference  more than by whole folds  one fold fewer / more: by whole folds  keystone, closed          waveform  the largest cell of all the maps
+     L-CEF   0.00 m/s      0        -0.35 dB          -0.35 dB   -0.35 dB    +0.00 dB                  +0.00 dB                        -0.87 /  -0.79 dB   -0.87 /  -0.79 dB   -0.87 /  -0.79 dB                 -0.00 m/s, 0 fold
+     L-CEF   2.00 m/s      0        -0.54 dB          -0.54 dB   -0.54 dB    +0.00 dB                  +0.00 dB                        -0.88 /  -0.72 dB   -0.76 /  -0.84 dB   -0.76 /  -0.84 dB                 +1.94 m/s, 0 fold
+     L-CEF  12.39 m/s      0        -0.46 dB          -0.22 dB   -0.22 dB    +0.00 dB                  +0.24 dB                        -1.61 /   0.04 dB   -0.88 /  -0.81 dB   -0.88 /  -0.81 dB                +12.39 m/s, 0 fold
+     L-CEF  30.00 m/s      1        -1.54 dB          -1.52 dB   -1.52 dB    +0.00 dB                  +0.02 dB                        -0.88 /  -0.42 dB   -0.63 /  -0.68 dB   -0.63 /  -0.68 dB                +29.82 m/s, 1 fold
+     L-CEF  45.00 m/s      2        -0.40 dB          -0.36 dB   -0.36 dB    +0.00 dB                  +0.03 dB                        -0.50 /  -1.13 dB   -0.81 /  -0.85 dB   -0.81 /  -0.85 dB                +44.92 m/s, 2 fold
+     L-CEF  50.00 m/s      2        -0.10 dB          -0.10 dB   -0.10 dB    +0.00 dB                  +0.00 dB                        -0.90 /  -0.82 dB   -0.88 /  -0.85 dB   -0.88 /  -0.85 dB                +49.96 m/s, 2 fold
+ TRN field   0.00 m/s      0        -0.35 dB          -0.35 dB   -0.35 dB    +0.00 dB                  +0.00 dB                        -1.87 /  -1.79 dB   -1.87 /  -1.79 dB   -1.87 /  -1.79 dB                 -0.00 m/s, 0 fold
+ TRN field   2.00 m/s      0        -0.54 dB          -0.54 dB   -0.54 dB    -0.00 dB                  +0.00 dB                        -1.89 /  -1.72 dB   -1.77 /  -1.84 dB   -1.77 /  -1.84 dB                 +1.94 m/s, 0 fold
+ TRN field  12.39 m/s      0        -0.46 dB          -0.22 dB   -0.22 dB    +0.00 dB                  +0.24 dB                        -2.61 /  -0.96 dB   -1.88 /  -1.81 dB   -1.88 /  -1.81 dB                +12.39 m/s, 0 fold
+ TRN field  30.00 m/s      1        -1.54 dB          -1.52 dB   -1.52 dB    -0.00 dB                  +0.02 dB                        -1.90 /  -1.41 dB   -1.64 /  -1.67 dB   -1.64 /  -1.67 dB                +29.82 m/s, 1 fold
+ TRN field  45.00 m/s      2        -0.40 dB          -0.36 dB   -0.36 dB    -0.00 dB                  +0.03 dB                        -1.51 /  -2.13 dB   -1.81 /  -1.84 dB   -1.81 /  -1.84 dB                +44.92 m/s, 2 fold
+ TRN field  50.00 m/s      2        -0.10 dB          -0.10 dB   -0.10 dB    +0.00 dB                  +0.00 dB                        -1.91 /  -1.82 dB   -1.88 /  -1.85 dB   -1.88 /  -1.85 dB                +49.96 m/s, 2 fold
+  by whole folds: section 5's closed form.  What comes back on top of it is the walk of the row's own velocity; what is left is the grid's (between two lags, between two rows)
+  one fold fewer / more: the cell one fold along the longer axis either way, against the target's own -- the same either side now, at the map's edge too
+  the largest cell of all the maps: the velocity that cell stands for (its row's plus its folds), without noise; the target's own fold and lag
+  detecting on the keystone maps -- section 6's four cases, the simulator's noise on every row re-aligned by its own velocity (the same frames, every row its own: no row stands in for another):
+                     row           target   cells   noise floor against the one map: map by map    the rows furthest off  noise alike 1 / 2 folds apart: closed          waveform  detection needs  more than one map
+ B  ay L-CEF, monostatic    30 m/s, 1 fold    8192                             -0.03 .. +0.02 dB        -0.05 .. +0.07 dB                       0.9597 / 0.8585   0.9593 / 0.8564         12.21 dB           +0.39 dB
+   B  ay TRN, monostatic    30 m/s, 1 fold    2048                             -0.13 .. +0.09 dB        -0.39 .. +0.30 dB                       0.8552 / 0.5208   0.8507 / 0.5045         12.33 dB           +0.52 dB
+   C  ay L-CEF, bistatic    50 m/s, 1 fold    8192                             -0.03 .. +0.01 dB        -0.05 .. +0.07 dB                       0.9595 / 0.8577   0.9590 / 0.8555         12.21 dB           +0.39 dB
+     C  ay TRN, bistatic    50 m/s, 1 fold    2048                             -0.14 .. +0.04 dB        -0.64 .. +0.40 dB                       0.3560 / 0.1861   0.3386 / 0.2132         12.39 dB           +0.57 dB
+  noise floor: the mean power of these cells on each keystone map over the same cells of the table's map, from the same frames; the rows furthest off: all the maps of one row together
+  (2560 values a row on the L-CEF, 640 on the TRN field: that scatter is the count's).  The noise does not know it was re-aligned: the same floor, the same
+  correlation between two folds as section 6's closed form has, so the same threshold (closed form only, as there)
+                     row   cells   p = 0.1, one map: counted (closed)        the largest: counted (closed)  p = 0.01, one map: counted (closed)        the largest: counted (closed)
+ B  ay L-CEF, monostatic    8192                        828 (  819.2)            1592 (  819.2 ..  1609.5)                         74 (   81.9)             183 (   81.9 ..   192.1)
+   B  ay TRN, monostatic    2048                        220 (  204.8)             569 (  350.8 ..   571.5)                         21 (   20.5)              75 (   63.0 ..    69.7)
+   C  ay L-CEF, bistatic    8192                        832 (  819.2)            1589 (  819.2 ..  1611.8)                         76 (   81.9)             182 (   81.9 ..   192.4)
+     C  ay TRN, bistatic    2048                        213 (  204.8)             801 (  752.1 ..   886.7)                         21 (   20.5)             102 (   97.2 ..    98.9)
+  which fold -- every row of the simulator's noise re-aligned as its own cell is, counted:
+                     row  one fold fewer / more: closed          waveform own-cell SNR for 0.01 / 0.001 wrong     0.1 wrong: closed, counted   section 6, another row standing in
+ B  ay L-CEF, monostatic                -0.63 /  -0.68 dB   -0.63 /  -0.68                    17.30 / 19.43 dB      13.49 dB, 13.42 dB (-0.07)                             13.39 dB
+   B  ay TRN, monostatic                -1.64 /  -1.67 dB   -1.64 /  -1.67                    15.16 / 17.25 dB      11.45 dB, 11.64 dB (+0.19)                    not counted there
+   C  ay L-CEF, bistatic                -0.86 /  -0.88 dB   -0.86 /  -0.88                    14.77 / 16.86 dB      11.10 dB, 11.04 dB (-0.06)                             11.11 dB
+     C  ay TRN, bistatic                -9.45 /  -9.52 dB   -9.45 /  -9.52                    10.71 / 12.43 dB       8.08 dB, 7.76 dB (-0.33)                    not counted there
+ wrong: counted (closed)      own-cell SNR 8 dB     own-cell SNR 11 dB     own-cell SNR 14 dB     own-cell SNR 17 dB     own-cell SNR 20 dB
+ B  ay L-CEF, monostatic        0.3970 (0.5035)        0.2167 (0.2388)        0.0780 (0.0802)        0.0156 (0.0128)        0.0005 (0.0004)
+   B  ay TRN, monostatic        0.2964 (0.3393)        0.1284 (0.1212)        0.0249 (0.0246)        0.0020 (0.0014)        0.0000 (0.0000)
+   C  ay L-CEF, bistatic        0.2578 (0.3119)        0.1017 (0.1045)        0.0211 (0.0186)        0.0010 (0.0008)        0.0000 (0.0000)
+     C  ay TRN, bistatic        0.0884 (0.1056)        0.0054 (0.0072)        0.0000 (0.0001)        0.0000 (0.0000)        0.0000 (0.0000)
+  in range (SNR falls as R^-4; against the same target at rest on a cell, detected on the one map):
+                     row           target  on the one map  by whole folds  keystone  detected out to: one map  whole folds  keystone  a slow target fold right (0.01): whole folds -> keystone fold right (0.001): whole folds -> keystone
+ B  ay L-CEF, monostatic    30 m/s, 1 fold        -2.42 dB        -1.54 dB  -1.52 dB                      87 %         89 %      90 %           98 %                                64 % ->  75 %                                55 % ->  66 %
+   B  ay TRN, monostatic    30 m/s, 1 fold        -3.90 dB        -1.54 dB  -1.52 dB                      80 %         89 %      89 %           97 %                                82 % ->  85 %                                72 % ->  75 %
+   C  ay L-CEF, bistatic    50 m/s, 1 fold        -0.42 dB        -0.15 dB  -0.04 dB                      98 %         97 %      98 %           98 %                                51 % ->  86 %                                45 % ->  77 %
+     C  ay TRN, bistatic    50 m/s, 1 fold        -3.64 dB        -0.15 dB  -0.04 dB                      81 %         96 %      97 %           97 %                               100 % -> 100 %                                99 % -> 100 %
+  fold right: out to that share of the range the target is detected to on the maps of its own kind

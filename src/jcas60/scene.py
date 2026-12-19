@@ -37,6 +37,11 @@ Step 1 -- velocity ambiguity (the ROADMAP's "not done" item 1):
    the largest of them: what the search costs every target in threshold, and
    how often the largest is the wrong fold (the walk tells the folds apart
    too, so the L-CEF can).
+7. :func:`keystone_on_map`, :func:`keystone_detection` -- every Doppler row
+   re-aligned by its own velocity as well (``Simulator.keystone``): the maps
+   of the folds become one longer velocity axis, each cell aligned by the
+   velocity it stands for.  Sections 5 and 6 over again on those maps, the
+   simulator's noise re-aligned row by row.
 
 The parts that wait for numbers from outside (a person as several
 scatterers, a wall's reflection, moving clutter) come as further sections.
@@ -690,6 +695,155 @@ def fold_map_detection(s, bench, need: Num, pfa: Num) -> dict:
     return {"rows": rows, "need_db": need.value, "pfa": pfa.value, "searched": int(cfg["folds_searched"])}
 
 
+# ----------------------------------------------------------------------------- 7. every row by its own velocity
+def _centred_row(s, fft_bin: int) -> int:
+    """The map's (centred) row of an FFT bin."""
+    m = int(s.n_packets.value)
+    return (fft_bin + m // 2) % m
+
+
+def _rows_near(s, row: int) -> list:
+    """The row and two either side (around the map's edge)."""
+    m = int(s.n_packets.value)
+    return [(row + d) % m for d in (-2, -1, 0, 1, 2)]
+
+
+def target_on_keystone(sim: W.Simulator, g: B.Geometry, v: float, ks, rows=None) -> dict:
+    """The target alone, without noise, on the keystone maps (``Simulator.keystone``: every row re-aligned by its own
+    velocity plus the hypothesis's folds), all the map's lags and ``rows`` (default every row).  ``a``: its value on
+    every hypothesis's map at the cell where its own fold's map peaks near its delay; ``largest``: where the largest
+    cell of all that was computed is -- which fold, which row, which lag, and the velocity that cell stands for on
+    the longer axis the maps make together."""
+    s = sim.s
+    fr = sim.frame([W.Path(0.0, g.delay_s, g.path_rate(v))], W.Options(noise=False, keep_spectrum=True))
+    m = int(s.n_packets.value)
+    rows = list(range(m)) if rows is None else [int(r) for r in rows]
+    maps = sim.keystone(fr.spectrum, ks, rows)
+    own = list(ks).index(-folded(s, g, v)[1])
+    j0 = mean_lag(s, sim, g, v) - sim.lag_lo
+    near = np.abs(maps[own][:, j0 - 2 * sim.osr: j0 + 2 * sim.osr + 1])
+    a, dj = np.unravel_index(int(np.argmax(near)), near.shape)
+    j = j0 - 2 * sim.osr + int(dj)
+    h, a2, j2 = np.unravel_index(int(np.argmax(np.abs(maps))), maps.shape)
+    axis = sim.velocity_axis(g)
+    return {"a": maps[:, a, j], "own": own, "row": rows[a], "lag": int(j + sim.lag_lo), "own_db": 2.0 * db(float(abs(maps[own, a, j]))),
+            "rows": len(rows), "lags": int(maps.shape[2]),
+            "largest": {"folds": -int(ks[h]), "row": rows[a2], "lag": int(j2 + sim.lag_lo), "velocity_mps": float(axis[rows[a2]]) - ks[h] * fold_spacing_mps(s, g),
+                        "db": 2.0 * db(float(abs(maps[h, a2, j2])))}}
+
+
+def keystone_closed(s, field, g: B.Geometry, v: float, ks, lags_per_chip: int) -> dict:
+    """``fold_maps_closed`` with every row re-aligned by its own velocity, and the (centred) row the target is on."""
+    c = fold_maps_closed(s, field, g, v, ks, lags_per_chip, own_row=True)
+    return {**c, "row": _centred_row(s, c["bin"])}
+
+
+def keystone_on_map(s, bench) -> dict:
+    g = B.geometry(s, "monostatic")
+    step = fold_spacing_mps(s, g)
+    vs = [0.0, s.velocity_mps.value, 0.5 * step] + [float(v) for v in S.raw(KEY + "#fast_velocities_mps")]
+    fields = []
+    for name, field, whole in (("L-CEF", s.field, True), ("TRN field", s.trn_field, False)):
+        sim = bench.sim_for(field)
+        rows = []
+        for v in vs:
+            k0 = -folded(s, g, v)[1]
+            ks = [k0 + dk for dk in (-2, -1, 0, 1, 2)]
+            c = keystone_closed(s, field, g, v, ks, sim.osr)
+            folds_only = fold_maps_closed(s, field, g, v, ks, sim.osr)
+            m = target_on_keystone(sim, g, v, ks, None if whole else _rows_near(s, c["row"]))
+            rows.append({"velocity_mps": v, "folds": folded(s, g, v)[1], "folds_only_db": folds_only["own_db"], "own_closed_db": c["own_db"], "own_sim_db": m["own_db"],
+                         "same_cell": c["lag"] == m["lag"] and c["row"] == m["row"], "next_folds_only_db": _next_folds_db(folds_only["a"], folds_only["own"]),
+                         "next_closed_db": _next_folds_db(c["a"], c["own"]), "next_sim_db": _next_folds_db(m["a"], m["own"]),
+                         "largest": m["largest"], "largest_is_own": m["largest"]["folds"] == folded(s, g, v)[1] and m["largest"]["lag"] == m["lag"],
+                         "rows_computed": m["rows"], "lags_computed": m["lags"]})
+        fields.append({"name": name, "rows": rows, "whole": whole})
+    return {"fields": fields, "row_mps": s.wavelength_m / (2.0 * s.n_packets.value * s.interval_s.value), "fold_mps": step}
+
+
+def noise_on_keystone(sim: W.Simulator, ks, frames: int, lag_step: int, doppler_step: int, seed: int) -> dict:
+    """What noise alone leaves on the keystone maps, as the simulator makes it: the frames and the cells of
+    ``noise_on_fold_maps`` (every ``doppler_step``-th row, every row re-aligned by its own velocity this time).
+    ``maps``: (cells, hypotheses); ``plain``: the same cells of the table's map, from the same frames; ``rows``: how many
+    rows a frame gave (the cells run frame by frame, row by row)."""
+    lags = np.arange(0, sim.field.zero_sidelobe_chips * sim.osr, lag_step * sim.osr)
+    m = int(sim.s.n_packets.value)
+    rows = list(range(0, m, doppler_step))
+    maps, plain = [], []
+    for k in range(frames):
+        fr = sim.frame([], W.Options(seed=seed, keep_spectrum=True), k)
+        maps.append(sim.keystone(fr.spectrum, ks, rows, lags).reshape(len(ks), -1).T)
+        plain.append(fr.rd[::doppler_step][:, lags - sim.lag_lo].reshape(-1))
+    return {"maps": np.concatenate(maps), "plain": np.concatenate(plain), "rows": len(rows), "frames": frames}
+
+
+def _floors_db(nz: dict) -> dict:
+    """The keystone maps' noise floor against the table's map's on the same cells: map by map, and the rows that
+    differ most (all the maps of a row together)."""
+    power, plain = np.abs(nz["maps"]) ** 2, np.abs(nz["plain"]) ** 2
+    by_row = power.reshape(nz["frames"], nz["rows"], -1, power.shape[1]).mean(axis=(0, 2, 3)) / plain.reshape(nz["frames"], nz["rows"], -1).mean(axis=(0, 2))
+    return {"maps_db": [db(float(x)) for x in power.mean(axis=0) / plain.mean()], "rows_db": [db(float(by_row.min())), db(float(by_row.max()))],
+            "cells_per_row": int(power.size // nz["rows"])}
+
+
+def _keystone_case(sv, sim: W.Simulator, g: B.Geometry, field, v: float, need: Num, pfa: Num, frames: int, cfg: dict, seed: int, whole: bool) -> dict:
+    searched = int(cfg["folds_searched"])
+    ks = hypotheses(-folded(sv, g, v)[1], searched)
+    c = keystone_closed(sv, field, g, v, ks, sim.osr)
+    m = target_on_keystone(sim, g, v, ks, None if whole else _rows_near(sv, c["row"]))
+    own = c["own"]
+    nz = noise_on_keystone(sim, ks, frames, int(cfg["noise_lag_step_chips"]), int(cfg["noise_doppler_step_bins"]), seed)
+    noise = nz["maps"]
+    cells = int(noise.shape[0])
+    cov = noise.T @ noise.conj() / cells
+    rho_sim = cov / np.sqrt(np.outer(np.diag(cov).real, np.diag(cov).real))
+
+    def closed(x):
+        return wrong_map_closed(x, c["a"], c["rho"], own)
+
+    snrs = [float(x) for x in cfg["trial_snr_db"]]
+    counted = count_wrong_map(m["a"], m["own"], noise, snrs)
+    lo, hi, step = (float(x) for x in cfg["trial_sweep_db"])
+    sweep = np.arange(lo, hi + 0.5 * step, step)
+    rate = count_wrong_map(m["a"], m["own"], noise, sweep) / cells
+    at = float(cfg["compare_at"])
+    needs = [{"p": float(p), "snr_db": _snr_where(closed, float(p))} for p in cfg["wrong_fold_at"]]
+    alarms = []
+    for p in (float(x) for x in cfg["false_alarm_at"]):
+        bound = false_alarm_bounds(-math.log(p), c["rho"])
+        alarms.append({"p": p, **count_false_alarms(noise, p, ks.index(0)), "one_closed": bound["one"] * cells, "lower": bound["lower"] * cells, "upper": bound["upper"] * cells})
+    each = per_map_rate(pfa.value, c["rho"])
+    need_maps = B.cfar_snr_required(sv, derive(each, "the rate each keystone map may have for the largest of them to stay at the cell's Pfa", pfa))
+    cost = need_maps.value - need.value
+    before = on_map_closed(sv, field, g, v, sim.osr)["db"]
+    return {"velocity_mps": v, "folds": folded(sv, g, v)[1], "maps": len(ks), "cells": cells, "same_cell": c["lag"] == m["lag"] and c["row"] == m["row"],
+            "rows_computed": m["rows"], "largest": m["largest"], "largest_is_own": m["largest"]["folds"] == folded(sv, g, v)[1] and m["largest"]["lag"] == m["lag"],
+            "floors": _floors_db(nz),
+            "alike_closed": [float(abs(c["rho"][0, 1])), float(abs(c["rho"][0, 2]))], "alike_sim": [float(abs(rho_sim[0, 1])), float(abs(rho_sim[0, 2]))],
+            "response_closed_db": _next_folds_db(c["a"], own), "response_sim_db": _next_folds_db(m["a"], m["own"]),
+            "needs": needs, "rows": [{"snr_db": x, "wrong": int(n), "rate": n / cells, "closed": closed(x)} for x, n in zip(snrs, counted)],
+            "compare_at": at, "snr_at_closed_db": _snr_where(closed, at), "snr_at_sim_db": _crossing(sweep, rate, at),
+            "alarms": alarms, "per_map_rate": each, "need_db": need_maps.value, "cost_db": cost,
+            "before_db": before, "own_db": c["own_db"], "own_sim_db": m["own_db"],
+            "range_before": undb(before / 4.0), "range_after": undb((c["own_db"] - cost) / 4.0), "range_slow": undb(-cost / 4.0),
+            "range_fold_right": [None if q["snr_db"] is None else min(1.0, undb(-(q["snr_db"] - need_maps.value) / 4.0)) for q in needs]}
+
+
+def keystone_detection(s, bench, need: Num, pfa: Num) -> dict:
+    """Section 6's four cases on the keystone maps: the simulator's noise on every row re-aligned by its own velocity
+    (no other row standing in), the TRN field's rows counted as well."""
+    cfg = S.raw(KEY)
+    sb = s.bistatic
+    frames = cfg["map_noise_frames"]
+    vb, vc = float(cfg["fold_velocity_mps"]), float(cfg["bistatic_fold_velocity_mps"])
+    gb, gc = B.geometry(s, "monostatic"), B.geometry(sb, "bistatic")
+    rows = [{"row": "B  ay L-CEF, monostatic", **_keystone_case(s, bench.sim_for(s.field), gb, s.field, vb, need, pfa, int(frames["lcef"]), cfg, bench.seed, True)},
+            {"row": "B  ay TRN, monostatic", **_keystone_case(s, bench.sim_for(s.trn_field), gb, s.trn_field, vb, need, pfa, int(frames["trn"]), cfg, bench.seed, False)},
+            {"row": "C  ay L-CEF, bistatic", **_keystone_case(sb, bench.sim_for(s.field, "bistatic"), gc, s.field, vc, need, pfa, int(frames["lcef"]), cfg, bench.seed, True)},
+            {"row": "C  ay TRN, bistatic", **_keystone_case(sb, bench.sim_for(s.trn_field, "bistatic"), gc, s.trn_field, vc, need, pfa, int(frames["trn"]), cfg, bench.seed, False)}]
+    return {"rows": rows, "need_db": need.value, "pfa": pfa.value, "searched": int(cfg["folds_searched"])}
+
+
 # ----------------------------------------------------------------------------- all of it
 @lru_cache(maxsize=1)
 def build() -> dict:
@@ -698,7 +852,8 @@ def build() -> dict:
     pfa = T.row_a()["pfa"]
     need = B.cfar_snr_required(s, pfa)
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
-            "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa)}
+            "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
+            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa)}
 
 
 def _snr(x) -> str:
@@ -836,4 +991,56 @@ def render(t: dict | None = None) -> str:
         right = " ".join(f"{'no SNR reaches it':>32s}" if x is None else f"{x * 100:17.0f} % of that range" for x in r["range_fold_right"])
         w(f"{r['row']:>24s} {r['velocity_mps']:5.0f} m/s, {r['folds']:d} fold {r['before_db']:12.2f} dB {r['own_db']:24.2f} dB {r['range_before'] * 100:23.0f} % {r['range_after'] * 100:12.0f} % {r['range_slow'] * 100:12.0f} % {right}")
     w("  the fold maps: its own fold's map at the higher threshold; a slow target: on the map of no fold, which is the one map, at the higher threshold")
+    w("")
+    k, d6 = t["keystone"], t["maps"]
+    d = t["keystone_maps"]
+    w("== 7. every row re-aligned by its own velocity as well: the keystone maps (a cell of fold k on the row of velocity u is aligned for u plus k folds) ==")
+    w(f"  the maps of the folds are then one longer velocity axis, every cell of it aligned by its own velocity (a row is {k['row_mps']:.3f} m/s, a fold {k['fold_mps']:.2f} m/s); a row and a fold cost one")
+    whole, part = k["fields"][0]["rows"][0], k["fields"][1]["rows"][0]
+    w(f"  transform of the packet each: the L-CEF's maps are computed whole ({whole['rows_computed']} rows x 5 folds x {whole['lags_computed']} lags), the TRN field's on the target's row and two either side ({part['rows_computed']} rows)")
+    w("  row B, 5 m; a unit target; dB under one at rest on a cell:")
+    w(f"{'field':>10s} {'velocity':>10s} {'folds':>6s} {'by whole folds':>15s} {'keystone: closed':>17s} {'waveform':>10s} {'difference':>11s} {'more than by whole folds':>25s} "
+      f"{'one fold fewer / more: by whole folds':>38s} {'keystone, closed':>17s} {'waveform':>17s} {'the largest cell of all the maps':>33s}")
+    for fl in k["fields"]:
+        for r in fl["rows"]:
+            a, c, m, big = r["next_folds_only_db"], r["next_closed_db"], r["next_sim_db"], r["largest"]
+            where = f"{big['velocity_mps']:+7.2f} m/s, {big['folds']:d} fold" + ("" if r["largest_is_own"] else "  NOT THE TARGET'S")
+            w(f"{fl['name']:>10s} {r['velocity_mps']:6.2f} m/s {r['folds']:6d} {r['folds_only_db']:12.2f} dB {r['own_closed_db']:14.2f} dB {r['own_sim_db']:7.2f} dB {r['own_sim_db'] - r['own_closed_db']:+8.2f} dB "
+              f"{r['own_closed_db'] - r['folds_only_db']:+22.2f} dB {a[0]:28.2f} / {a[1]:6.2f} dB {c[0]:7.2f} / {c[1]:6.2f} dB {m[0]:7.2f} / {m[1]:6.2f} dB {where:>33s}")
+    w("  by whole folds: section 5's closed form.  What comes back on top of it is the walk of the row's own velocity; what is left is the grid's (between two lags, between two rows)")
+    w("  one fold fewer / more: the cell one fold along the longer axis either way, against the target's own -- the same either side now, at the map's edge too")
+    w("  the largest cell of all the maps: the velocity that cell stands for (its row's plus its folds), without noise; the target's own fold and lag")
+    w("  detecting on the keystone maps -- section 6's four cases, the simulator's noise on every row re-aligned by its own velocity (the same frames, every row its own: no row stands in for another):")
+    w(f"{'row':>24s} {'target':>16s} {'cells':>7s} {'noise floor against the one map: map by map':>45s} {'the rows furthest off':>24s} {'noise alike 1 / 2 folds apart: closed':>38s} {'waveform':>17s} "
+      f"{'detection needs':>16s} {'more than one map':>18s}")
+    for r in d["rows"]:
+        fl, ac, am = r["floors"], r["alike_closed"], r["alike_sim"]
+        w(f"{r['row']:>24s} {r['velocity_mps']:5.0f} m/s, {r['folds']:d} fold {r['cells']:7d} {min(fl['maps_db']):+33.2f} .. {max(fl['maps_db']):+.2f} dB {fl['rows_db'][0]:+12.2f} .. {fl['rows_db'][1]:+.2f} dB "
+          f"{ac[0]:28.4f} / {ac[1]:.4f} {am[0]:8.4f} / {am[1]:.4f} {r['need_db']:13.2f} dB {r['cost_db']:+15.2f} dB")
+    w("  noise floor: the mean power of these cells on each keystone map over the same cells of the table's map, from the same frames; the rows furthest off: all the maps of one row together")
+    w(f"  ({d['rows'][0]['floors']['cells_per_row']} values a row on the L-CEF, {d['rows'][1]['floors']['cells_per_row']} on the TRN field: that scatter is the count's).  The noise does not know it was re-aligned: the same floor, the same")
+    w("  correlation between two folds as section 6's closed form has, so the same threshold (closed form only, as there)")
+    w(f"{'row':>24s} {'cells':>7s} " + " ".join(f"{'p = ' + format(q['p'], 'g') + ', one map: counted (closed)':>36s} {'the largest: counted (closed)':>36s}" for q in d["rows"][0]["alarms"]))
+    for r in d["rows"]:
+        w(f"{r['row']:>24s} {r['cells']:7d} " + " ".join(f"{q['one']:26d} ({q['one_closed']:7.1f}) {q['largest']:15d} ({q['lower']:7.1f} .. {q['upper']:7.1f})" for q in r["alarms"]))
+    w("  which fold -- every row of the simulator's noise re-aligned as its own cell is, counted:")
+    w(f"{'row':>24s} {'one fold fewer / more: closed':>30s} {'waveform':>17s} {'own-cell SNR for ' + ' / '.join(format(q['p'], 'g') for q in d['rows'][0]['needs']) + ' wrong':>35s} "
+      f"{format(d['rows'][0]['compare_at'], 'g') + ' wrong: closed, counted':>30s} {'section 6, another row standing in':>36s}")
+    for r, r6 in zip(d["rows"], d6["rows"]):
+        c, m = r["response_closed_db"], r["response_sim_db"]
+        sim_at = "not reached" if r["snr_at_sim_db"] is None else f"{r['snr_at_sim_db']:.2f} dB ({r['snr_at_sim_db'] - r['snr_at_closed_db']:+.2f})"
+        stood = r6["own_row"]["snr_at_sim_db"]
+        w(f"{r['row']:>24s} {c[0]:20.2f} / {c[1]:6.2f} dB {m[0]:7.2f} / {m[1]:6.2f} {' / '.join(_snr(q['snr_db']).strip() for q in r['needs']) + ' dB':>35s} {r['snr_at_closed_db']:10.2f} dB, {sim_at} "
+          + (f"{'not counted there':>36s}" if stood is None else f"{stood:33.2f} dB"))
+    w(f"{'wrong: counted (closed)':>24s} " + " ".join(f"{'own-cell SNR ' + format(q['snr_db'], 'g') + ' dB':>22s}" for q in d["rows"][0]["rows"]))
+    for r in d["rows"]:
+        w(f"{r['row']:>24s} " + " ".join(f"{q['rate']:13.4f} ({q['closed']:.4f})" for q in r["rows"]))
+    w("  in range (SNR falls as R^-4; against the same target at rest on a cell, detected on the one map):")
+    w(f"{'row':>24s} {'target':>16s} {'on the one map':>15s} {'by whole folds':>15s} {'keystone':>9s} {'detected out to: one map':>25s} {'whole folds':>12s} {'keystone':>9s} {'a slow target':>14s} "
+      + " ".join(f"{'fold right (' + format(q['p'], 'g') + '): whole folds -> keystone':>42s}" for q in d["rows"][0]["needs"]))
+    for r, r6 in zip(d["rows"], d6["rows"]):
+        right = " ".join(f"{'no SNR reaches it':>42s}" if x is None or y is None else f"{y * 100:33.0f} % -> {x * 100:3.0f} %" for x, y in zip(r["range_fold_right"], r6["range_fold_right"]))
+        w(f"{r['row']:>24s} {r['velocity_mps']:5.0f} m/s, {r['folds']:d} fold {r['before_db']:12.2f} dB {r6['own_db']:12.2f} dB {r['own_db']:6.2f} dB {r['range_before'] * 100:23.0f} % {r6['range_after'] * 100:10.0f} % "
+          f"{r['range_after'] * 100:7.0f} % {r['range_slow'] * 100:12.0f} % {right}")
+    w("  fold right: out to that share of the range the target is detected to on the maps of its own kind")
     return "\n".join(L) + "\n"
