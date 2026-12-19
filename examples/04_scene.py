@@ -17,10 +17,13 @@ Step 1, velocity ambiguity:
 6. Detecting on those maps, a cell reporting the largest of them: what the
    search costs every target in threshold, and how often the largest is the
    wrong fold; closed form and counted.
+7. Every Doppler row re-aligned by its own velocity as well (a keystone
+   transform, with the fold): sections 5 and 6 over again on those maps,
+   the simulator's noise re-aligned row by row.
 
     python examples/04_scene.py
 
-About a minute and a half.  ``tools/example_drift.py`` compares the output with
+About three minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys
