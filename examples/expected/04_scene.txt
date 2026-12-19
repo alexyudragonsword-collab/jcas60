@@ -1,0 +1,68 @@
+engine: closed-form radar budget + chip-level waveform simulation (linear channel, point target; the receiver's compression is a memoryless limiter, the transmitter is linear) -- no AM/PM, no memory, no spur conclusions
+sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11 holds what was checked against spec_sources' 802.11bf entries, item by item)
+
+== 1. the unambiguous velocity of every row ==
+  A  FMCW              +-12.49 m/s   [its report]
+  B  ay, monostatic    +-12.39 m/s, folds 24.78 m/s apart (packets 100.00 us apart)   [lambda / (4 T)]
+  C  ay, bistatic      +-38.15 m/s, folds 76.30 m/s apart (packets 37.51 us apart)   [lambda / (4 T) / cos(half the bistatic angle)]
+  row A: the report says no more than this figure; what it makes of a faster target, and whether its chirps can be staggered, is asked of fmcw_radar (fmcw_radar#55)
+
+== 2. a target faster than that, on row B's map (5 m; a unit target; dB under one at rest on a cell; folds 24.78 m/s apart) ==
+     field   velocity   the map reads  folds   walk over the frame   inside a packet   packets summed    closed   waveform  difference
+     L-CEF   0.00 m/s       -0.00 m/s      0            0.00 chips           0.00 dB         -0.35 dB  -0.35 dB   -0.35 dB    +0.00 dB
+     L-CEF   2.00 m/s       +1.94 m/s      0            0.15 chips          -0.00 dB         -0.54 dB  -0.54 dB   -0.54 dB    +0.00 dB
+     L-CEF  12.39 m/s      +12.39 m/s      0            0.92 chips          -0.00 dB         -0.46 dB  -0.46 dB   -0.46 dB    +0.00 dB
+     L-CEF  30.00 m/s       +5.03 m/s      1            2.22 chips          -0.00 dB         -2.42 dB  -2.42 dB   -2.42 dB    +0.00 dB
+     L-CEF  45.00 m/s       -4.65 m/s      2            3.33 chips          -0.00 dB         -2.79 dB  -2.79 dB   -2.79 dB    +0.00 dB
+     L-CEF  50.00 m/s       +0.39 m/s      2            3.70 chips          -0.00 dB         -3.16 dB  -3.17 dB   -3.17 dB    +0.00 dB
+ TRN field   0.00 m/s       -0.00 m/s      0            0.00 chips           0.00 dB         -0.35 dB  -0.35 dB   -0.35 dB    +0.00 dB
+ TRN field   2.00 m/s       +1.94 m/s      0            0.15 chips          -0.01 dB         -0.54 dB  -0.55 dB   -0.55 dB    -0.00 dB
+ TRN field  12.39 m/s      +12.39 m/s      0            0.92 chips          -0.25 dB         -0.46 dB  -0.71 dB   -0.71 dB    +0.00 dB
+ TRN field  30.00 m/s       +5.03 m/s      1            2.22 chips          -1.48 dB         -2.42 dB  -3.90 dB   -3.91 dB    -0.00 dB
+ TRN field  45.00 m/s       -4.65 m/s      2            3.33 chips          -3.51 dB         -2.79 dB  -6.29 dB   -6.29 dB    -0.00 dB
+ TRN field  50.00 m/s       +0.39 m/s      2            3.70 chips          -4.43 dB         -3.16 dB  -7.60 dB   -7.60 dB    -0.00 dB
+  the map reads: the waveform's peak row (a row is 0.387 m/s); inside a packet: the carrier's turn across the correlation windows; packets summed: the pulse at each
+  packet's delay under the Doppler window, read on the lag grid -- the pulse is 1.20 chips wide at half power, so a walk of a chip or two is not small
+  of 'packets summed', 0.35 dB is the lag grid's (the target at rest); the walk takes the rest, on either field: 0.11 dB at 12.39 m/s, 2.07 dB at 30.00 m/s, 2.44 dB at 45.00 m/s, 2.82 dB at 50.00 m/s
+
+== 3. how many times it folded, decided inside the packet (the detected cell's value in every correlation window; hypotheses: 2 folds either side of none) ==
+                     row  windows       over   alike, 1 / 2 folds apart  cell SNR for 0.01 wrong cell SNR for 0.001 wrong    over the 11.82 dB detection needs
+ B  ay L-CEF, monostatic        2    0.29 us             1.0000 / 0.9998                 52.01 dB                 54.14 dB                     40.20 / 42.32 dB
+   B  ay TRN, monostatic       30   25.31 us             0.8911 / 0.6065                 17.89 dB                 20.00 dB                       6.07 / 8.18 dB
+   C  ay L-CEF, bistatic        2    0.29 us             0.9997 / 0.9988                 43.49 dB                 45.62 dB                     31.68 / 33.81 dB
+     C  ay TRN, bistatic       30   25.31 us             0.3709 / 0.2167                 11.02 dB                 12.77 dB                      -0.80 / 0.96 dB
+  closed form: the pairwise error of two equal-energy signals told apart without their phase, added over the other hypotheses (a union bound), the target taken as not folded
+  the L-CEF rows have this road only: two windows, a third of a microsecond apart, cannot tell the folds apart at any SNR these rows reach
+  B  ay TRN, monostatic, a target at 30 m/s (the map reads +5.22 m/s, 1 fold): the simulator's noise on its own noiseless target, 2048 cells
+      cell SNR   wrong: counted      rate    closed
+        8.0 dB        864 of 2048    0.4219    0.5272
+       11.0 dB        510 of 2048    0.2490    0.2697
+       14.0 dB        200 of 2048    0.0977    0.1029
+       17.0 dB         42 of 2048    0.0205    0.0202
+       20.0 dB          4 of 2048    0.0020    0.0010
+    0.1 wrong: closed 14.07 dB, counted 13.94 dB, difference -0.13 dB
+    the right fold gives back what the turn inside the packet took: closed 1.48 dB, waveform 1.48 dB (the walk in range is not: the packets are not re-aligned here)
+    in range (SNR falls as R^-4; the cell SNR above is the map's plus what is given back): 0.01 wrong out to 77 % of this target's detection range, 0.001 wrong out to 68 % of this target's detection range
+  C  ay TRN, bistatic, a target at 50 m/s alone, no direct path in the frame (the map reads -26.30 m/s, 1 fold): the simulator's noise on its own noiseless target, 2048 cells
+      cell SNR   wrong: counted      rate    closed
+        8.0 dB        178 of 2048    0.0869    0.1176
+       11.0 dB         17 of 2048    0.0083    0.0096
+       14.0 dB          0 of 2048    0.0000    0.0001
+       17.0 dB          0 of 2048    0.0000    0.0000
+       20.0 dB          0 of 2048    0.0000    0.0000
+    0.1 wrong: closed 8.26 dB, counted 7.71 dB, difference -0.55 dB
+    the right fold gives back what the turn inside the packet took: closed 3.23 dB, waveform 3.22 dB (the walk in range is not: the packets are not re-aligned here)
+    in range (SNR falls as R^-4; the cell SNR above is the map's plus what is given back): 0.01 wrong out to 100 % of this target's detection range, 0.001 wrong out to 100 % of this target's detection range
+  cell SNR: the target's windows turned back by the true fold and added, over the noise the same sum leaves -- the map's cell with the turn inside the packet taken out
+
+== 4. two packet intervals: the frame as two sub-bursts of 32 packets, 100 and 125 us apart (4 : 5; row B, L-CEF, 5 m, communication limit) ==
+  folds 24.78 and 19.83 m/s apart; one velocity fits both readings up to +-49.57 m/s; a velocity row is 0.775 / 0.620 m/s
+  the two readings' candidates differ by multiples of 4.96 m/s: a wrong fold needs the readings off by 2.48 m/s between them
+  cost: each sub-burst has half the packets, -3.01 dB for a slow target; the frame lasts 7.20 ms in place of 6.40 ms, the air time is the same
+  a fast target loses less than that, its walk in range being shorter in a sub-burst (closed form, sub-burst 1 / 2 against the whole frame): 30 m/s -1.70 / -2.35 dB; 45 m/s -1.02 / -2.50 dB
+  velocity    whole frame: reads, SNR closed / waveform    sub-burst 1: reads, SNR closed / waveform    sub-burst 2: reads, SNR closed / waveform     resolved     off by   readings apart
+ 30.00 m/s              +5.42 m/s     27.17 / 27.29 dB              +5.42 m/s     25.47 / 25.54 dB              +9.91 m/s     24.82 / 24.88 dB   +29.97 m/s  -0.03 m/s         0.46 m/s
+ 45.00 m/s              -4.65 m/s     26.80 / 26.73 dB              -4.65 m/s     25.78 / 26.02 dB              +5.58 m/s     24.31 / 24.55 dB   +45.08 m/s  +0.08 m/s         0.31 m/s
+  closed: the link's SNR on the grid with that many packets at that spacing (the walk is shorter in a sub-burst); waveform: the mean of the table's frames; reads: the peak's row
+  the two roads over these 6 cells: waveform - closed -0.07 ... +0.24 dB
+  resolved: of the velocities either reading allows, the pair nearest one another, averaged; both sub-bursts have to detect the target for it; sub-burst 2 starts where sub-burst 1 left the target

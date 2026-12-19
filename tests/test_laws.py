@@ -74,6 +74,7 @@ ALLOWED = {
     "config.py": set(), "frontend.py": set(), "field.py": set(), "regulatory.py": set(), "fmcw_row.py": set(), "sources.py": set(), "bf.py": set(), "studies.py": set(),
     "rxarray.py": {14, 4001},                                    # a column width; the pulse integral's grid
     "arrays.py": {4001},                                         # the band integral's grid
+    "scene.py": set(),
     "__init__.py": set(),
 }
 
