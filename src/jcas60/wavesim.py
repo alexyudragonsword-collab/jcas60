@@ -70,6 +70,8 @@ class Options:
     #                                    ``seed``): the chains of a receive array share the LO's phase noise and nothing else
     n_packets: int | None = None       # default: the setup's
     window_lags: tuple | None = None   # lags (samples) at which every correlation window's own sum is kept as well (``Frame.windows``)
+    window_walk_mps: tuple | None = None   # with ``window_lags``: path rates [m/s]; the windows are kept once per rate, every packet read
+    #                                        at those lags plus what a path growing at that rate has moved since the frame's middle
 
 
 @dataclass
@@ -80,7 +82,8 @@ class Frame:
     rd: np.ndarray = field(default=None)   # (Doppler bins centred, lags) complex
     quant: dict = field(default=None)      # with the ADC on: its error over the field, split (see ``Simulator.frame``)
     mover_bin: float | None = None         # the (centred, fractional) Doppler bin the first moving path's rate puts it in
-    windows: np.ndarray = field(default=None)   # with ``Options.window_lags``: (packets, correlation windows, those lags) complex
+    windows: np.ndarray = field(default=None)   # with ``Options.window_lags``: (packets, correlation windows, those lags) complex;
+    #                                             with ``Options.window_walk_mps`` as well: (rates, packets, windows, lags)
 
     @property
     def power(self) -> np.ndarray:
@@ -201,11 +204,16 @@ class Simulator:
         z = np.fft.ifft(zf)
         return sum(z[idx] @ ref for idx, ref in self._idx) / self._norm
 
-    def correlate_windows(self, y: np.ndarray, lags) -> np.ndarray:
+    def correlate_windows(self, y: np.ndarray, lags, advance_s: float = 0.0) -> np.ndarray:
         """Each correlation window's own sum at ``lags`` (samples), divided by its own length: (windows, lags).  Over
         windows of one length their mean is ``correlate``'s value at that lag.  What turns inside a packet -- a fast
-        target's carrier -- shows as a phase from one window to the next, which the summed correlation only loses."""
-        z = np.fft.ifft(np.fft.fft(y) * self.rx)
+        target's carrier -- shows as a phase from one window to the next, which the summed correlation only loses.
+
+        ``advance_s``: read ``advance_s`` later than each lag (any fraction of a sample: the matched filter's output is
+        band-limited, the shift is a phase ramp across its spectrum).  A receiver that takes a target to have moved
+        that far since the middle of the frame reads this packet there, and its packets add on one lag again."""
+        zf = np.fft.fft(y) * self.rx
+        z = np.fft.ifft(zf * np.exp(2j * np.pi * self.freq * advance_s) if advance_s else zf)
         lags = np.asarray(lags, dtype=int)
         return np.array([z[(self.start + w0) * self.osr + np.arange(len(ref))[None, :] * self.osr + lags[:, None]] @ np.conj(ref) / len(ref)
                          for w0, ref in self.field.windows])
@@ -223,6 +231,13 @@ class Simulator:
         scale = 1.0 / math.sqrt(self.tx_power)                                           # the field at unit mean power
         cir = np.empty((m, self.lags.size), dtype=complex)
         wins = None if opt.window_lags is None else np.empty((m, len(self.field.windows), len(opt.window_lags)), dtype=complex)
+        walks = None
+        if opt.window_walk_mps is not None:
+            if wins is None:
+                raise ValueError("window_walk_mps reads the windows at moved lags: it needs window_lags")
+            walks = [float(r) for r in opt.window_walk_mps]
+            wins = np.empty((len(walks),) + wins.shape, dtype=complex)
+        t_mid = (m - 1) / 2.0 * s.interval_s.value
         full_scale = None
         errors = []
         seg = slice(self.start * self.osr, (self.start + self.field.chips.size) * self.osr)
@@ -263,13 +278,16 @@ class Simulator:
                 errors.append(yq[seg] - y[seg])
                 y = yq
             cir[k] = self.correlate(y)
-            if wins is not None:
+            if walks is not None:
+                for h, rate in enumerate(walks):
+                    wins[h, k] = self.correlate_windows(y, opt.window_lags, rate * (t_k - t_mid) / C0)
+            elif wins is not None:
                 wins[k] = self.correlate_windows(y, opt.window_lags)
         if opt.reference_lag is not None:
             ref = cir[:, opt.reference_lag - self.lag_lo]
             cir = cir * np.exp(-1j * np.angle(ref))[:, None]
             if wins is not None:
-                wins = wins * np.exp(-1j * np.angle(ref))[:, None, None]
+                wins = wins * np.exp(-1j * np.angle(ref))[:, None, None]       # (packets, windows, lags) last: the rates' axis leads
         out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo, windows=wins)
         moving = [p for p in paths if p.path_rate_mps]
         if moving and m > 1:

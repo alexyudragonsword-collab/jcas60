@@ -11,10 +11,16 @@ Step 1, velocity ambiguity:
    correlation windows: the SNR that takes, closed form and counted.
 4. The frame as two sub-bursts with packet intervals 4 : 5: what it costs,
    and the velocity both readings agree on.
+5. The packets re-aligned by the fold, one map per hypothesis: what comes
+   back on the map of the target's own fold, and how strong its copy is on
+   the next ones; closed form and waveform.
+6. Detecting on those maps, a cell reporting the largest of them: what the
+   search costs every target in threshold, and how often the largest is the
+   wrong fold; closed form and counted.
 
     python examples/04_scene.py
 
-About 20 s.  ``tools/example_drift.py`` compares the output with
+About a minute and a half.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys

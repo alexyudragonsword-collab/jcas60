@@ -90,6 +90,19 @@ def pulse(tau_chips, alpha: float, name: str | None = None):
     return h.reshape(tau.shape)
 
 
+def noise_pulse(tau_chips, alpha: float, name: str | None = None):
+    """How alike the correlator's noise is at two lags ``tau_chips`` apart, 1 at zero: the noise goes through the
+    receive side only -- sqrt(RC) and the range window -- so its correlation is Int RC(f) W(f)^2 cos(2 pi f tau) df /
+    Int RC(f) W(f)^2 df, where a target's response (``pulse``) has W once.  Without a window the two are the same."""
+    if name in (None, "rect"):
+        return rc(tau_chips, alpha)
+    f = np.linspace(-1.0, 1.0, 4001)
+    g = rc_spectrum(f, alpha) * range_window_gain(f, alpha, name) ** 2
+    tau = np.asarray(tau_chips, dtype=float)
+    h = np.trapezoid(g[None, :] * np.cos(2.0 * np.pi * f[None, :] * tau.reshape(-1, 1)), f, axis=1) / np.trapezoid(g, f)
+    return h.reshape(tau.shape)
+
+
 def range_cells(alpha: float, name: str | None, n: int) -> tuple[np.ndarray, np.ndarray]:
     """What a map's chip-spaced range cells are made of, as ``n`` weights across one chip rate of spectrum: the noise's
     amplitude weights -- sqrt of RC W^2 folded into the chip rate, whose transform is the cells' correlation -- and
