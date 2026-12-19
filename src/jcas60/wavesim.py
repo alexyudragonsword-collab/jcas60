@@ -52,6 +52,7 @@ class Path:
     delay_s: float            # at the frame's first packet
     path_rate_mps: float = 0.0   # d(path length)/dt: 2 v for a monostatic target receding at v; 0 for leakage / direct path
     name: str = ""
+    path_accel_mps2: float = 0.0    # d2(path length)/dt2, constant over the frame; path_rate_mps is then the rate at the first packet
 
 
 @dataclass
@@ -303,6 +304,9 @@ class Simulator:
             for p in paths:
                 tau = p.delay_s + p.path_rate_mps * t_k / C0
                 fd = -p.path_rate_mps / lam                                             # receding: negative Doppler
+                if p.path_accel_mps2:                                                   # a path whose rate changes over the frame
+                    tau += p.path_accel_mps2 * t_k * t_k / (2.0 * C0)
+                    fd -= p.path_accel_mps2 * t_k / lam
                 wave = np.fft.ifft(tx_f * np.exp(-2j * np.pi * self.g_freq * tau))
                 y += (math.sqrt(undb(p.power_dbm)) * scale * np.exp(-2j * np.pi * s.carrier_hz.value * tau)) * wave * np.exp(2j * np.pi * fd * self.g_t)
             cfo = opt.cfo_hz if opt.cfo_packets_hz is None else float(opt.cfo_packets_hz[k])

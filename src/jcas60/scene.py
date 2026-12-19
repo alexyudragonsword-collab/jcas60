@@ -51,8 +51,11 @@ Step 3 -- a wall beside the target, the floor, a wall behind it: section 9
 is :mod:`jcas60.multipath`'s (the mirror image as a second target, and as
 fading where the map cannot tell the two apart).
 
-What is still to come (moving clutter, row A on the same scene) comes as
-further sections.
+Step 4 -- clutter that moves: section 10 is :mod:`jcas60.clutter`'s (a
+ceiling fan over the line of sight -- where it lands, whether it is taken
+for targets, what it costs the target beside it -- and a curtain).
+
+What is still to come (row A on the same scene) comes as a further section.
 """
 from __future__ import annotations
 
@@ -66,6 +69,7 @@ from scipy.stats import ncx2
 
 from . import body
 from . import budget as B
+from . import clutter
 from . import config
 from . import fmcw_row as A
 from . import multipath
@@ -863,7 +867,8 @@ def build() -> dict:
     need = B.cfar_snr_required(s, pfa)
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
-            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need)}
+            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need),
+            "clutter": clutter.build(s, bench, pfa, need)}
 
 
 def _snr(x) -> str:
@@ -1057,4 +1062,6 @@ def render(t: dict | None = None) -> str:
     L.extend(body.render(t["body"]))
     w("")
     L.extend(multipath.render(t["multipath"]))
+    w("")
+    L.extend(clutter.render(t["clutter"]))
     return "\n".join(L) + "\n"

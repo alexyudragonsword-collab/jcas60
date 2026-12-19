@@ -39,9 +39,18 @@ Step 3, a plane near the target:
    the wall's material and the antenna's pattern; the floor; a wall facing
    the radar (its own echo, and the target's image behind it).
 
+Step 4, clutter that moves:
+
+10. A ceiling fan over the line of sight, its blades as points going round
+    (a path whose rate changes over the frame): where it lands (closed form
+    and waveform), whether it is taken for targets and what the target
+    beside it then needs (closed form, and the CA-CFAR run on noise maps);
+    its RCS -- which has no source -- swept, other fans; a curtain as the
+    windblown spectrum on the velocity axis (closed form only).
+
     python examples/04_scene.py
 
-Under five minutes.  ``tools/example_drift.py`` compares the output with
+Under six minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys

@@ -364,3 +364,84 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   the image behind that wall reads at 7 m and comes nearer at the target's speed; the floor's rise is closed form here and on both roads in example 01 section 10
   the path over the facing wall on one leg needs the target to scatter forward; it stands still at the wall's own range and is not modelled
   one road only: row A throughout (step 5 is its report on a list of targets); the tables by distance, range, material, antenna and floor; row C is not done
+
+== 10. clutter that moves: a ceiling fan over the line of sight, a curtain (the table's point: -10 dBsm at 5 m, 2 m/s; jcas60.clutter) ==
+  the fan: span 52 in (radius 0.6604 m), its tip at the limit of clutter.ceiling_fan_tip_speed_doe: 12.2 m/s, 176.4 r/min (the entry's own figure from the limit in ft/min: 176.3); 4 blades, each 16 points from 0.2 of the radius to the tip
+  it hangs with its blades 2.7 m up (the radar 1 m up), the hub 5 m from the radar as the target is: 19.9 deg up, 17.9 deg off boresight (-0.87 dB through the pattern, both ways)
+  its RCS has no source: it is put at -10 dBsm, the target's, shared out evenly over the points, and swept below; every point has a carrier phase of its own (a blade's far field starts 113 m out: no flash is modelled)
+  it turns 6.8 deg in a frame and may be anywhere when the frame starts: taken in steps of 6 deg; over the frame every point's range rate changes at a constant rate
+  where it lands (over a turn; closed form):
+                       row  velocity cell              its fastest point  of the unambiguous  range cells from the target   a velocity changes in a frame by up to
+              B (1.76 GHz)      0.387 m/s       11.46 m/s = 29.59 rows              92.5 %          -7.30 ..  +7.27                   1.55 m/s =  3.99 rows
+    A (4 GHz), closed only      0.390 m/s       11.46 m/s = 29.36 rows              91.7 %         -16.59 .. +16.52                   1.55 m/s =  3.96 rows
+  -- row B's map, the fan with its blades at 30, 120, 210, 300 deg from straight ahead: every point's own cell, closed form against the waveform (66 noiseless frames) --
+    blade at  point    velocity  changes by  rows from zero  cells from the target      share  its cell: closed   waveform    diff  turning costs  the circle itself
+      30 deg      1   -1.12 m/s   -0.23 m/s           -2.90                  +1.20  -19.26 dB         -18.80 dB  -18.80 dB  +0.000       -0.02 dB          -0.000 dB
+      30 deg      6   -2.55 m/s   -0.53 m/s           -6.58                  +2.91  -19.70 dB         -20.49 dB  -20.49 dB  +0.001       -0.03 dB          -0.004 dB
+      30 deg     11   -3.89 m/s   -0.82 m/s          -10.06                  +4.64  -20.15 dB         -19.98 dB  -19.98 dB  -0.000       -0.29 dB          +0.001 dB
+      30 deg     16   -5.17 m/s   -1.09 m/s          -13.34                  +6.40  -20.59 dB         -21.51 dB  -21.51 dB  -0.001       -0.52 dB          +0.006 dB
+     120 deg      1   -2.01 m/s   +0.13 m/s           -5.19                  -0.79  -18.75 dB         -18.42 dB  -18.42 dB  +0.000       -0.00 dB          +0.002 dB
+     120 deg      6   -4.77 m/s   +0.30 m/s          -12.31                  -1.69  -18.53 dB         -18.65 dB  -18.65 dB  +0.000       -0.01 dB          +0.008 dB
+     120 deg     11   -7.60 m/s   +0.44 m/s          -19.63                  -2.52  -18.35 dB         -19.20 dB  -19.20 dB  -0.000       -0.07 dB          -0.015 dB
+     120 deg     16  -10.51 m/s   +0.57 m/s          -27.15                  -3.30  -18.22 dB         -18.07 dB  -18.07 dB  +0.000       -0.11 dB          +0.007 dB
+     210 deg      1   +1.17 m/s   +0.24 m/s           +3.03                  -1.33  -18.60 dB         -18.11 dB  -18.11 dB  +0.000       -0.03 dB          +0.000 dB
+     210 deg      6   +2.82 m/s   +0.57 m/s           +7.27                  -2.98  -18.17 dB         -18.54 dB  -18.54 dB  -0.000       -0.16 dB          +0.005 dB
+     210 deg     11   +4.56 m/s   +0.90 m/s          +11.77                  -4.60  -17.74 dB         -18.08 dB  -18.07 dB  +0.001       -0.29 dB          -0.005 dB
+     210 deg     16   +6.40 m/s   +1.25 m/s          +16.54                  -6.20  -17.33 dB         -18.48 dB  -18.47 dB  +0.001       -0.37 dB          -0.012 dB
+     300 deg      1   +1.96 m/s   -0.14 m/s           +5.07                  +0.67  -19.13 dB         -18.64 dB  -18.64 dB  +0.000       -0.01 dB          +0.001 dB
+     300 deg      6   +4.50 m/s   -0.33 m/s          +11.62                  +1.71  -19.42 dB         -19.78 dB  -19.78 dB  -0.000       -0.07 dB          -0.008 dB
+     300 deg     11   +6.95 m/s   -0.53 m/s          +17.94                  +2.80  -19.73 dB         -19.47 dB  -19.47 dB  -0.000       -0.12 dB          -0.002 dB
+     300 deg     16   +9.30 m/s   -0.74 m/s          +24.01                  +3.95  -20.06 dB         -20.30 dB  -20.30 dB  +0.000       -0.22 dB          +0.000 dB
+  share, its cell: against the table's target read off the same map (a point's share is its part of the fan's RCS, its range and the pattern); velocity: in the middle of the frame, receding positive
+  turning costs: the point's cell against the same point held at its mid-frame velocity; the circle itself: the point going round as it does, against the constant change (both closed form only)
+  all 64 points: closed form and waveform within 0.001 dB in the points' own cells; the map's mean over the phases, where it is within 20 dB of its strongest cell (437 cells): within 0.004 dB
+  the strongest cell of that mean: closed -15.58 dB, waveform -15.58 dB (-0.000); turning costs a point up to 0.52 dB; the circle is within 0.022 dB of the constant change
+  all of them in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear
+  -- is the fan taken for targets?  the fan alone, at the rows' own SNR for 5 m; counted in the cell nearest each of its points, over 15 angles x 20 draws of the phases --
+                       row    fan RCS  one point of it would have  its points cells, mean  their training cells points over the threshold: closed  counted  frames with any: counted
+              B (1.76 GHz)   -20 dBsm                    19.59 dB                 1.92 dB              -9.60 dB                             1.8 %
+              B (1.76 GHz)   -10 dBsm                    29.59 dB                11.92 dB               0.40 dB                            29.8 %   30.3 %                   100.0 %
+              B (1.76 GHz)     0 dBsm                    39.59 dB                21.92 dB              10.40 dB                            56.1 %   56.1 %                   100.0 %
+              B (1.76 GHz)    10 dBsm                    49.59 dB                31.92 dB              20.40 dB                            59.5 %
+    A (4 GHz), closed only   -20 dBsm                    33.05 dB                14.70 dB               5.56 dB                            26.7 %
+    A (4 GHz), closed only   -10 dBsm                    43.05 dB                24.70 dB              15.56 dB                            36.8 %
+    A (4 GHz), closed only     0 dBsm                    53.05 dB                34.70 dB              25.56 dB                            38.0 %
+    A (4 GHz), closed only    10 dBsm                    63.05 dB                44.70 dB              35.56 dB                            38.1 %
+  counted: the CA-CFAR run on 200 noise maps, 12 fans side by side along range in each, angle and phases drawn anew (2400 fans); a row's own noise alone crosses in 0.01 % of cells
+  the fan's own points sit in one another's training cells: however strong it is, no more of them cross than the last lines show
+  -- the target at the fan's range (5 m, 2 m/s; closed form: the target on a cell, every angle and draw with its own training cells; 1500 draws; SNR is the table's) --
+                       row    fan RCS  training cells hold  threshold up         the target cell swings  Pd 0.9 needs      more    range  Pd at the lone targets need  Pd at 5 m
+              B (1.76 GHz)     no fan            -54.82 dB       0.00 dB                                     11.81 dB                                           0.900      1.000
+              B (1.76 GHz)   -20 dBsm            -38.01 dB       0.01 dB              -0.25 .. +0.24 dB      11.83 dB  +0.02 dB   99.9 %                        0.898      1.000
+              B (1.76 GHz)   -10 dBsm            -28.10 dB       0.10 dB              -0.81 .. +0.74 dB      11.96 dB  +0.15 dB   99.1 %                        0.884      1.000
+              B (1.76 GHz)     0 dBsm            -18.10 dB       1.33 dB              -2.86 .. +2.17 dB      13.64 dB  +1.82 dB   90.0 %                        0.743      1.000
+              B (1.76 GHz)    10 dBsm             -8.10 dB         never             -18.87 .. +5.61 dB         never     never    never                        0.328      0.514
+    A (4 GHz), closed only     no fan            -22.04 dB       0.43 dB                                     12.24 dB                                           0.900      1.000
+    A (4 GHz), closed only   -20 dBsm            -21.95 dB       0.44 dB              -0.22 .. +0.22 dB      12.25 dB  +0.01 dB   99.9 %                        0.899      1.000
+    A (4 GHz), closed only   -10 dBsm            -21.16 dB       0.54 dB              -0.73 .. +0.68 dB      12.34 dB  +0.10 dB   99.4 %                        0.890      1.000
+    A (4 GHz), closed only     0 dBsm            -16.90 dB       1.61 dB              -2.54 .. +1.98 dB      13.42 dB  +1.18 dB   93.4 %                        0.786      1.000
+    A (4 GHz), closed only    10 dBsm             -8.28 dB         never             -14.09 .. +5.15 dB         never     never    never                        0.166      0.382
+  training cells hold: their mean over angles and phases, against the target's cell; never: the fan in the training cells and in the cell keeps Pd under it at any SNR (both grow with the target)
+  row B, the CA-CFAR run on the same maps with the target put in beside every fan (2400 times), counted in the target's cell (sigma: of either road's own sampling):
+    fan at -10 dBsm,  11.81 dB: counted 0.8858 (sigma 0.0065), closed 0.8837 (sigma 0.0013); +0.0021
+    fan at -10 dBsm,  11.96 dB: counted 0.8992 (sigma 0.0061), closed 0.9000 (sigma 0.0012); -0.0008
+    fan at  10 dBsm,  11.81 dB: counted 0.3546 (sigma 0.0098), closed 0.3278 (sigma 0.0096); +0.0268
+  other fans (at -10 dBsm; closed form; the rows past the blade counts take one angle in 3):
+                              r/min           fastest point, row B  points over the threshold: B        A  the target needs more: B         A
+                  3 blades    176.4       11.46 m/s = 29.59 rows                        43.5 %   38.2 %                  +0.16 dB  +0.11 dB
+                  5 blades    176.4       11.46 m/s = 29.59 rows                        21.3 %   33.8 %                  +0.15 dB  +0.11 dB
+           tip at 16.3 m/s    235.1       15.27 m/s = 39.44 rows                        25.4 %   29.0 %                  +0.07 dB  +0.06 dB
+           tip at 20.3 m/s    293.5       19.07 m/s = 49.24 rows                        22.4 %   22.3 %                  +0.06 dB  +0.05 dB
+       8 points on a blade    176.4       11.46 m/s = 29.59 rows                        48.3 %   72.6 %                  +0.23 dB  +0.15 dB
+      16 points on a blade    176.4       11.46 m/s = 29.59 rows                        31.6 %   37.1 %                  +0.15 dB  +0.11 dB
+      32 points on a blade    176.4       11.46 m/s = 29.59 rows                        31.5 %   38.2 %                  +0.11 dB  +0.09 dB
+  a tip faster than the unambiguous velocity comes back in from the other side: the fan still covers the whole axis
+  -- a curtain: the windblown spectrum of clutter.windblown_icm on the velocity axis (measured outdoors on vegetation; indoors its lowest winds are an upper bound; closed form only) --
+        wind  steady over swaying   swaying  its velocity scale  of it, past half a velocity cell  past the target  rows hold of the whole echo, B: zero     row 3     row 5    A: zero     row 3     row 5
+     0.5 m/s             +4.59 dB    25.8 %            4.9 cm/s                             1.9 %        -178.9 dB                              -0.04 dB  -49.3 dB  -64.2 dB   -0.04 dB  -49.4 dB  -64.3 dB
+     1.0 m/s             -0.08 dB    50.4 %            8.0 cm/s                             8.9 %        -108.4 dB                              -0.20 dB  -41.7 dB  -58.9 dB   -0.19 dB  -41.8 dB  -58.9 dB
+     2.0 m/s             -4.74 dB    74.9 %           11.2 cm/s                            17.7 %         -77.8 dB                              -0.50 dB  -33.5 dB  -55.3 dB   -0.49 dB  -33.7 dB  -55.4 dB
+     5.0 m/s            -10.91 dB    92.5 %           15.3 cm/s                            28.3 %         -56.6 dB                              -0.98 dB  -25.9 dB  -46.9 dB   -0.97 dB  -26.1 dB  -47.2 dB
+  velocity scale: 1 / beta, the swaying part falls by e over it (the entry's own table: 20.59, 12.48, 8.96, 6.52 s/m); row 3: the first the detector does not leave out as the zero ridge; row 5: the target's (2 m/s)
+  a curtain is its steady part on the zero row (example 01 section 10's still reflector) and a swaying part within a row or two of it: to read as the target does in a row, it has to be stronger than the target by what that row holds less
+  one road only: row A throughout (step 5 is its report on a list of targets); what turning costs and the circle; the other fans; the curtain; row C is not done
