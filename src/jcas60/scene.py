@@ -47,8 +47,12 @@ Step 2 -- a person as several scatterers: section 8 is :mod:`jcas60.body`'s
 (its own module: the layout of the points, their values on each row's map,
 detection on both roads).
 
-What is still to come (a wall's reflection, moving clutter, row A on the
-same scene) comes as further sections.
+Step 3 -- a wall beside the target, the floor, a wall behind it: section 9
+is :mod:`jcas60.multipath`'s (the mirror image as a second target, and as
+fading where the map cannot tell the two apart).
+
+What is still to come (moving clutter, row A on the same scene) comes as
+further sections.
 """
 from __future__ import annotations
 
@@ -64,6 +68,7 @@ from . import body
 from . import budget as B
 from . import config
 from . import fmcw_row as A
+from . import multipath
 from . import regulatory as R
 from . import sources as S
 from . import table as T
@@ -858,7 +863,7 @@ def build() -> dict:
     need = B.cfar_snr_required(s, pfa)
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
-            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need)}
+            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need)}
 
 
 def _snr(x) -> str:
@@ -1050,4 +1055,6 @@ def render(t: dict | None = None) -> str:
     w("  fold right: out to that share of the range the target is detected to on the maps of its own kind")
     w("")
     L.extend(body.render(t["body"]))
+    w("")
+    L.extend(multipath.render(t["multipath"]))
     return "\n".join(L) + "\n"

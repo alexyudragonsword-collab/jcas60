@@ -30,9 +30,18 @@ Step 2, a person as several scatterers:
    person's own parts do to the CA-CFAR's training cells, and what
    detection then needs (closed form, and the CA-CFAR run on noise maps).
 
+Step 3, a plane near the target:
+
+9. A smooth wall beside the target as a mirror: the image as a second
+   target where the map tells the two apart, and the target's cell fading
+   where it does not (closed form and waveform; closed form, and the
+   CA-CFAR run on noise maps); the wall's distance, the target's range,
+   the wall's material and the antenna's pattern; the floor; a wall facing
+   the radar (its own echo, and the target's image behind it).
+
     python examples/04_scene.py
 
-Under four minutes.  ``tools/example_drift.py`` compares the output with
+Under five minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys

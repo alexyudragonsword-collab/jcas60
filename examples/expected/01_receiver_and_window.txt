@@ -186,6 +186,10 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
     moving 2 m/s        +0.16                   -28.8 /  -28.6 dB                   -50.5 /  -50.3 dB                   -69.6 /  -69.4 dB                   -88.3 /  -88.1 dB
   a static path sits on a bin and the window's nulls fall on every other bin: past the main lobe it leaves the arithmetic's rounding; a mover is off its bin and leaves the window's sidelobes
   a static reflector 40 dB over the target, at 3 m (-45.2 dBm): linear receiver and ideal LO, the target's SNR is 29.15 dB (alone: 29.19 dB); with the shared LO's phase noise (residue -36.8 dBc at that delay) the floor rises 0.23 dB closed / 0.28 dB simulated
+  the simulated figure is one floor reading less another: the same two readings with no reflector there give 0.103 dB, so it reads 0.179 dB more with the reflector than without
+  that reflector has no source and is more than a smooth wall gives: a perfect mirror facing the radar at 3 m is 33.4 dB over the target.  A wall facing the radar 6 m out, behind the target (jcas60.multipath; example 04 section 9):
+      plasterboard, TE: +15.17 dB over the target (+8.37 dBsm at its own range), -70.0 dBm; residue -35.1 dBc; the floor rises 0.001 dB closed / 0.128 dB simulated (0.126 dB with no wall: +0.001 dB)
+                mirror: +27.34 dB over the target (+20.53 dBsm at its own range), -57.8 dBm; residue -35.1 dBc; the floor rises 0.019 dB closed / 0.143 dB simulated (0.126 dB with no wall: +0.016 dB)
 
 == 11. a waveform made for sensing in the TRN field's place (jcas60.sensing_waveform; the entry ieee80211bf.dmg_monostatic_ppdu allows one on four conditions) ==
   one period: +Ga_N +Gb_N +Ga_N -Gb_N +Ga_N +Gb_N -Ga_N +Gb_N (1024 chips); 4 guard blocks at each end, every block between them correlated

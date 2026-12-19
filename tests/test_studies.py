@@ -387,6 +387,13 @@ def test_what_a_strong_target_leaves_in_doppler_and_a_static_reflector(st):
     cl = sec["clutter"]
     assert abs(cl["rise_sim_db"] - cl["rise_closed_db"]) < 0.2 and cl["rise_closed_db"] == pytest.approx(0.23, abs=0.006)
     assert abs(cl["snr_linear_db"] - cl["snr_alone_db"]) < 0.1                     # an ideal LO: the reflector costs the mover nothing
+    # the simulated rise is one floor reading less another; the same two readings without the reflector say how fine it reads
+    assert 0.0 < cl["rise_sim_alone_db"] < 0.15 and abs(cl["rise_sim_db"] - cl["rise_sim_alone_db"] - cl["rise_closed_db"]) < 0.08
+    assert cl["mirror_there_db"] == pytest.approx(33.4, abs=0.1) and cl["mirror_there_db"] < cl["over_target_db"]     # no smooth wall there is that strong
+    walls = sec["walls"]                                                           # a wall facing the radar instead (jcas60.multipath)
+    assert [q["label"] for q in walls] == ["plasterboard, TE", "mirror"] and walls[0]["over_target_db"] == pytest.approx(15.17, abs=0.01)
+    for q in walls:
+        assert q["rise_closed_db"] < 0.02 and abs(q["rise_sim_db"] - q["rise_sim_alone_db"] - q["rise_closed_db"]) < 0.01
 
 
 # ----------------------------------------------------------------------------- 11. a waveform made for sensing
