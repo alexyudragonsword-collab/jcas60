@@ -383,6 +383,104 @@ def test_the_walk_tells_the_folds_apart_so_the_lcef_can(sc):
     assert all(0.4 < x <= 1.0 for r in d["rows"] for x in r["range_fold_right"]) and tc["range_fold_right"][0] == 1.0
 
 
+# ----------------------------------------------------------------------------- 7. every row by its own velocity
+def test_the_keystone_map_is_the_one_row_reading_on_every_row(sc):
+    """``Simulator.keystone`` against the reading sections 5-6 stand on (``Options.window_walk_mps`` with one row's rate,
+    then ``fold_maps``): on that row the two are one number, with noise in the frame and a target.  Fold 0 on the
+    zero-Doppler row is the table's map; keeping the spectrum moves nothing else."""
+    s = sc["setup"]
+    sim = W.Simulator(s)
+    g = B.geometry(s, "monostatic")
+    m = int(s.n_packets.value)
+    ks = [-2, -1, 0, 1]
+    lags = tuple(range(200, 260, 7))
+    paths = [W.Path(-60.0, g.delay_s, g.path_rate(30.0))]
+    plain = sim.frame(paths, W.Options(seed=5))
+    for row in (0, 19, 40):
+        rate = scene.row_rate_mps(s, (row - m // 2) / (m * s.interval_s.value))
+        fr = sim.frame(paths, W.Options(seed=5, keep_spectrum=True, window_lags=lags, window_walk_mps=scene.map_rates_mps(s, ks, rate)))
+        assert fr.spectrum.shape == (m, sim.n) and np.array_equal(fr.cir, plain.cir) and np.array_equal(fr.rd, plain.rd)
+        want = scene.fold_maps(sim, fr.windows, ks)[:, row, :]
+        got = sim.keystone(fr.spectrum, ks, [row], lags)[:, 0, :]
+        assert np.abs(got - want).max() < 1e-9 * np.abs(want).max(), row
+        other = sim.keystone(fr.spectrum, ks, [(row + 9) % m], lags)[:, 0, :]          # another row is another reading
+        assert np.abs(other - want).max() > 1e-3 * np.abs(want).max()
+    whole = sim.keystone(fr.spectrum, [0])
+    assert whole.shape == (1, m, sim.lags.size)
+    assert np.abs(whole[0, m // 2] - fr.rd[m // 2]).max() < 1e-9 * np.abs(fr.rd[m // 2]).max()
+    assert plain.spectrum is None
+    # a bistatic frame is turned back packet by packet by the direct path's phase: the kept spectrum with it
+    direct = [W.Path(-40.0, 0.0, 0.0)] + paths
+    bi = sim.frame(direct, W.Options(seed=5, keep_spectrum=True, random_packet_phase=True, reference_lag=0))
+    row = sim.keystone(bi.spectrum, [0], [m // 2])[0, 0]
+    assert np.abs(row - bi.rd[m // 2]).max() < 1e-9 * np.abs(bi.rd[m // 2]).max()
+
+
+def test_a_target_on_the_keystone_maps_by_two_roads(sc):
+    """Law 4, section 7's levels: the closed form with every row re-aligned by its own velocity against the waveform's
+    keystone maps, 12 cells and the cell one fold either side of each.  What comes back over whole folds is the walk of
+    the row's own velocity -- most at the map's edge, nothing where the target sits on a slow row."""
+    k = sc["keystone"]
+    edge = sc["aligned"]["row_walk_db"]
+    for fl in k["fields"]:
+        for r in fl["rows"]:
+            assert r["same_cell"], (fl["name"], r["velocity_mps"])
+            assert abs(r["own_sim_db"] - r["own_closed_db"]) < 0.02 and np.allclose(r["next_sim_db"], r["next_closed_db"], atol=0.02)
+            assert -0.005 < r["own_closed_db"] - r["folds_only_db"] < edge + 0.01
+            # the cell one fold along is as far off on either side: the edge's twin of section 5 (+0.04 dB) is gone
+            assert abs(r["next_closed_db"][0] - r["next_closed_db"][1]) < 0.1 and max(r["next_closed_db"]) < -0.6
+            assert r["largest_is_own"] and abs(r["largest"]["velocity_mps"] - r["velocity_mps"]) <= k["row_mps"]
+        at_edge = fl["rows"][2]
+        assert at_edge["own_closed_db"] - at_edge["folds_only_db"] == pytest.approx(edge, abs=0.01) and edge == pytest.approx(0.24, abs=0.01)
+        assert max(at_edge["next_folds_only_db"]) > -1.0 and abs(at_edge["next_folds_only_db"][0] - at_edge["next_folds_only_db"][1]) > 1.5
+    assert k["fields"][0]["rows"][0]["rows_computed"] == int(sc["setup"].n_packets.value) and k["fields"][1]["rows"][0]["rows_computed"] == 5
+
+
+def test_the_noise_does_not_know_it_was_re_aligned(sc):
+    """Every row read at its own shifts is still the same white noise: the keystone maps' floor is the table's map's, and
+    two folds' noise is as alike as section 6's closed form has it -- so the threshold costs what it cost there, and the
+    false alarms of the largest map fall between the same bounds."""
+    for r, r6 in zip(sc["keystone_maps"]["rows"], sc["maps"]["rows"]):
+        trn = "TRN" in r["row"]
+        assert r["cells"] == r6["cells"] and r["alike_closed"] == pytest.approx(r6["alike_closed"], abs=1e-9) and r["cost_db"] == pytest.approx(r6["cost_db"], abs=1e-6)
+        assert max(abs(x) for x in r["floors"]["maps_db"]) < (0.25 if trn else 0.1), (r["row"], r["floors"])
+        for got, want in zip(r["alike_sim"], r["alike_closed"]):
+            assert abs(got - want) < 3.0 * (1.0 - want * want) / math.sqrt(r["cells"]) + 0.002, (r["row"], got, want)
+        for q in r["alarms"]:
+            assert abs(q["one"] - q["one_closed"]) < 4.0 * math.sqrt(q["one_closed"])
+            assert q["lower"] - 4.0 * math.sqrt(q["lower"]) < q["largest"] < q["upper"] + 4.0 * math.sqrt(q["upper"]), (r["row"], q)
+
+
+def test_which_fold_on_the_keystone_maps_by_two_roads(sc):
+    """Law 4, section 7's decision: all four rows counted on noise re-aligned row by row -- the TRN field's too, which
+    section 6 had in closed form only.  The L-CEF rows agree with section 6's count, where another row's noise stood in."""
+    d, d6 = sc["keystone_maps"], sc["maps"]
+    for r, r6 in zip(d["rows"], d6["rows"]):
+        o = r6["own_row"]
+        assert r["same_cell"] and r["largest_is_own"] and abs(r["own_sim_db"] - r["own_db"]) < 0.02
+        assert np.allclose(r["response_sim_db"], r["response_closed_db"], atol=0.02)
+        assert [q["snr_db"] for q in r["needs"]] == [q["snr_db"] for q in o["needs"]] and r["snr_at_closed_db"] == o["snr_at_closed_db"]
+        assert -0.5 < r["snr_at_sim_db"] - r["snr_at_closed_db"] < 0.3, r["row"]
+        for q in r["rows"]:
+            if 0.002 < q["closed"] < 0.2:
+                assert abs(q["rate"] - q["closed"]) < 4.0 * math.sqrt(q["closed"] * (1.0 - q["closed"]) / r["cells"]) + 0.1 * q["closed"], (r["row"], q)
+        if o["snr_at_sim_db"] is not None:
+            assert abs(r["snr_at_sim_db"] - o["snr_at_sim_db"]) < 0.2, r["row"]
+    assert [round(r["needs"][0]["snr_db"], 2) for r in d["rows"]] == [17.30, 15.16, 14.77, 10.71]
+
+
+def test_the_keystone_maps_get_the_fold_right_further_out(sc):
+    """What re-aligning every row buys: the fold is right out to more of the detection range (the bistatic L-CEF row most:
+    its target sits near the fold's edge, where whole folds leave the next map nearly as good a fit), and the target's own
+    cell loses nothing against whole folds."""
+    d, d6 = sc["keystone_maps"]["rows"], sc["maps"]["rows"]
+    for r, r6 in zip(d, d6):
+        assert r["own_db"] > r6["own_db"] - 0.005 and r["range_after"] > r6["range_after"] - 1e-3 and r["range_slow"] == pytest.approx(r6["range_slow"], abs=1e-6)
+        assert all(x >= y - 1e-9 for x, y in zip(r["range_fold_right"], r6["range_fold_right"]))
+    assert [round(r["range_fold_right"][0], 2) for r in d] == [0.75, 0.85, 0.86, 1.0]
+    assert d[2]["range_fold_right"][0] - d6[2]["range_fold_right"][0] > 0.3
+
+
 def test_the_scenes_choices_are_one_assumed_entry(sc):
     e = S.entry(scene.KEY)
     assert e.source == "assumed" and "换了会动什么" in e.note
@@ -392,3 +490,5 @@ def test_the_scenes_choices_are_one_assumed_entry(sc):
     assert [q["p"] for q in sc["maps"]["rows"][0]["alarms"]] == list(S.raw(scene.KEY + "#false_alarm_at"))
     frames = S.raw(scene.KEY + "#map_noise_frames")
     assert [r["cells"] for r in sc["maps"]["rows"]] == [frames["lcef"] * 512, frames["trn"] * 1024] * 2
+    assert [r["cells"] for r in sc["keystone_maps"]["rows"]] == [r["cells"] for r in sc["maps"]["rows"]]
+    assert [r["velocity_mps"] for r in sc["keystone"]["fields"][1]["rows"]][3:] == list(S.raw(scene.KEY + "#fast_velocities_mps"))

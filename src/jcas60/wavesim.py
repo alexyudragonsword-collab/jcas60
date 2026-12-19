@@ -72,6 +72,8 @@ class Options:
     window_lags: tuple | None = None   # lags (samples) at which every correlation window's own sum is kept as well (``Frame.windows``)
     window_walk_mps: tuple | None = None   # with ``window_lags``: path rates [m/s]; the windows are kept once per rate, every packet read
     #                                        at those lags plus what a path growing at that rate has moved since the frame's middle
+    keep_spectrum: bool = False        # keep every packet's matched-filter output as its spectrum (``Frame.spectrum``): what
+    #                                    ``Simulator.keystone`` re-aligns row by row
 
 
 @dataclass
@@ -84,6 +86,7 @@ class Frame:
     mover_bin: float | None = None         # the (centred, fractional) Doppler bin the first moving path's rate puts it in
     windows: np.ndarray = field(default=None)   # with ``Options.window_lags``: (packets, correlation windows, those lags) complex;
     #                                             with ``Options.window_walk_mps`` as well: (rates, packets, windows, lags)
+    spectrum: np.ndarray = field(default=None)  # with ``Options.keep_spectrum``: (packets, samples of the buffer) complex
 
     @property
     def power(self) -> np.ndarray:
@@ -218,6 +221,52 @@ class Simulator:
         return np.array([z[(self.start + w0) * self.osr + np.arange(len(ref))[None, :] * self.osr + lags[:, None]] @ np.conj(ref) / len(ref)
                          for w0, ref in self.field.windows])
 
+    def keystone(self, spectrum: np.ndarray, folds=(0,), rows=None, lags=None) -> np.ndarray:
+        """(folds, rows, lags): the range-Doppler map with every Doppler row re-aligned by its own velocity -- from
+        ``Frame.spectrum``, the packets' matched-filter outputs.
+
+        A cell of fold k on the row of Doppler f stands for a path whose length grows at -lambda (f + k / T), T the
+        packets' spacing (k counts whole turns of the carrier a packet: a velocity that many folds past the map's).
+        For that cell every packet is read where such a path has moved to since the middle of the frame (a phase ramp
+        across the packet's spectrum: any fraction of a sample), every correlation window is turned back by that
+        Doppler at the window's own time (folded into the reference), and the packets are put through the map's own
+        Doppler transform, of which that row is kept.  The five maps of five folds are then one longer velocity axis,
+        each of its cells aligned by its own velocity (a keystone transform, with the fold as well).
+
+        ``rows``: the (centred) Doppler rows wanted, default all; ``lags``: in samples, default the map's.  A row and a
+        fold cost one transform of the buffer each."""
+        s = self.s
+        m = spectrum.shape[0]
+        interval = s.interval_s.value
+        rows = np.arange(m) if rows is None else np.asarray(rows, dtype=int)
+        lags = self.lags if lags is None else np.asarray(lags, dtype=int)
+        doppler = _rd.doppler_fft(np.eye(m, dtype=complex), s.doppler_window, 1)         # (rows, packets): the map's own transform
+        band = np.flatnonzero(self.rx)                                                   # where the matched filter passes anything
+        freq = self.freq[band]
+        kept = spectrum[:, band]
+        starts = np.array([w0 for w0, _ in self.field.windows], dtype=float)
+        t_w = (starts - starts[0]) / s.chip_rate_hz.value                                # each window's time in the packet
+        out = np.empty((len(folds), rows.size, lags.size), dtype=complex)
+        for a, i in enumerate(rows):
+            weighted = doppler[i][:, None] * kept                                        # the row's transform, packet by packet
+            for h, k in enumerate(folds):
+                f_cell = (i - m // 2) / (m * interval) + k / interval
+                later = -s.wavelength_m * f_cell * interval / C0                         # how much later each next packet is read [s]
+                step = np.exp(2j * np.pi * freq * later)
+                acc = weighted[m - 1].copy()                                             # sum over the packets of weighted[p] step^p
+                for p in range(m - 2, -1, -1):
+                    acc *= step
+                    acc += weighted[p]
+                acc *= np.exp(2j * np.pi * freq * (later * -(m - 1) / 2.0))              # ... counted from the frame's middle
+                tmpl = np.zeros(self.n, dtype=complex)
+                for (w0, ref), tw in zip(self.field.windows, t_w):
+                    tmpl[(self.start + w0) * self.osr: (self.start + w0 + len(ref)) * self.osr: self.osr] += (
+                        np.asarray(ref) * (np.exp(2j * np.pi * f_cell * tw) / (len(ref) * len(self.field.windows))))
+                full = np.zeros(self.n, dtype=complex)
+                full[band] = acc * np.conj(np.fft.fft(tmpl))[band]
+                out[h, a] = np.fft.ifft(full)[lags % self.n]
+        return out
+
     # ------------------------------------------------------------------ one frame
     def frame(self, paths: list[Path], opt: Options | None = None, frame_index: int = 0) -> Frame:
         s, opt = self.s, opt or Options()
@@ -238,6 +287,7 @@ class Simulator:
             walks = [float(r) for r in opt.window_walk_mps]
             wins = np.empty((len(walks),) + wins.shape, dtype=complex)
         t_mid = (m - 1) / 2.0 * s.interval_s.value
+        spec = np.empty((m, self.n), dtype=complex) if opt.keep_spectrum else None
         full_scale = None
         errors = []
         seg = slice(self.start * self.osr, (self.start + self.field.chips.size) * self.osr)
@@ -278,6 +328,8 @@ class Simulator:
                 errors.append(yq[seg] - y[seg])
                 y = yq
             cir[k] = self.correlate(y)
+            if spec is not None:
+                spec[k] = np.fft.fft(y) * self.rx
             if walks is not None:
                 for h, rate in enumerate(walks):
                     wins[h, k] = self.correlate_windows(y, opt.window_lags, rate * (t_k - t_mid) / C0)
@@ -288,7 +340,9 @@ class Simulator:
             cir = cir * np.exp(-1j * np.angle(ref))[:, None]
             if wins is not None:
                 wins = wins * np.exp(-1j * np.angle(ref))[:, None, None]       # (packets, windows, lags) last: the rates' axis leads
-        out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo, windows=wins)
+            if spec is not None:
+                spec = spec * np.exp(-1j * np.angle(ref))[:, None]
+        out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo, windows=wins, spectrum=spec)
         moving = [p for p in paths if p.path_rate_mps]
         if moving and m > 1:
             out.mover_bin = self.doppler_bin(moving[0].path_rate_mps, m)

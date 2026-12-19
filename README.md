@@ -10,7 +10,7 @@ python examples/00_comparison_table.py     # 对照表，约 70 s
 python examples/01_receiver_and_window.py  # 表引出的十一个问题：限幅器、增益档、窗外的目标、快目标、粗 ADC、泄漏的时延、同一个本振、双站的频偏、距离窗、第二个目标、为感知设计的 TRN 波形，再加 #59 之后的三节（实测曲线拟合的膝部、TRN 子字段的两种长度、双站行所排的测量交换与旁边的两种排法），约 170 s
 python examples/02_transmit_array.py       # 里程碑 1 第一步：N 个发射单元（λ/2 封装天线的 3.5 dBi）——EIRP 与回退、波束与方向数、扫一遍的空口时间、波束偏斜、单站的泄漏、单元增益的灵敏度，约 45 s
 python examples/03_receive_array.py        # 里程碑 1 第二步：N 条接收链——三种花法在两种法规读法下的 SNR、合成与测角、泄漏进每条链、对泄漏置零（一条与两条泄漏路径、置零后的测角、训练格里的目标）、链间失配与测角、单元增益的灵敏度，约 210 s
-python examples/04_scene.py                # 里程碑 2（场景）第 1 步：速度模糊——各行的不模糊速度、快目标在图上丢多少、TRN 场上包内判折了几次、两种包间隔的子帧、按折叠数对齐各包、各折叠假设的图上探测，约 90 s
+python examples/04_scene.py                # 里程碑 2（场景）第 1 步：速度模糊——各行的不模糊速度、快目标在图上丢多少、TRN 场上包内判折了几次、两种包间隔的子帧、按折叠数对齐各包、各折叠假设的图上探测、各行按自己速度对齐的整张图，约 165 s
 pytest && ruff check src tests tools examples
 ```
 
@@ -32,7 +32,7 @@ pytest && ruff check src tests tools examples
 上表是单站（一台设备自发自收）。双站的行（两台设备，一发一收）按 spec_sources 里 802.11bf 条目的一次测量交换排：64 个带 TRN 场的 BRP 帧隔 SIFS 连发、对方回一个，空口时间 7.36 %，SNR 与单站相同，速度分辨 1.19 m/s（单站 0.39 m/s）——包不能拉开，一帧的探测只有 2.40 ms。
 
 - 它是 [mmw60_trx](https://github.com/alexyudragonsword-collab/mmw60_trx)（通信链路）与 [fmcw_radar](https://github.com/alexyudragonsword-collab/fmcw_radar)（FMCW 雷达）的姊妹库；外部的数只从 [spec_sources](https://github.com/alexyudragonsword-collab/spec_sources) 进来，三者按完整 SHA vendor 在 `src/jcas60/vendor/`。
-里程碑 2（场景）在做，第 1 步是速度模糊：B 行不模糊到 ±12.39 m/s，更快的目标折叠回来；在 TRN 场上包内就能判它折了几次（判错 1 % 要 17.89 dB，探测要 11.82 dB）；两种包间隔的子帧不模糊到 ±49.57 m/s。按折叠数把各包对齐、每个折叠假设各出一张图：快目标在自己那张图上把走动与包内转动拿回来（TRN 场 30 / 50 m/s 回来 2.37 / 7.49 dB），代价是搜 5 张图、所有目标的门限高 0.39–0.57 dB；L-CEF 靠各折叠走动不同也判得出折了几次（B 行判错 1 % 要 20.05 dB）。结论在 `cairn/scene.md`。
+里程碑 2（场景）在做，第 1 步是速度模糊：B 行不模糊到 ±12.39 m/s，更快的目标折叠回来；在 TRN 场上包内就能判它折了几次（判错 1 % 要 17.89 dB，探测要 11.82 dB）；两种包间隔的子帧不模糊到 ±49.57 m/s。按折叠数把各包对齐、每个折叠假设各出一张图：快目标在自己那张图上把走动与包内转动拿回来（TRN 场 30 / 50 m/s 回来 2.37 / 7.49 dB），代价是搜 5 张图、所有目标的门限高 0.39–0.57 dB；L-CEF 靠各折叠走动不同也判得出折了几次（B 行判错 1 % 要 20.05 dB）。每一行再按自己的速度对齐（keystone）：门限代价不变，判错 1 % 降到 17.30 dB，判对折叠数的范围从探测距离的 64 % 到 75 %（C 行 51 % → 86 %）。结论在 `cairn/scene.md`。
 
 - 规则在 `AGENTS.md`，没做的在 `ROADMAP.md`，每轮的数字在 `cairn/LOG.md`。
 - 上游的检出放在 `/home/user/<库>` 或用 `JCAS60_SIBLING_<库>` 指路后：`python tools/vendor_check.py --strict`、`python tools/upstream_report.py check --strict`、`python tools/fingerprint.py check`。
