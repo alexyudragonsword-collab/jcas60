@@ -69,6 +69,7 @@ class Options:
     noise_seed: int | None = None      # a stream of its own for the thermal noise and the dither (default: the one stream of
     #                                    ``seed``): the chains of a receive array share the LO's phase noise and nothing else
     n_packets: int | None = None       # default: the setup's
+    window_lags: tuple | None = None   # lags (samples) at which every correlation window's own sum is kept as well (``Frame.windows``)
 
 
 @dataclass
@@ -79,6 +80,7 @@ class Frame:
     rd: np.ndarray = field(default=None)   # (Doppler bins centred, lags) complex
     quant: dict = field(default=None)      # with the ADC on: its error over the field, split (see ``Simulator.frame``)
     mover_bin: float | None = None         # the (centred, fractional) Doppler bin the first moving path's rate puts it in
+    windows: np.ndarray = field(default=None)   # with ``Options.window_lags``: (packets, correlation windows, those lags) complex
 
     @property
     def power(self) -> np.ndarray:
@@ -199,6 +201,15 @@ class Simulator:
         z = np.fft.ifft(zf)
         return sum(z[idx] @ ref for idx, ref in self._idx) / self._norm
 
+    def correlate_windows(self, y: np.ndarray, lags) -> np.ndarray:
+        """Each correlation window's own sum at ``lags`` (samples), divided by its own length: (windows, lags).  Over
+        windows of one length their mean is ``correlate``'s value at that lag.  What turns inside a packet -- a fast
+        target's carrier -- shows as a phase from one window to the next, which the summed correlation only loses."""
+        z = np.fft.ifft(np.fft.fft(y) * self.rx)
+        lags = np.asarray(lags, dtype=int)
+        return np.array([z[(self.start + w0) * self.osr + np.arange(len(ref))[None, :] * self.osr + lags[:, None]] @ np.conj(ref) / len(ref)
+                         for w0, ref in self.field.windows])
+
     # ------------------------------------------------------------------ one frame
     def frame(self, paths: list[Path], opt: Options | None = None, frame_index: int = 0) -> Frame:
         s, opt = self.s, opt or Options()
@@ -211,6 +222,7 @@ class Simulator:
             raise NotImplementedError("the LO phase noise is synthesised at the ADC's rate only")
         scale = 1.0 / math.sqrt(self.tx_power)                                           # the field at unit mean power
         cir = np.empty((m, self.lags.size), dtype=complex)
+        wins = None if opt.window_lags is None else np.empty((m, len(self.field.windows), len(opt.window_lags)), dtype=complex)
         full_scale = None
         errors = []
         seg = slice(self.start * self.osr, (self.start + self.field.chips.size) * self.osr)
@@ -251,10 +263,14 @@ class Simulator:
                 errors.append(yq[seg] - y[seg])
                 y = yq
             cir[k] = self.correlate(y)
+            if wins is not None:
+                wins[k] = self.correlate_windows(y, opt.window_lags)
         if opt.reference_lag is not None:
             ref = cir[:, opt.reference_lag - self.lag_lo]
             cir = cir * np.exp(-1j * np.angle(ref))[:, None]
-        out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo)
+            if wins is not None:
+                wins = wins * np.exp(-1j * np.angle(ref))[:, None, None]
+        out = Frame(cir=cir, lags_per_chip=self.osr, lag0=-self.lag_lo, windows=wins)
         moving = [p for p in paths if p.path_rate_mps]
         if moving and m > 1:
             out.mover_bin = self.doppler_bin(moving[0].path_rate_mps, m)

@@ -131,6 +131,12 @@ def record() -> dict:
     for k in sorted(k for k in rx if k != "setup"):
         _flat(f"rxarray.{k}", rx[k], out)
     _flat("rxarray.text", hashlib.sha256(rxarray.render(rx).encode()).hexdigest(), out)
+    # the scene (milestone 2; example 04)
+    from jcas60 import scene
+    sc = scene.build()
+    for k in sorted(k for k in sc if k != "setup"):
+        _flat(f"scene.{k}", sc[k], out)
+    _flat("scene.text", hashlib.sha256(scene.render(sc).encode()).hexdigest(), out)
     return out
 
 
