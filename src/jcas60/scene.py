@@ -55,7 +55,10 @@ Step 4 -- clutter that moves: section 10 is :mod:`jcas60.clutter`'s (a
 ceiling fan over the line of sight -- where it lands, whether it is taken
 for targets, what it costs the target beside it -- and a curtain).
 
-What is still to come (row A on the same scene) comes as a further section.
+Step 5 -- row A on the same scenes: section 11 is :mod:`jcas60.row_a_scene`'s
+(sections 8-10's scenes as lists of steady targets, fmcw_radar's own report
+on each beside this library's map of row A -- and what that report does not
+say: a threshold with the scene in the training cells).
 """
 from __future__ import annotations
 
@@ -74,6 +77,7 @@ from . import config
 from . import fmcw_row as A
 from . import multipath
 from . import regulatory as R
+from . import row_a_scene
 from . import sources as S
 from . import table as T
 from . import wavesim as W
@@ -868,7 +872,7 @@ def build() -> dict:
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
             "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need),
-            "clutter": clutter.build(s, bench, pfa, need)}
+            "clutter": clutter.build(s, bench, pfa, need), "row_a": row_a_scene.build(s)}
 
 
 def _snr(x) -> str:
@@ -1064,4 +1068,6 @@ def render(t: dict | None = None) -> str:
     L.extend(multipath.render(t["multipath"]))
     w("")
     L.extend(clutter.render(t["clutter"]))
+    w("")
+    L.extend(row_a_scene.render(t["row_a"]))
     return "\n".join(L) + "\n"
