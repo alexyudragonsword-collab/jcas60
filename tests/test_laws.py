@@ -76,6 +76,7 @@ ALLOWED = {
     "arrays.py": {4001},                                         # the band integral's grid
     "scene.py": set(),
     "body.py": set(), "multipath.py": set(),
+    "clutter.py": {360},                                         # degrees in a turn
     "__init__.py": set(),
 }
 

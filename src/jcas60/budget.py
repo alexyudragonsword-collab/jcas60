@@ -90,6 +90,22 @@ def pulse(tau_chips, alpha: float, name: str | None = None):
     return h.reshape(tau.shape)
 
 
+def pulse_nodes(alpha: float, name: str | None = None):
+    """``pulse`` with a range window as the sum it is: (f, w) with pulse(tau) = sum w cos(2 pi f tau) -- the same
+    trapezoid over the same frequencies, its two halves folded onto f >= 0 (the spectrum is even).  For sums over many
+    paths, lags and packets at once.  None without a window: ``pulse`` is then the closed form."""
+    if name in (None, "rect"):
+        return None
+    f = np.linspace(-1.0, 1.0, 4001)
+    g = rc_spectrum(f, alpha) * range_window_gain(f, alpha, name)
+    w = g * (f[1] - f[0])
+    w[0], w[-1] = w[0] / 2.0, w[-1] / 2.0
+    w, mid = w / np.trapezoid(g, f), f.size // 2
+    folded = w[mid:].copy()
+    folded[1:] += w[:mid][::-1]
+    return f[mid:], folded
+
+
 def noise_pulse(tau_chips, alpha: float, name: str | None = None):
     """How alike the correlator's noise is at two lags ``tau_chips`` apart, 1 at zero: the noise goes through the
     receive side only -- sqrt(RC) and the range window -- so its correlation is Int RC(f) W(f)^2 cos(2 pi f tau) df /
@@ -302,13 +318,13 @@ def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ri
     return float(_ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean())
 
 
-def cfar_pd_cells(cell, stats: dict, ring=0.0) -> np.ndarray:
+def cfar_pd_cells(cell, stats: dict, ring=0.0, n: int = 400) -> np.ndarray:
     """``cfar_pd_on_a_steady_level`` for cells whose steady power is given outright (one value each, over a cell's
     noise), under a threshold whose training cells hold ``ring`` on the mean beside their noise -- everything steady
     there, the target's own skirts included: nothing is added to it here.  The same tail of the same non-central
-    chi-square, averaged over the training cells' Gamma; one probability per cell."""
+    chi-square, averaged over the training cells' Gamma (at ``n`` equally likely values of it); one probability per
+    cell."""
     alpha, c, shape = stats["threshold_factor"], stats["cut_correlation"], stats["n_train_eff"]
-    n = 400
     g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)
     cell = np.atleast_1d(np.asarray(cell, dtype=float))
     ring = np.broadcast_to(np.asarray(ring, dtype=float), cell.shape)

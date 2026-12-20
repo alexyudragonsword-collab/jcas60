@@ -117,6 +117,7 @@ class Placed:
     delay_s: float          # on the receiver's lag axis, at the frame's first packet
     path_rate_mps: float    # d(path length)/dt
     weight: float           # its echo over that of the whole RCS at the torso's place
+    path_accel_mps2: float = 0.0    # d2(path length)/dt2, constant over the frame (the rate above is then the first packet's)
 
 
 def place(g: B.Geometry, pts: list, radar_height_m: float) -> list:
@@ -149,11 +150,13 @@ class Grid:
     cells_per_s: float      # range cells per second of delay (the ay rows: the chip rate; row A: its sweep)
     pad: int                # the CFAR's cells per range cell
     pulse: Callable         # along range: amplitude at so many range cells from the point, 1 at none
+    nodes: tuple | None = None    # the pulse as a sum, where it is one: (f, w) with pulse(x) = sum w cos(2 pi f x)
 
 
 def grid_ay(s) -> Grid:
     """The ay rows' map (of ``s``: the bistatic rows hand in their own set-up)."""
-    return Grid("ay", s.wavelength_m, s.interval_s.value, B._window(s), s.chip_rate_hz.value, 1, lambda tau: B.pulse(tau, s.rolloff.value, s.range_window))
+    return Grid("ay", s.wavelength_m, s.interval_s.value, B._window(s), s.chip_rate_hz.value, 1, lambda tau: B.pulse(tau, s.rolloff.value, s.range_window),
+                B.pulse_nodes(s.rolloff.value, s.range_window))
 
 
 def _samples_a() -> int:
@@ -173,7 +176,7 @@ def grid_a() -> Grid:
         x = np.asarray(x, dtype=float)
         return ((w[None, :] * np.cos(2.0 * np.pi * x.reshape(-1, 1) * k[None, :] / n)).sum(axis=1) / w.sum()).reshape(x.shape)
     return Grid("A", C0 / (g("radar.center_ghz") * 1e9), (g("radar.chirp_us") + g("radar.idle_us")) / 1e6, _window(g("radar.doppler_window"), int(g("radar.n_chirps"))),
-                C0 / (2.0 * g("radar.range_res_rect_m")), int(g("cfar.range_pad")), pulse)
+                C0 / (2.0 * g("radar.range_res_rect_m")), int(g("cfar.range_pad")), pulse, (k / n, w / w.sum()))
 
 
 def cfar_a(pfa: float) -> tuple:
@@ -190,6 +193,10 @@ def where(grid: Grid, p: Placed) -> tuple:
     """(Doppler row, range cell) of a point in the middle of the frame: the row centred as the maps are (receding is
     under the middle one), both fractional."""
     m = grid.window.size
+    if p.path_accel_mps2:                           # its rate and its place in the middle of the frame
+        t_mid = (m - 1) / 2.0 * grid.interval_s
+        return (m // 2 - (p.path_rate_mps + p.path_accel_mps2 * t_mid) / grid.wavelength_m * m * grid.interval_s,
+                (p.delay_s + (p.path_rate_mps + p.path_accel_mps2 * t_mid / 2.0) * t_mid / C0) * grid.cells_per_s)
     return (m // 2 - p.path_rate_mps / grid.wavelength_m * m * grid.interval_s,
             (p.delay_s + p.path_rate_mps * (m - 1) / 2.0 * grid.interval_s / C0) * grid.cells_per_s)
 
@@ -198,8 +205,32 @@ def slow_time(grid: Grid, p: Placed, cells) -> np.ndarray:
     """(range cells, packets) complex: a unit point's value at those range cells in every packet -- the pulse at that
     packet's delay, turning at the point's Doppler.  The carrier phase at the frame's start is left out."""
     t = np.arange(grid.window.size) * grid.interval_s
+    if p.path_accel_mps2:                           # the path's length in every packet, its rate changing
+        moved = (p.path_rate_mps + p.path_accel_mps2 * t / 2.0) * t
+        d = (p.delay_s + moved / C0) * grid.cells_per_s
+        return np.array([grid.pulse(d - c) for c in np.asarray(cells, dtype=float)]) * np.exp(-2j * np.pi * moved / grid.wavelength_m)[None, :]
     d = (p.delay_s + p.path_rate_mps * t / C0) * grid.cells_per_s
     return np.array([grid.pulse(d - c) for c in np.asarray(cells, dtype=float)]) * np.exp(-2j * np.pi * p.path_rate_mps * t / grid.wavelength_m)[None, :]
+
+
+def moved(grid: Grid, p: Placed) -> np.ndarray:
+    """(packets,): how much longer a point's path is in every packet than in the first."""
+    t = np.arange(grid.window.size) * grid.interval_s
+    return (p.path_rate_mps + p.path_accel_mps2 * t / 2.0) * t
+
+
+def slow_times(grid: Grid, delays_s, moved_m, cells) -> np.ndarray:
+    """:func:`slow_time` for many points at once, each given by its delay at the first packet and by how its path
+    lengthens over the packets ((points, packets): any motion): (points, range cells, packets).  The pulse is taken as
+    the sum it is (``grid.nodes``): the same numbers as :func:`slow_time`'s to rounding, at a fraction of the work."""
+    f, w = (x[grid.nodes[1] != 0.0] for x in grid.nodes)                             # the spectrum is zero past its roll-off
+    cells, moved_m = np.asarray(cells, dtype=float), np.asarray(moved_m, dtype=float)
+    back = w[:, None] * np.exp(-2j * np.pi * f[:, None] * cells[None, :])                                  # (nodes, cells)
+    out = np.empty((moved_m.shape[0], cells.size, moved_m.shape[1]), dtype=complex)
+    for n, (delay, path) in enumerate(zip(delays_s, moved_m)):
+        d = (delay + path / C0) * grid.cells_per_s
+        out[n] = ((np.exp(2j * np.pi * d[:, None] * f[None, :]) @ back).real * np.exp(-2j * np.pi * path / grid.wavelength_m)[:, None]).T
+    return out
 
 
 def _kernel(grid: Grid, rows) -> np.ndarray:
@@ -243,7 +274,7 @@ def on_map(s, sim: W.Simulator, g: B.Geometry, placed: list, turn: np.ndarray) -
     cols, rows = lags - sim.lag_lo, np.arange(m)
 
     def frame(p, earlier_s=0.0):
-        return sim.frame([W.Path(0.0, p.delay_s - earlier_s, p.path_rate_mps)], W.Options(noise=False)).rd[:, cols]
+        return sim.frame([W.Path(0.0, p.delay_s - earlier_s, p.path_rate_mps, path_accel_mps2=p.path_accel_mps2)], W.Options(noise=False)).rd[:, cols]
     unit_c = [response(grid, p, rows, lags / osr) for p in placed]
     unit_w = [frame(p) for p in placed]                                                      # as the simulator has them, carrier phase and all
     ref_c, ref_w = float((np.abs(unit_c[TORSO]) ** 2).max()), float((np.abs(unit_w[TORSO]) ** 2).max())      # the one point is the torso's frame at the whole RCS
@@ -262,7 +293,7 @@ def on_map(s, sim: W.Simulator, g: B.Geometry, placed: list, turn: np.ndarray) -
     linear = turned = 0.0
     for k in range(int(cfg("check_draws"))):
         earlier = [float(np.angle(turn[k, n])) / (2.0 * np.pi * fc) for n in range(len(placed))]
-        together = sim.frame([W.Path(db(p.weight), p.delay_s - e, p.path_rate_mps) for p, e in zip(placed, earlier)], W.Options(noise=False)).rd[:, cols]
+        together = sim.frame([W.Path(db(p.weight), p.delay_s - e, p.path_rate_mps, path_accel_mps2=p.path_accel_mps2) for p, e in zip(placed, earlier)], W.Options(noise=False)).rd[:, cols]
         singles = sum(math.sqrt(p.weight) * frame(p, e) for p, e in zip(placed, earlier))
         top = float((np.abs(together) ** 2).max())
         linear = max(linear, float((np.abs(together - singles) ** 2).max()) / top)
