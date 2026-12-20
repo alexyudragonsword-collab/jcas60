@@ -302,6 +302,20 @@ def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ri
     return float(_ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean())
 
 
+def cfar_pd_cells(cell, stats: dict, ring=0.0) -> np.ndarray:
+    """``cfar_pd_on_a_steady_level`` for cells whose steady power is given outright (one value each, over a cell's
+    noise), under a threshold whose training cells hold ``ring`` on the mean beside their noise -- everything steady
+    there, the target's own skirts included: nothing is added to it here.  The same tail of the same non-central
+    chi-square, averaged over the training cells' Gamma; one probability per cell."""
+    alpha, c, shape = stats["threshold_factor"], stats["cut_correlation"], stats["n_train_eff"]
+    n = 400
+    g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)
+    cell = np.atleast_1d(np.asarray(cell, dtype=float))
+    ring = np.broadcast_to(np.asarray(ring, dtype=float), cell.shape)
+    rhs = (alpha * (ring[:, None] + (1.0 - c) * g[None, :]) + cell[:, None] * alpha * c / (1.0 - alpha * c)) / (1.0 - alpha * c)
+    return _ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean(axis=1)
+
+
 def pd_at(snr_db: float, pfa: float) -> float:
     return float(pd_swerling0(snr_db, pfa))
 

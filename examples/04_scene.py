@@ -21,9 +21,18 @@ Step 1, velocity ambiguity:
    transform, with the fold): sections 5 and 6 over again on those maps,
    the simulator's noise re-aligned row by row.
 
+Step 2, a person as several scatterers:
+
+8. The table's -10 dBsm shared out over head, torso and legs as a
+   measurement shares it, the legs moving as a walk moves them: where each
+   point lands on rows B, A and C, the strongest cell against one point of
+   the whole RCS (closed form and waveform), how it beats, what the
+   person's own parts do to the CA-CFAR's training cells, and what
+   detection then needs (closed form, and the CA-CFAR run on noise maps).
+
     python examples/04_scene.py
 
-About three minutes.  ``tools/example_drift.py`` compares the output with
+Under four minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys

@@ -191,3 +191,78 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
    C  ay L-CEF, bistatic    50 m/s, 1 fold        -0.42 dB        -0.15 dB  -0.04 dB                      98 %         97 %      98 %           98 %                                51 % ->  86 %                                45 % ->  77 %
      C  ay TRN, bistatic    50 m/s, 1 fold        -3.64 dB        -0.15 dB  -0.04 dB                      81 %         96 %      97 %           97 %                               100 % -> 100 %                                99 % -> 100 %
   fold right: out to that share of the range the target is detected to on the maps of its own kind
+
+== 8. a person as eight steady points -- head, torso, knee / ankle / toe of either leg (subject PA, 1.70 m; walking away at 1.1 m/s; torso at 5 m; radar 1 m up; the whole RCS the table's -10 dBsm) ==
+  shares of the echo (target_rcs.human_parts_share_abadpour2023_77g): head 8.1 %, torso 45.4 %, legs 46.5 % -- the legs' in six equal points; how the points are laid out is this library's (jcas60.body)
+  limbs (human_gait.seifert2020_limb_velocity_24g, its treadmill at 1.1 m/s): the swing leg's knee / ankle / toe get 1.26 / 2.14 / 2.63 m/s faster than the torso; a stride is 1.142 m
+  cells (velocity x range): row B 0.387 m/s x 8.52 cm; row A 0.390 m/s x 3.75 cm (its report's; its CFAR runs on 4 cells a range cell); row C 1.192 m/s x 8.52 cm (along the bisector)
+  -- mid-swing --
+          point   height     speed       echo  row B: rows from zero  from the torso: rows, cells           row A           row C  its cell on row B: closed  waveform   diff  on row C: closed  waveform   diff
+           head   1.59 m  1.10 m/s  -11.03 dB                 2.82               -0.02, +0.38       -0.02,  +0.86    -0.01, +0.38                   -2.68 dB  -2.68 dB  -0.00          -2.19 dB  -2.19 dB  +0.00
+          torso   1.17 m  1.10 m/s   -3.43 dB                 2.84               +0.00, +0.00       -0.00,  +0.00    +0.00, +0.00                   -3.05 dB  -3.05 dB  +0.00          -2.19 dB  -2.19 dB  +0.00
+     swing knee   0.42 m  2.36 m/s  -11.21 dB                 6.05               +3.22, +0.40       +3.19,  +0.91    +1.04, +0.37                  -10.76 dB -10.76 dB  -0.00          -7.23 dB  -7.23 dB  +0.00
+    swing ankle   0.11 m  3.24 m/s  -11.37 dB                 8.24               +5.40, +0.97       +5.35,  +2.22    +1.75, +0.92                  -11.32 dB -11.32 dB  +0.00          -8.51 dB  -8.51 dB  -0.00
+      swing toe   0.00 m  3.73 m/s  -11.44 dB                 9.44               +6.61, +1.22       +6.55,  +2.78    +2.15, +1.16                  -10.10 dB -10.10 dB  -0.00          -8.51 dB  -8.51 dB  -0.00
+    stance knee   0.42 m  0.55 m/s  -11.21 dB                 1.41 *             -1.43, +0.33       -1.42,  +0.76    -0.46, +0.35                  -10.66 dB -10.66 dB  -0.00          -5.93 dB  -5.93 dB  +0.00
+   stance ankle   0.11 m  0.00 m/s  -11.37 dB                 0.00 *             -2.84, +0.86       -2.82,  +1.95    -0.92, +0.88                   -8.14 dB  -8.14 dB  -0.00          -7.53 dB  -7.53 dB  -0.00
+     stance toe   0.00 m  0.00 m/s  -11.44 dB                 0.00 *             -2.84, +1.09       -2.82,  +2.48    -0.92, +1.12                   -8.44 dB  -8.44 dB  -0.00          -7.53 dB  -7.53 dB  -0.00
+  echo: the point's share, and its own distance; rows: velocity cells (faster is +), cells: range cells (further is +); * within 2 rows of zero Doppler, where what stands still is
+  its cell: the map's cell nearest the point, the mean over the points' carrier phases (the sum of their powers there), against one point of the whole RCS at the torso's place read off the same map
+  the strongest cell on row B (+0.16 rows, +0.25 cells from the torso): mean closed -2.68 dB, waveform -2.68 dB (-0.00); as the points beat, closed  -9.27 .. +0.02 dB, one draw in ten under -7.71 dB; waveform  -9.27 .. +0.02 dB, one draw in ten under -7.71 dB
+    all eight in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -38.6 dB
+  the strongest cell on row C (+0.08 rows, +0.13 cells from the torso): mean closed -2.19 dB, waveform -2.19 dB (+0.00); as the points beat, closed -32.30 .. +2.95 dB, one draw in ten under -8.51 dB; waveform -32.27 .. +2.95 dB, one draw in ten under -8.51 dB
+    all eight in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -40.5 dB
+  detection, the torso on a cell; SNR is the cell SNR one point of the whole RCS has (the table's); detected out to: SNR as R^-4, the points laid out as at this range:
+                     row  strongest cell: mean                                   as the points beat  own parts in the training cells: threshold up  Pd 0.9 needs  more than one point  detected out to Pd at the one point's need
+            B (1.76 GHz)              -2.87 dB    -8.50 .. -0.25 dB, one draw in ten under -6.94 dB                       0.33 dB (one point 0.00)      17.33 dB             +5.51 dB             73 %                      0.394
+  A (4 GHz), closed only              -3.15 dB    -6.68 .. -1.07 dB, one draw in ten under -5.79 dB                       2.18 dB (one point 0.43)      17.88 dB             +5.64 dB             72 %                      0.318
+  row B, the CA-CFAR run on 200 noise maps with 66 persons in each, phases drawn anew (13200 persons):
+           SNR  the strongest cell: counted   closed     diff    any of its 5 cells: counted   closed     diff
+      11.82 dB                       0.4000   0.3943  +0.0057                         0.4242   0.4168  +0.0074
+      17.33 dB                       0.9063   0.9000  +0.0063                         0.9491   0.9390  +0.0101
+  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's closed form have it: 18.27 dB, +6.03 dB, 71 %
+  -- double support --
+          point   height     speed       echo  row B: rows from zero  from the torso: rows, cells           row A           row C  its cell on row B: closed  waveform   diff  on row C: closed  waveform   diff
+           head   1.59 m  1.10 m/s  -11.03 dB                 2.82               -0.02, +0.38       -0.02,  +0.86    -0.01, +0.38                   -2.69 dB  -2.69 dB  -0.00          -2.77 dB  -2.77 dB  +0.00
+          torso   1.17 m  1.10 m/s   -3.43 dB                 2.84               +0.00, +0.00       -0.00,  +0.00    +0.00, +0.00                   -3.05 dB  -3.05 dB  +0.00          -2.77 dB  -2.77 dB  +0.00
+     front knee   0.42 m  0.55 m/s  -11.69 dB                 1.41 *             -1.43, +2.00       -1.42,  +4.54    -0.46, +1.79                  -12.50 dB -12.50 dB  -0.00         -12.78 dB -12.78 dB  +0.00
+    front ankle   0.11 m  0.00 m/s  -12.31 dB                 0.00 *             -2.84, +4.16       -2.82,  +9.45    -0.92, +3.74                   -8.78 dB  -8.78 dB  -0.00          -9.50 dB  -9.50 dB  +0.00
+      front toe   0.00 m  0.00 m/s  -12.37 dB                 0.00 *             -2.84, +4.38       -2.82,  +9.95    -0.92, +3.97                   -8.78 dB  -8.78 dB  -0.00          -9.74 dB  -9.74 dB  +0.00
+      rear knee   0.42 m  0.55 m/s  -10.71 dB                 1.41 *             -1.43, -1.33       -1.42,  -3.03    -0.46, -1.09                  -10.80 dB -10.80 dB  -0.00          -9.25 dB  -9.25 dB  +0.00
+     rear ankle   0.11 m  0.00 m/s  -10.38 dB                 0.00 *             -2.84, -2.44       -2.82,  -5.54    -0.92, -1.97                   -6.90 dB  -6.90 dB  -0.00          -7.02 dB  -7.02 dB  +0.00
+       rear toe   0.00 m  0.00 m/s  -10.46 dB                 0.00 *             -2.84, -2.19       -2.82,  -4.99    -0.92, -1.73                   -6.90 dB  -6.90 dB  -0.00          -7.02 dB  -7.02 dB  +0.00
+  echo: the point's share, and its own distance; rows: velocity cells (faster is +), cells: range cells (further is +); * within 2 rows of zero Doppler, where what stands still is
+  its cell: the map's cell nearest the point, the mean over the points' carrier phases (the sum of their powers there), against one point of the whole RCS at the torso's place read off the same map
+  the strongest cell on row B (+0.16 rows, +0.25 cells from the torso): mean closed -2.69 dB, waveform -2.69 dB (-0.00); as the points beat, closed  -8.41 .. -0.30 dB, one draw in ten under -7.83 dB; waveform  -8.41 .. -0.30 dB, one draw in ten under -7.83 dB
+    all eight in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -38.7 dB
+  the strongest cell on row C (+0.08 rows, +0.13 cells from the torso): mean closed -2.77 dB, waveform -2.77 dB (+0.00); as the points beat, closed  -9.04 .. -0.06 dB, one draw in ten under -7.19 dB; waveform  -9.04 .. -0.06 dB, one draw in ten under -7.19 dB
+    all eight in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -38.2 dB
+  detection, the torso on a cell; SNR is the cell SNR one point of the whole RCS has (the table's); detected out to: SNR as R^-4, the points laid out as at this range:
+                     row  strongest cell: mean                                   as the points beat  own parts in the training cells: threshold up  Pd 0.9 needs  more than one point  detected out to Pd at the one point's need
+            B (1.76 GHz)              -2.89 dB    -7.53 .. -0.66 dB, one draw in ten under -6.98 dB                       0.27 dB (one point 0.00)      17.18 dB             +5.36 dB             73 %                      0.394
+  A (4 GHz), closed only              -3.16 dB    -5.95 .. -1.48 dB, one draw in ten under -5.76 dB                       0.79 dB (one point 0.43)      16.58 dB             +4.34 dB             78 %                      0.382
+  row B, the CA-CFAR run on 200 noise maps with 69 persons in each, phases drawn anew (13800 persons):
+           SNR  the strongest cell: counted   closed     diff    any of its 4 cells: counted   closed     diff
+      11.82 dB                       0.3999   0.3944  +0.0054                         0.4273   0.4235  +0.0038
+      17.18 dB                       0.9022   0.9000  +0.0022                         0.9536   0.9479  +0.0057
+  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's closed form have it: 16.87 dB, +4.62 dB, 77 %
+  the one point by the same sums needs 11.82 dB on row B (the table: 11.82) and 12.24 dB on row A (its report: 12.24)
+  row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)
+  one point fluctuating instead (log-normal, 3.94 dB: target_rcs.human_tr38901#model1_lognormal_sigma_db; row B, closed form only): Pd 0.9 needs 16.72 dB, +4.91 dB, detected out to 75 %
+  every point here is steady: the swing above is only the points of one cell beating; what a real torso does on its own is not in it
+  on the zero row at the stance foot's lag (59.5 chips; row B, communication limit): the foot's cell -94.0 dBm, a cell's noise -114.8 dBm; the leakage's skirt there -123.3 dBm closed, -123.3 waveform (isolation 20 dB); -143.3 dBm closed, -143.3 waveform (isolation 40 dB)
+  the leakage alone does not hide the feet at 5 m; whatever stands still in the room is on that row with them (step 3)
+  sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows -- row A's figures run high by what the line above shows):
+                    height   head / torso / legs  head beyond torso  row B: strongest cell  beats down to  threshold up  needs more  out to  row A: strongest cell  beats down to  threshold up  needs more  out to
+        subject DU  1.70 m     4.1 / 57.7 / 38.2 %            3.23 cm               -2.15 dB       -5.39 dB       0.16 dB    +3.31 dB    83 %               -2.27 dB       -4.40 dB       1.35 dB    +3.54 dB    82 %
+        subject PA  1.70 m     8.1 / 45.4 / 46.5 %            3.23 cm               -2.87 dB       -8.50 dB       0.33 dB    +5.51 dB    73 %               -3.15 dB       -6.68 dB       2.34 dB    +6.03 dB    71 %
+        subject PB  1.73 m    13.8 / 49.0 / 37.2 %            3.50 cm               -2.29 dB       -9.37 dB       0.29 dB    +5.87 dB    71 %               -2.74 dB       -6.74 dB       2.25 dB    +5.88 dB    71 %
+        subject PC  1.58 m     7.5 / 60.7 / 31.8 %            2.24 cm               -1.72 dB       -6.31 dB       0.15 dB    +3.74 dB    81 %               -1.85 dB       -5.41 dB       1.42 dB    +4.07 dB    79 %
+        subject PD  1.92 m    15.1 / 61.5 / 23.4 %            5.35 cm               -1.65 dB       -6.31 dB       0.11 dB    +3.67 dB    81 %               -2.06 dB       -3.54 dB       1.27 dB    +2.98 dB    84 %
+        subject PE  1.80 m     5.2 / 60.2 / 34.6 %            4.15 cm               -1.97 dB       -5.21 dB       0.14 dB    +3.11 dB    84 %               -2.13 dB       -3.87 dB       1.25 dB    +3.13 dB    84 %
+    radar 0.6 m up  1.70 m     8.1 / 45.4 / 46.5 %            6.60 cm               -3.19 dB       -6.69 dB       0.28 dB    +4.47 dB    77 %               -3.41 dB       -4.26 dB       2.30 dB    +5.01 dB    75 %
+      radar 1 m up  1.70 m     8.1 / 45.4 / 46.5 %            3.23 cm               -2.87 dB       -8.50 dB       0.33 dB    +5.51 dB    73 %               -3.15 dB       -6.68 dB       2.34 dB    +6.03 dB    71 %
+    radar 1.5 m up  1.70 m     8.1 / 45.4 / 46.5 %           -1.01 cm               -2.73 dB       -8.37 dB       0.34 dB    +5.92 dB    71 %               -2.77 dB       -7.95 dB       1.21 dB    +6.18 dB    70 %
+  the whole RCS at measured values (row B, communication limit; the table keeps -10 dBsm; how the points are laid out does not come into it):
+    -6.86 dBsm (target_rcs.human_jrc2013_24_77g#adult2_77g_dbsm@clothing=shirt): +3.14 dB, detected to 16.3 m, 1.19 times as far (R^-4 alone: 1.20)
+    -1.37 dBsm (target_rcs.human_tr38901#model1_rcs_mean_dbsm): +8.63 dB, detected to 22.2 m, 1.62 times as far (R^-4 alone: 1.64)

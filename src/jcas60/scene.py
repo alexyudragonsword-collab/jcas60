@@ -43,8 +43,12 @@ Step 1 -- velocity ambiguity (the ROADMAP's "not done" item 1):
    velocity it stands for.  Sections 5 and 6 over again on those maps, the
    simulator's noise re-aligned row by row.
 
-The parts that wait for numbers from outside (a person as several
-scatterers, a wall's reflection, moving clutter) come as further sections.
+Step 2 -- a person as several scatterers: section 8 is :mod:`jcas60.body`'s
+(its own module: the layout of the points, their values on each row's map,
+detection on both roads).
+
+What is still to come (a wall's reflection, moving clutter, row A on the
+same scene) comes as further sections.
 """
 from __future__ import annotations
 
@@ -56,6 +60,7 @@ import numpy as np
 from scipy.special import i0e
 from scipy.stats import ncx2
 
+from . import body
 from . import budget as B
 from . import config
 from . import fmcw_row as A
@@ -853,7 +858,7 @@ def build() -> dict:
     need = B.cfar_snr_required(s, pfa)
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
-            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa)}
+            "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need)}
 
 
 def _snr(x) -> str:
@@ -1043,4 +1048,6 @@ def render(t: dict | None = None) -> str:
         w(f"{r['row']:>24s} {r['velocity_mps']:5.0f} m/s, {r['folds']:d} fold {r['before_db']:12.2f} dB {r6['own_db']:12.2f} dB {r['own_db']:6.2f} dB {r['range_before'] * 100:23.0f} % {r6['range_after'] * 100:10.0f} % "
           f"{r['range_after'] * 100:7.0f} % {r['range_slow'] * 100:12.0f} % {right}")
     w("  fold right: out to that share of the range the target is detected to on the maps of its own kind")
+    w("")
+    L.extend(body.render(t["body"]))
     return "\n".join(L) + "\n"
