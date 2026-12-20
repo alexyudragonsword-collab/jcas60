@@ -48,6 +48,15 @@ Step 4, clutter that moves:
     its RCS -- which has no source -- swept, other fans; a curtain as the
     windblown spectrum on the velocity axis (closed form only).
 
+Step 5, row A on the same scenes:
+
+11. The scenes of sections 8-10 as lists of steady targets, and what
+    fmcw_radar's own report says of each list (recorded at the pin, like row
+    A's own): every point's SNR alone, where it reads on the map, the
+    strongest other point's skirt in its cell -- beside this library's map
+    of row A; and what the report does not say (a threshold with the scene
+    in the training cells: those keep the closed form only).
+
     python examples/04_scene.py
 
 Under six minutes.  ``tools/example_drift.py`` compares the output with

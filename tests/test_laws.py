@@ -77,6 +77,7 @@ ALLOWED = {
     "scene.py": set(),
     "body.py": set(), "multipath.py": set(),
     "clutter.py": {360},                                         # degrees in a turn
+    "row_a_scene.py": {12},                                      # characters of a SHA-256 printed
     "__init__.py": set(),
 }
 

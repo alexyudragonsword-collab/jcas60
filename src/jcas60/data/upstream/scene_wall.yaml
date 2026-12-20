@@ -1,0 +1,8 @@
+# section 9's wall 0.5 m beside the line of sight: the direct path first, then the path over the wall on one leg and on both.
+# Written by jcas60 (python tools/upstream_report.py scenes) for fmcw_radar's tools/budget_report.py --targets; not edited by hand.
+# Every point is a steady target where it is in the middle of row A's frame; its RCS is the one that gives it,
+# by R^-4 at that range, the echo jcas60 gives it (jcas60.row_a_scene).
+target: {kind: custom, range_m: 5.0063, velocity_mps: 2.0, rcs_dbsm: -9.978125}
+extra_targets:
+  - {kind: custom, range_m: 5.055749, velocity_mps: 1.980581, rcs_dbsm: -6.703633}
+  - {kind: custom, range_m: 5.105197, velocity_mps: 1.961161, rcs_dbsm: -15.472002}

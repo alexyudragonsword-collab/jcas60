@@ -23,7 +23,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # the tables, the recorded upstream report and the siblings' outputs travel with the package (everything is read by key)
-jcas60 = ["data/*.yaml", "data/upstream/*.json", "vendor/spec_sources/data/*.yaml", "vendor/mmw60/data/spec/*.yaml",
+jcas60 = ["data/*.yaml", "data/upstream/*.json", "data/upstream/*.yaml", "vendor/spec_sources/data/*.yaml", "vendor/mmw60/data/spec/*.yaml",
           "vendor/mmw60/examples/expected/*.txt", "vendor/fmcw_radar/examples/expected/*.txt"]
 
 [tool.pytest.ini_options]
