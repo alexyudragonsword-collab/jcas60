@@ -318,7 +318,7 @@ def _grouped(power: np.ndarray) -> np.ndarray:
     return np.sort(power).reshape(int(cfg("draw_groups")), -1).mean(axis=1)
 
 
-def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, per_draw: bool = False) -> dict:
+def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, at: int | None = None, per_draw: bool = False) -> dict:
     """Detecting the person's strongest cell under the row's CA-CFAR, in closed form, in terms of the cell SNR one point
     of the whole RCS would have (the table's SNR).
 
@@ -328,6 +328,7 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     does.  The one point is put through the same sums (its own skirts in its training cells are the report's
     ``tone_leak``), so what is printed as its need is this function's and can be held against the table's.
 
+    ``at``: the cell nearest that point instead of the strongest one (a point's own cell, whatever else is stronger).
     ``per_draw``: every draw of ``turn`` is taken as it is -- its own cell power against its own training cells' mean,
     which move together as the phases do -- instead of the cell's draws in groups against the training cells' mean
     over all phases.  The grouped form is the quicker one and is right where the training cells hold little of the
@@ -339,6 +340,8 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     h = guard + train
     inner = mean[h:-h, h:-h]
     i, j = (int(x) + h for x in np.unravel_index(int(np.argmax(inner)), inner.shape))
+    if at is not None:
+        i, j = (int(round(x)) + o for x, o in zip(a["offsets"][at], a["origin"]))
     cell = np.abs(turn @ a["amps"][:, i, j]) ** 2 / unit
     ring, nodes = _ring(mean, i, j, mask), _grouped(cell)
     rings = ring
@@ -408,11 +411,14 @@ def _positions(n: int, lo: int, hi: int, half: int) -> np.ndarray:
     return np.arange(half - lo + 1, n - half - hi - 1, hi - lo + half + 3)
 
 
-def counted(s, pfa: float, placed: list, d: dict, snrs_db) -> dict:
+def counted(s, pfa: float, placed: list, d: dict, snrs_db, orders=None) -> dict:
     """The second road of :func:`detection` for the ay map: the CA-CFAR itself (fmcw_radar's ``ca_cfar_2d``) on noise
     maps of the ay map's shape (``table.cfar_check``'s, the same number of them) with persons put in -- every point as
     it is in every packet (:func:`slow_time`), the torso on a cell, the carrier phases drawn anew for every person --
-    counted in the strongest cell and in any of :func:`candidates`' cells."""
+    counted in the strongest cell and in any of :func:`candidates`' cells.
+
+    ``orders``: the points' phases are not each its own but so many times one phase, drawn per person (paths whose
+    lengths differ by multiples of one difference)."""
     key = "jcas60.cfar_monte_carlo"
     maps, nr = (int(S.num(f"{key}#{k}").value) for k in ("maps", "range_cells"))
     guard, train = int(s.sim["cfar_guard"]), int(s.sim["cfar_train"])
@@ -436,7 +442,10 @@ def counted(s, pfa: float, placed: list, d: dict, snrs_db) -> dict:
     for _ in range(maps):
         x = np.fft.fft((rng.standard_normal((m, nr)) + 1j * rng.standard_normal((m, nr))) / math.sqrt(2.0) * wn[None, :], axis=1)
         t = np.zeros((m, nr), dtype=complex)
-        ph = np.exp(2j * np.pi * rng_p.uniform(size=(kd.size, kr.size, len(placed))))
+        if orders is None:
+            ph = np.exp(2j * np.pi * rng_p.uniform(size=(kd.size, kr.size, len(placed))))
+        else:
+            ph = np.exp(2j * np.pi * rng_p.uniform(size=(kd.size, kr.size, 1)) * np.asarray(orders, dtype=float))
         for b, c in enumerate(kr):
             body = np.einsum("apn,pcn->anc", ph[:, b, :, None] * put[:, None, :], st)       # (Doppler positions, packets, cells)
             t[:, c + lo_c: c + hi_c + 1] += body.sum(axis=0)

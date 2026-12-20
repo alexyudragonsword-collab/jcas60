@@ -266,3 +266,101 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   the whole RCS at measured values (row B, communication limit; the table keeps -10 dBsm; how the points are laid out does not come into it):
     -6.86 dBsm (target_rcs.human_jrc2013_24_77g#adult2_77g_dbsm@clothing=shirt): +3.14 dB, detected to 16.3 m, 1.19 times as far (R^-4 alone: 1.20)
     -1.37 dBsm (target_rcs.human_tr38901#model1_rcs_mean_dbsm): +8.63 dB, detected to 22.2 m, 1.62 times as far (R^-4 alone: 1.64)
+
+== 9. a wall beside the target, the floor under it, a wall behind it (the table's point: -10 dBsm at 5 m, 2 m/s; smooth planes as mirrors; jcas60.multipath) ==
+  how a plane reflects: Fresnel on itu_p2040.permittivity_60ghz (a smooth half space; within 0.005 dB of itu_p2040.reflection_loss_60ghz at its angles); measured beside it (tgad_cm.reflection_loss): one reflection -10 dB (rms 4), two -16 dB, at any angle
+  three paths: direct; over the plane on one leg (two paths of one length, in phase: amplitude 2 b); over it on both legs (b^2); b = |reflection| x R / R' x the pattern toward the image
+  their carrier phases are 0, phi and 2 phi, phi any; the antenna looks at the target and has the array's element's cos off boresight (power cos^2)
+  cells: row B 8.52 cm x 0.387 m/s; row A 3.75 cm (closed form only); the target's cell SNR here is 29.59 dB (row B, communication limit)
+  -- a wall 1.5 m beside the line of sight (plasterboard, TE): incidence 59.0 deg, reflection -6.62 dB, the image 31.0 deg off boresight --
+                         path    further     slower  row B: cells further, rows slower  row A: cells     level  its cell on row B: closed  waveform   diff
+     over the wall on one leg   41.55 cm  0.143 m/s                      +4.87, +0.37        +11.08  -3.27 dB                   -3.16 dB  -3.16 dB  +0.00
+                       direct    0.00 cm  0.000 m/s                      +0.00, +0.00         +0.00   0.00 dB                    0.00 dB   0.00 dB  +0.00
+   over the wall on both legs   83.10 cm  0.285 m/s                      +9.75, +0.74        +22.15 -18.59 dB                  -19.09 dB -19.09 dB  +0.00
+  level: against the direct path; its cell: the map's cell nearest the path, the mean over phi, against the target alone read off the same map
+  the strongest cell on row B (+0.22 cells, +0.16 rows from the target): mean closed 0.00 dB, waveform 0.00 dB (+0.00); as phi turns, closed  -0.02 .. +0.02 dB, one draw in ten under -0.02 dB; waveform  -0.02 .. +0.02 dB, one draw in ten under -0.02 dB
+    all three in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -41.3 dB
+  detection (closed form, the target on a cell, every step of phi with its own training cells; SNR is the cell SNR the target alone has, the table's; 'more': than the one point's need):
+                       row           cell      mean                                   as phi turns  threshold up  Pd 0.9 needs      more
+              B (1.76 GHz)   the target's   0.00 dB  -0.03 .. +0.03 dB, one draw in ten under -0.02 dB       0.14 dB      11.93 dB  +0.12 dB
+              B (1.76 GHz)    the image's  -4.16 dB  -4.24 .. -4.09 dB, one draw in ten under -4.24 dB       0.83 dB      16.64 dB  +4.83 dB
+              B (1.76 GHz)  the strongest   0.00 dB  -0.03 .. +0.03 dB, one draw in ten under -0.02 dB       0.14 dB      11.93 dB  +0.12 dB   (+0.00 cells, +0 rows from the target's)
+    A (4 GHz), closed only   the target's   0.00 dB  -0.00 .. +0.00 dB, one draw in ten under -0.00 dB       0.43 dB      12.24 dB  +0.00 dB
+    A (4 GHz), closed only    the image's  -4.05 dB  -4.05 .. -4.05 dB, one draw in ten under -4.05 dB       0.53 dB      16.37 dB  +4.13 dB
+    A (4 GHz), closed only  the strongest   0.00 dB  -0.00 .. +0.00 dB, one draw in ten under -0.00 dB       0.43 dB      12.24 dB  +0.00 dB   (+0.00 cells, +0 rows from the target's)
+  row B, the CA-CFAR run on 200 noise maps, the three paths put in 63 times in each, phi drawn anew (12600 times), counted in the target's cell:
+    at  11.82 dB: counted 0.8912, closed 0.8872 (+0.0040)
+    at  11.93 dB: counted 0.9044, closed 0.9000 (+0.0044)
+  row B, the CA-CFAR run on 200 noise maps, the three paths put in 63 times in each, phi drawn anew (12600 times), counted in the image's cell:
+    at  11.82 dB: counted 0.1813, closed 0.1832 (-0.0019)
+    at  16.64 dB: counted 0.9015, closed 0.9000 (+0.0015)
+  -- a wall 0.5 m beside the line of sight (plasterboard, TE): incidence 78.7 deg, reflection -2.58 dB, the image 11.3 deg off boresight --
+                         path    further     slower  row B: cells further, rows slower  row A: cells     level  its cell on row B: closed  waveform   diff
+     over the wall on one leg    4.95 cm  0.019 m/s                      +0.58, +0.05         +1.32   3.10 dB                    4.46 dB   4.46 dB  +0.00
+                       direct    0.00 cm  0.000 m/s                      +0.00, +0.00         +0.00   0.00 dB                    4.50 dB   4.50 dB  +0.00
+   over the wall on both legs    9.90 cm  0.039 m/s                      +1.16, +0.10         +2.64  -5.83 dB                    1.33 dB   1.33 dB  -0.00
+  level: against the direct path; its cell: the map's cell nearest the path, the mean over phi, against the target alone read off the same map
+  the strongest cell on row B (+0.22 cells, +0.16 rows from the target): mean closed 4.50 dB, waveform 4.50 dB (+0.00); as phi turns, closed -18.61 .. +8.12 dB, one draw in ten under -10.35 dB; waveform -18.61 .. +8.12 dB, one draw in ten under -10.35 dB
+    all three in one frame against single frames added: nothing above the arithmetic's rounding (-241 dB of its strongest cell) -- the receiver is linear; against the frames above with the phases put on them: -26.5 dB
+  detection (closed form, the target on a cell, every step of phi with its own training cells; SNR is the cell SNR the target alone has, the table's; 'more': than the one point's need):
+                       row           cell      mean                                   as phi turns  threshold up  Pd 0.9 needs      more
+              B (1.76 GHz)   the target's   3.16 dB -21.88 .. +6.61 dB, one draw in ten under -11.16 dB       0.00 dB      20.57 dB  +8.75 dB
+              B (1.76 GHz)    the image's   2.62 dB  -8.72 .. +6.24 dB, one draw in ten under -7.73 dB       0.00 dB      17.03 dB  +5.22 dB
+              B (1.76 GHz)  the strongest   3.16 dB -21.88 .. +6.61 dB, one draw in ten under -11.16 dB       0.00 dB      20.57 dB  +8.75 dB   (+0.00 cells, +0 rows from the target's)
+    A (4 GHz), closed only   the target's   0.62 dB  -4.45 .. +2.81 dB, one draw in ten under -3.96 dB       5.10 dB      16.70 dB  +4.46 dB
+    A (4 GHz), closed only    the image's   3.31 dB  -0.16 .. +5.41 dB, one draw in ten under +0.05 dB       1.64 dB      11.00 dB  -1.24 dB
+    A (4 GHz), closed only  the strongest   3.31 dB  -0.16 .. +5.41 dB, one draw in ten under +0.05 dB       1.64 dB      11.00 dB  -1.24 dB   (+1.25 cells, +0 rows from the target's)
+  row B, the CA-CFAR run on 200 noise maps, the three paths put in 99 times in each, phi drawn anew (19800 times), counted in the target's cell:
+    at  11.82 dB: counted 0.7181, closed 0.7195 (-0.0014)
+    at  20.57 dB: counted 0.8988, closed 0.9000 (-0.0012)
+  row B, the CA-CFAR run on 200 noise maps, the three paths put in 99 times in each, phi drawn anew (19800 times), counted in the image's cell:
+    at  11.82 dB: counted 0.6936, closed 0.6925 (+0.0011)
+    at  17.03 dB: counted 0.8990, closed 0.9000 (-0.0010)
+  the wall's distance (target at 5 m; closed form; per cell: what Pd 0.9 asks more than the one point (how the cell swings as phi turns, threshold up), dB):
+     aside   further   cells B / A  reflection   one leg  both legs                 row B: the target's cell                         the image's cell                 row A: the target's cell                         the image's cell
+    0.30 m   1.79 cm  0.21 /  0.48    -1.57 dB  +4.33 dB   -3.39 dB     +13.62 dB ( -37.4 .. +10.0, up 0.01)                            the same cell     +11.30 dB ( -24.7 ..  +8.9, up 9.88)      +8.42 dB ( -13.8 ..  +9.8, up 6.60)
+    0.50 m   4.95 cm  0.58 /  1.32    -2.58 dB  +3.10 dB   -5.83 dB      +8.75 dB ( -21.9 ..  +6.6, up 0.00)      +5.22 dB (  -8.7 ..  +6.2, up 0.00)      +4.46 dB (  -4.5 ..  +2.8, up 5.10)      -1.24 dB (  -0.2 ..  +5.4, up 1.64)
+    0.75 m  11.01 cm  1.29 /  2.93    -3.76 dB  +1.51 dB   -9.02 dB      +0.33 dB (  -1.4 ..  +1.3, up 0.02)      +0.54 dB (  -2.6 ..  +3.2, up 0.00)      +0.54 dB (  -0.0 ..  +0.0, up 1.12)      -1.14 dB (  +1.4 ..  +1.4, up 0.80)
+    1.00 m  19.26 cm  2.26 /  5.13    -4.83 dB  -0.10 dB  -12.25 dB      +0.08 dB (  -0.2 ..  +0.2, up 0.10)      +0.90 dB (  -1.2 ..  -0.5, up 0.05)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)      +0.39 dB (  -0.4 ..  -0.3, up 0.47)
+    1.50 m  41.55 cm  4.87 / 11.08    -6.62 dB  -3.27 dB  -18.59 dB      +0.12 dB (  -0.0 ..  +0.0, up 0.14)      +4.83 dB (  -4.2 ..  -4.1, up 0.83)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)      +4.13 dB (  -4.1 ..  -4.1, up 0.53)
+    3.00 m 140.51 cm 16.48 / 37.47    -9.63 dB -11.36 dB  -34.75 dB      +0.00 dB (  -0.0 ..  +0.0, up 0.00)     +13.34 dB ( -13.3 .. -13.3, up 0.00)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)     +11.39 dB ( -11.4 .. -11.4, up 0.44)
+  the target's range (the wall 1.5 m aside; closed form; Pd at that range's own SNR, row B at the communication limit; the table's point alone is detected to 13.7 m):
+     range   further   cells B / A  reflection   one leg       SNR row B: Pd, the target's cell the image's                 row B: the target's cell                 row A: the target's cell
+     3.0 m  62.13 cm  7.28 / 16.56    -8.93 dB  -8.93 dB  38.52 dB                        1.000       1.000      +0.03 dB (  -0.0 ..  +0.0, up 0.04)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+     5.0 m  41.55 cm  4.87 / 11.08    -6.62 dB  -3.27 dB  29.59 dB                        1.000       1.000      +0.12 dB (  -0.0 ..  +0.0, up 0.14)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+     8.0 m  27.20 cm  3.19 /  7.25    -4.58 dB  +0.30 dB  21.34 dB                        1.000       1.000      +0.27 dB (  -0.1 ..  +0.1, up 0.34)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+    10.0 m  22.02 cm  2.58 /  5.87    -3.76 dB  +1.51 dB  17.40 dB                        1.000       1.000      +0.23 dB (  -0.1 ..  +0.1, up 0.29)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+    13.7 m  16.23 cm  1.90 /  4.33    -2.81 dB  +2.81 dB  11.82 dB                        0.885       0.999      +0.13 dB (  -0.6 ..  +0.5, up 0.10)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+    16.0 m  13.94 cm  1.64 /  3.72    -2.42 dB  +3.30 dB   9.05 dB                        0.421       0.829      +0.08 dB (  -0.1 ..  +0.2, up 0.09)      +0.07 dB (  -0.1 ..  +0.1, up 0.52)
+  what the wall is made of, and the antenna (the wall 1.5 m aside, the target at 5 m; levels against the direct path; closed form):
+                              plasterboard, TE: reflection  -6.62 dB, one leg  -3.27 dB, both legs  -18.59 dB
+                                  concrete, TE: reflection  -4.29 dB, one leg  -0.94 dB, both legs  -13.91 dB
+                                     glass, TE: reflection  -3.84 dB, one leg  -0.49 dB, both legs  -13.03 dB
+                                      wood, TE: reflection  -8.59 dB, one leg  -5.24 dB, both legs  -22.52 dB
+                                      measured: reflection -10.00 dB, one leg  -6.65 dB, both legs  -21.34 dB
+                                        mirror: reflection   0.00 dB, one leg  +3.35 dB, both legs   -5.34 dB
+                     cos (the array's element): power cos^2.0 / cos^2.0 (transmit / receive), one leg  -3.27 dB, both legs  -18.59 dB
+    H plane, the datasheet's half-power widths: power cos^11.1 / cos^14.6 (transmit / receive), one leg -10.46 dB, both legs  -33.12 dB
+    E plane, the datasheet's half-power widths: power cos^4.1 / cos^4.1 (transmit / receive), one leg  -4.65 dB, both legs  -21.35 dB
+  the floor (concrete; radar 1 m up, the point 1.17 m up; vertical polarisation is TM on it, horizontal TE; closed form; columns as above):
+     range  pol  incidence   further   cells B / A  reflection   one leg                 row B: the target's cell                 row A: the target's cell
+     5.0 m   TM   66.5 deg  22.37 cm  2.62 /  5.96   -37.50 dB -33.10 dB      +0.00 dB (  -0.0 ..  +0.0, up 0.00)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+     5.0 m   TE   66.5 deg  22.37 cm  2.62 /  5.96    -3.33 dB  +1.06 dB      +0.22 dB (  -0.1 ..  +0.1, up 0.27)      +0.00 dB (  -0.0 ..  +0.0, up 0.43)
+     8.0 m   TM   74.8 deg  14.35 cm  1.68 /  3.83   -13.79 dB  -8.43 dB      +0.00 dB (  -0.1 ..  +0.1, up 0.00)      +0.00 dB (  -0.0 ..  +0.0, up 0.44)
+     8.0 m   TE   74.8 deg  14.35 cm  1.68 /  3.83    -2.20 dB  +3.16 dB      +0.09 dB (  -0.3 ..  +0.3, up 0.09)      +0.04 dB (  -0.0 ..  +0.0, up 0.48)
+    10.0 m   TM   77.8 deg  11.55 cm  1.36 /  3.08   -10.41 dB  -4.82 dB      +0.04 dB (  -0.5 ..  +0.5, up 0.00)      +0.09 dB (  -0.0 ..  +0.0, up 0.54)
+    10.0 m   TE   77.8 deg  11.55 cm  1.36 /  3.08    -1.78 dB  +3.81 dB      +0.33 dB (  -1.2 ..  +1.2, up 0.08)      +0.68 dB (  -0.0 ..  +0.0, up 1.29)
+    13.7 m   TM   81.0 deg   8.48 cm  0.99 /  2.26    -7.29 dB  -1.50 dB      +1.13 dB (  -3.1 ..  +2.2, up 0.00)      +0.69 dB (  -0.2 ..  +0.2, up 1.28)
+    13.7 m   TE   81.0 deg   8.48 cm  0.99 /  2.26    -1.31 dB  +4.47 dB      +4.19 dB (  -8.3 ..  +3.8, up 0.04)      +3.64 dB (  -0.4 ..  +0.3, up 4.71)
+  other floors at 5 m: concrete, TM: reflection -37.50 dB, one leg -33.10 dB; concrete, TE: reflection -3.33 dB, one leg +1.06 dB; floorboard, TM: reflection -22.83 dB, one leg -18.44 dB; floorboard, TE: reflection -4.18 dB, one leg +0.22 dB
+  a wall facing the radar 6 m out, behind the target (its echo is the radar's image's: one way over twice the distance; as a target, pi L^2 |reflection|^2):
+                                                reflection   as an RCS  over the target  LO phase noise: floor up   the target's image behind it  its cell SNR
+                              plasterboard, TE   -12.17 dB  +8.37 dBsm        +15.17 dB                  0.001 dB                      -30.18 dB      -0.59 dB
+                                  concrete, TE    -8.12 dB +12.42 dBsm        +19.22 dB                  0.003 dB                      -22.08 dB       7.51 dB
+                                     glass, TE    -7.31 dB +13.22 dBsm        +20.02 dB                  0.004 dB                      -20.47 dB       9.12 dB
+                                      wood, TE   -15.32 dB  +5.21 dBsm        +12.01 dB                  0.001 dB                      -36.49 dB      -6.90 dB
+                                      measured   -10.00 dB +10.53 dBsm        +17.34 dB                  0.002 dB                      -21.85 dB       7.75 dB
+                                        mirror     0.00 dB +20.53 dBsm        +27.34 dB                  0.019 dB                       -5.85 dB      23.75 dB
+  the image behind that wall reads at 7 m and comes nearer at the target's speed; the floor's rise is closed form here and on both roads in example 01 section 10
+  the path over the facing wall on one leg needs the target to scatter forward; it stands still at the wall's own range and is not modelled
+  one road only: row A throughout (step 5 is its report on a list of targets); the tables by distance, range, material, antenna and floor; row C is not done

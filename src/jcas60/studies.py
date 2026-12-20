@@ -859,13 +859,24 @@ def second_target(s, bench) -> dict:
     level = link.p_rx_dbm.value + over
     clutter = W.Path(level, gc.delay_s, 0.0, "reflector")
     near = int(round(g.delay_s * sim.fs))
-    strong = (int(round(gc.delay_s * sim.fs)),)
-    lin = bench.read([tgt, clutter], bench.options("monostatic"), near, strong=strong)
-    pn = bench.read([tgt, clutter], bench.options("monostatic", lo="shared"), near, strong=strong)
-    res = B.pn_residual_shared(s, gc.delay_s)
-    out["clutter"] = {"over_target_db": over, "range_m": rng_m, "level_dbm": level, "residual_dbc": db(res),
-                      "rise_closed_db": B.floor_rise_db(level + db(res), link.noise_chip_dbm.value), "rise_sim_db": pn["floor_dbm"] - lin["floor_dbm"],
-                      "snr_linear_db": lin["snr_db"], "snr_alone_db": bench.read([tgt], bench.options("monostatic"), near, strong=())["snr_db"]}
+
+    def beside(path):
+        """A static path beside the target: its SNR with an ideal LO, and how far the shared LO's phase noise on that
+        path lifts the floor -- closed form and simulated.  The simulated figure is one floor reading less another;
+        the same two readings without the path (``rise_sim_alone_db``) say how fine it reads."""
+        strong = (int(round(path.delay_s * sim.fs)),)
+        lin = bench.read([tgt, path], bench.options("monostatic"), near, strong=strong)
+        pn = bench.read([tgt, path], bench.options("monostatic", lo="shared"), near, strong=strong)
+        alone = bench.read([tgt], bench.options("monostatic", lo="shared"), near, strong=strong)["floor_dbm"] - bench.read([tgt], bench.options("monostatic"), near, strong=strong)["floor_dbm"]
+        res = B.pn_residual_shared(s, path.delay_s)
+        return {"level_dbm": path.power_dbm, "residual_dbc": db(res), "rise_closed_db": B.floor_rise_db(path.power_dbm + db(res), link.noise_chip_dbm.value),
+                "rise_sim_db": pn["floor_dbm"] - lin["floor_dbm"], "rise_sim_alone_db": alone, "snr_linear_db": lin["snr_db"]}
+    out["clutter"] = {"over_target_db": over, "range_m": rng_m, **beside(clutter), "snr_alone_db": bench.read([tgt], bench.options("monostatic"), near, strong=())["snr_db"]}
+    # what a smooth wall facing the radar gives instead (the mirror image's echo; jcas60.multipath)
+    from . import multipath                       # here, not at the top: multipath reads arrays, and arrays reads this module
+    out["clutter"]["mirror_there_db"] = multipath.facing_walls(s, rng_m)[-1]["over_target_db"]
+    out["walls"] = [{"label": f["label"], "distance_m": f["distance_m"], "over_target_db": f["over_target_db"], "as_rcs_dbsm": f["as_rcs_dbsm"],
+                     **beside(W.Path(f["level_dbm"], f["delay_s"], 0.0, "reflector"))} for f in multipath.facing_walls(s)]
     out["bin_mps"] = dv
     return out
 
@@ -1341,6 +1352,12 @@ def render(t: dict | None = None) -> str:
     w(f"  a static reflector {cl['over_target_db']:g} dB over the target, at {cl['range_m']:g} m ({cl['level_dbm']:.1f} dBm): linear receiver and ideal LO, the target's SNR is "
       f"{cl['snr_linear_db']:.2f} dB (alone: {cl['snr_alone_db']:.2f} dB); with the shared LO's phase noise (residue {cl['residual_dbc']:.1f} dBc at that delay) the floor rises "
       f"{cl['rise_closed_db']:.2f} dB closed / {cl['rise_sim_db']:.2f} dB simulated")
+    w(f"  the simulated figure is one floor reading less another: the same two readings with no reflector there give {cl['rise_sim_alone_db']:.3f} dB, so it reads {cl['rise_sim_db'] - cl['rise_sim_alone_db']:.3f} dB more with the reflector than without")
+    w(f"  that reflector has no source and is more than a smooth wall gives: a perfect mirror facing the radar at {cl['range_m']:g} m is {cl['mirror_there_db']:.1f} dB over the target.  "
+      f"A wall facing the radar {st2['walls'][0]['distance_m']:g} m out, behind the target (jcas60.multipath; example 04 section 9):")
+    for q in st2["walls"]:
+        w(f"    {q['label']:>18s}: {q['over_target_db']:+.2f} dB over the target ({q['as_rcs_dbsm']:+.2f} dBsm at its own range), {q['level_dbm']:.1f} dBm; residue {q['residual_dbc']:.1f} dBc; "
+          f"the floor rises {q['rise_closed_db']:.3f} dB closed / {q['rise_sim_db']:.3f} dB simulated ({q['rise_sim_alone_db']:.3f} dB with no wall: {q['rise_sim_db'] - q['rise_sim_alone_db']:+.3f} dB)")
     w("")
     dw = t["designed"]
     cd = dw["conditions"]
