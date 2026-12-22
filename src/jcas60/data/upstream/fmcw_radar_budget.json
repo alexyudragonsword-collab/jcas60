@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
   "repo": "fmcw_radar",
-  "sha": "efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f"
+  "sha": "cd036814f1309618a342239d77be5c061bf39bd2"
  },
  "report": {
   "angle": {},
@@ -898,8 +898,27 @@
    {
     "angle_deg": 0.0,
     "beat_hz": 1334256.3807926083,
+    "cfar": {
+     "cell_others_dbc": null,
+     "pd_alone": 1.0,
+     "pd_scene": 1.0,
+     "pd_scene_geometric": 1.0,
+     "pd_scene_geometric_limit": 1.0,
+     "pd_scene_limit": 1.0,
+     "phase_draws": 1,
+     "scene_loss_db": 0.0,
+     "scene_loss_geometric_db": 0.0,
+     "snr_db": 42.824908411405005,
+     "snr_pd90_alone_db": 12.256992302427534,
+     "snr_pd90_scene_db": 12.256992302427534,
+     "snr_pd90_scene_geometric_db": 12.256992302427534,
+     "threshold_rise_db": 0.0,
+     "training_others_dbc": null,
+     "training_own_dbc": -22.01458551076093
+    },
     "doppler_folds": 0,
     "doppler_hz": 800.553828475565,
+    "grid_loss_db": 0.1345129373543894,
     "hpf_db": 0.0,
     "in_if_band": true,
     "interference_dbc": null,

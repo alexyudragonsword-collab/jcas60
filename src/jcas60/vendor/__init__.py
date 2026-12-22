@@ -73,7 +73,16 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f`` (0.2.41:
+* ``fmcw_radar/`` -- fmcw_radar @ ``cd036814f1309618a342239d77be5c061bf39bd2`` (0.2.42,
+  fmcw_radar#58: every row of a report's ``targets`` gains ``cfar`` -- what the
+  map's CA-CFAR makes of that target with the whole list on the map, at any
+  carrier phase and at the phases the list's ranges give -- and
+  ``grid_loss_db``; ``processing/cfarstats.py`` gains ``cfar_pd_steady`` (the
+  copy below is the new text, verbatim), the other six modules are the same
+  text as before, and no value the recorded reports had before moves.  Its own
+  count of that closed form, ``SceneCfar.monte_carlo``, is not in a report:
+  ``tools/upstream_report.py`` runs it at the pin and keeps the counts beside
+  the reports.  0.2.41:
   its statistical engine moves every target during the frame -- a target's
   ``range_m`` is where it is at the first chirp, its peak reads at
   ``range_map_m``, each row gains ``range_walk_loss_db`` / ``snr_cell_moving_db`` /
@@ -91,7 +100,8 @@ Pins
   sub-array configs at 36 dB of gain this library asked for in
   fmcw_radar#50.  Since 0.2.37 its default antennas are one element's
   3.5 dBi; the table's single-antenna rows stay at 10 dBi, so row A reads a
-  sub-array config.  The seven modules below are the same text as at 0.2.36):
+  sub-array config.  But for ``cfarstats.py`` the seven modules below are the
+  same text as at 0.2.36):
 
   - ``processing/detection.py``, ``processing/cfar.py``,
     ``processing/windows.py`` (verbatim),
@@ -126,7 +136,10 @@ Pins
   (``radar_60g_subarray_g36.yaml``, the same radar on its own ADPLL: the row
   put beside) and ``leakage`` (``radar_60g_subarray_g36_x10lo_leakage.yaml``,
   row A with its leakage model and IF high-pass on, on the same x10 LO:
-  row A's leakage in the table's section 5).
+  row A's leakage in the table's section 5).  The scenes' target tables
+  (``scene_<name>.yaml``, written by ``jcas60.row_a_scene``), the reports on
+  them and fmcw_radar's own counts (``fmcw_radar_counted_scene_<name>.json``)
+  are kept there the same way.
 
 Local changes
 -------------

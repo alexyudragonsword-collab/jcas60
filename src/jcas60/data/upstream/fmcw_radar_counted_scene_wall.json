@@ -1,0 +1,45 @@
+{
+ "_provenance": {
+  "command": "python -c <tools/upstream_report.py: COUNT> configs/radar_60g_subarray_g36_x10lo.yaml scene_wall.yaml 1000 0",
+  "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
+  "count_sha256": "6206b9f3f88ae04eeb20ebc44e309104798fb0d7511ae2be0b2fa0cfa7824844",
+  "repo": "fmcw_radar",
+  "seed": 0,
+  "sha": "cd036814f1309618a342239d77be5c061bf39bd2",
+  "targets": "scene_wall.yaml",
+  "targets_sha256": "ca6529fd8bfd614f713055727a4234615c9c55332e9212c143c302973415544e",
+  "trials": 1000
+ },
+ "counted": [
+  {
+   "alone": true,
+   "at": "alone",
+   "closed": 0.8999999999945647,
+   "detections": 927,
+   "pd": 0.927,
+   "phases": "random",
+   "snr_db": 12.256992302427534,
+   "trials": 1000
+  },
+  {
+   "alone": false,
+   "at": "alone",
+   "closed": 0.5875940869487846,
+   "detections": 577,
+   "pd": 0.577,
+   "phases": "random",
+   "snr_db": 12.256992302427534,
+   "trials": 1000
+  },
+  {
+   "alone": false,
+   "at": "scene",
+   "closed": 0.9000000000000563,
+   "detections": 905,
+   "pd": 0.905,
+   "phases": "random",
+   "snr_db": 28.271498488538782,
+   "trials": 1000
+  }
+ ]
+}

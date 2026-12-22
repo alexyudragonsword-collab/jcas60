@@ -245,6 +245,13 @@ def response(grid: Grid, p: Placed, rows, cells) -> np.ndarray:
     return _kernel(grid, rows) @ slow_time(grid, p, cells).T
 
 
+def responses(grid: Grid, placed: list, rows, cells) -> np.ndarray:
+    """(points, Doppler rows, range cells) complex: :func:`response` for many points at once, each with its weight in
+    (:func:`slow_times`' sums: the same numbers to rounding, at a fraction of the work)."""
+    slow = slow_times(grid, [p.delay_s for p in placed], [moved(grid, p) for p in placed], cells) * np.sqrt([p.weight for p in placed])[:, None, None]
+    return (slow @ _kernel(grid, rows).T).transpose(0, 2, 1)
+
+
 def phases(n_points: int) -> np.ndarray:
     """(draws, points): every point's carrier phase, any -- a point's place on the body is not known to a wavelength."""
     rng = np.random.default_rng(int(cfg("seed")))

@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f: src/fmcw_radar/processing/cfarstats.py
+# Vendored from fmcw_radar@cd036814f1309618a342239d77be5c061bf39bd2: src/fmcw_radar/processing/cfarstats.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """What the windows and the zero-padding do to a CA-CFAR's statistics.
 
@@ -144,6 +144,32 @@ def cfar_pd(snr_db, stats: dict, n_grid: int = 400) -> np.ndarray:
     rhs = (a * (c_w * s_tot + (1.0 - c) * k * g[None, :]) + s_tot * a * c / (1.0 - a * c)) / (1.0 - a * c)
     pd = _ncx2_sf(2.0 * rhs, 2 * k, np.maximum(2.0 * s_tot / (1.0 - a * c) ** 2, 1e-12))
     return pd @ wq
+
+
+def cfar_pd_steady(cell, training, stats: dict, n_grid: int = 400) -> np.ndarray:
+    """``cfar_pd`` with the two steady powers given outright (both over one
+    cell's noise, summed over the looks, arrays of one shape): ``cell`` what
+    the cell under test holds besides its noise and ``training`` what its
+    training cells hold on the mean besides theirs -- whatever put them
+    there: the target, its own skirt, other targets' skirts at whatever
+    carrier phases they have.  The same completion of the square, so
+    ``cfar_pd(snr, stats)`` is ``cfar_pd_steady(K snr, c_w K snr, stats)``.
+    One probability per element."""
+    k = int(stats["n_looks"])
+    a, c, n_eff = stats["threshold_factor"], stats["cut_correlation"], stats["n_train_eff"]
+    cell, training = np.broadcast_arrays(np.atleast_1d(np.asarray(cell, dtype=float)), np.atleast_1d(np.asarray(training, dtype=float)))
+    if a * c >= 1.0:
+        return np.zeros(cell.shape)
+    shape = k * n_eff
+    if shape < 150.0:
+        x, wq = roots_genlaguerre(48, shape - 1.0)
+        g, wq = x / shape, wq / wq.sum()
+    else:
+        g = _gamma.ppf((np.arange(n_grid) + 0.5) / n_grid, a=shape, scale=1.0 / shape)
+        wq = np.full(n_grid, 1.0 / n_grid)
+    s, t = cell[..., None], training[..., None]
+    rhs = (a * (t + (1.0 - c) * k * g) + s * a * c / (1.0 - a * c)) / (1.0 - a * c)
+    return _ncx2_sf(2.0 * rhs, 2 * k, np.maximum(2.0 * s / (1.0 - a * c) ** 2, 1e-12)) @ wq
 
 
 def cfar_snr_for_pd(pd: float, stats: dict) -> float:
@@ -323,4 +349,4 @@ def count_clusters(det: np.ndarray) -> int:
 
 
 __all__ = ["cell_correlation", "tone_response", "correlation_length", "training_mask", "cfar_statistics_2d", "cfar_statistics",
-           "cfar_pd", "cfar_snr_for_pd", "noise_map", "count_clusters"]
+           "cfar_pd", "cfar_pd_steady", "cfar_snr_for_pd", "noise_map", "count_clusters"]
