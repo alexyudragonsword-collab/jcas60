@@ -633,3 +633,63 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   the report's 'masked' reads the largest value within half a bin: a warning that a stronger point is within a bin or two, not what is left at the target's place, and not a detection
   two roads now for row A's CA-CFAR with a list on the map: the report's closed form and this library's sums on its own map, read the same way; and fmcw_radar's count of frames beside both. Sections 8-10's own figures for row A are as they were (the target on a cell; 'closed only' there): the ledgers above are how they reach the report's
   not done: fmcw_radar's time engine on a list (its frame with the LO's phase noise, the leakage and the ADC in; the count above is white noise on the summed frames); the figures at the phases a list gives; where in its cell the target lies, for rows B and C (sections 8-10 put it on a cell for every row)
+
+== 12. where in its cell the target lies: section 9's wall 0.5 m beside the line of sight, rows B and A read one way (jcas60.in_cell) ==
+  sections 8-10 put the target on a cell for every row; here each row's grid is slid until the target is -0.5 .. +0.25 Doppler rows x -0.5 .. +0.25 CFAR cells from a cell, and it is read as section 11 reads row A: at the cell the target alone is strongest in, the other paths summed as fields there and in its training cells
+  'more' is what Pd 0.9 needs with the wall over what the target needs alone at the same place; 'anywhere' takes the places as one, against the lone target taken the same way; SNRs are the cell SNR of a point at rest on a cell
+  -- row B (two roads; a CFAR cell is a range cell; guard 2, training 8 cells; a lone target on a cell needs 11.82 dB) --
+    the lone target's loss to the grid, at its strongest cell [dB]: -0.50 rows: 3.49 1.93 1.43 1.94; -0.25 rows: 2.42 0.86 0.36 0.87; +0.00 rows: 2.07 0.51 0.01 0.52; +0.25 rows: 2.42 0.86 0.36 0.87; anywhere in its cell it needs +1.60 dB more than on a cell
+    the paths' phases turning together (section 9's): more +3.15 .. +8.89 dB; never at 0 of 16 places (the ceiling down to 1.000); on a cell +8.76 dB; anywhere +5.80 dB (ceiling 1.000)
+      -0.50 rows:   +3.15 dB at -0.50   +7.21 dB at -0.25   +8.89 dB at +0.00   +6.18 dB at +0.25
+      -0.25 rows:   +3.39 dB at -0.50   +7.48 dB at -0.25   +8.83 dB at +0.00   +6.00 dB at +0.25
+      +0.00 rows:   +3.63 dB at -0.50   +7.72 dB at -0.25   +8.76 dB at +0.00   +5.84 dB at +0.25
+      +0.25 rows:   +3.88 dB at -0.50   +7.96 dB at -0.25   +8.66 dB at +0.00   +5.68 dB at +0.25
+    each path's phase its own (a list of targets read as the report reads it): more -1.91 .. +7.48 dB; never at 0 of 16 places (the ceiling down to 1.000); on a cell +7.35 dB; anywhere +3.28 dB (ceiling 1.000)
+      -0.50 rows:   -1.91 dB at -0.50   +2.18 dB at -0.25   +7.00 dB at +0.00   +6.42 dB at +0.25
+      -0.25 rows:   -1.69 dB at -0.50   +2.47 dB at -0.25   +7.19 dB at +0.00   +6.25 dB at +0.25
+      +0.00 rows:   -1.48 dB at -0.50   +2.75 dB at -0.25   +7.35 dB at +0.00   +6.08 dB at +0.25
+      +0.25 rows:   -1.26 dB at -0.50   +3.04 dB at -0.25   +7.48 dB at +0.00   +5.92 dB at +0.25
+    64 places (8 a side), phases turning together: anywhere +5.94 dB, the lone target +1.40 dB over on a cell; more +3.15 .. +9.04 dB, never at 0
+    row B's second road, the lone target: the CA-CFAR run on 200 noise maps, the paths put in 87 times in each, the places in turn (1084 .. 1091 times a place), counted in the target's strongest cell
+      at  13.42 dB: anywhere counted 0.9002, closed 0.9000 (+0.0002; sigma 0.0023); place by place within 0.027, 2.55 sigma at the worst
+    row B's second road, the paths' phases turning together (section 9's): the CA-CFAR run on 200 noise maps, the paths put in 87 times in each, the places in turn (1084 .. 1091 times a place), counted in the target's strongest cell
+      at  13.42 dB: anywhere counted 0.7520, closed 0.7549 (-0.0030; sigma 0.0033); place by place within 0.038, 2.97 sigma at the worst
+      at  16.31 dB: anywhere counted 0.8316, closed 0.8344 (-0.0029; sigma 0.0028); place by place within 0.032, 2.84 sigma at the worst
+      at  19.21 dB: anywhere counted 0.8999, closed 0.9000 (-0.0001; sigma 0.0023); place by place within 0.026, 3.17 sigma at the worst
+    row B's second road, each path's phase its own (a list of targets read as the report reads it): the CA-CFAR run on 200 noise maps, the paths put in 87 times in each, the places in turn (1084 .. 1091 times a place), counted in the target's strongest cell
+      at  13.42 dB: anywhere counted 0.8256, closed 0.8228 (+0.0028; sigma 0.0029); place by place within 0.023, 1.86 sigma at the worst
+      at  15.06 dB: anywhere counted 0.8678, closed 0.8662 (+0.0016; sigma 0.0026); place by place within 0.019, 1.93 sigma at the worst
+      at  16.70 dB: anywhere counted 0.9024, closed 0.9000 (+0.0024; sigma 0.0022); place by place within 0.018, 1.71 sigma at the worst
+  -- row A (these sums only; a CFAR cell is 1/4 of a range cell; guard 2, training 8 cells; a lone target on a cell needs 12.26 dB) --
+    the lone target's loss to the grid, at its strongest cell [dB]: -0.50 rows: 1.52 1.46 1.44 1.46; -0.25 rows: 0.46 0.39 0.37 0.40; +0.00 rows: 0.10 0.04 0.02 0.05; +0.25 rows: 0.46 0.39 0.37 0.40; anywhere in its cell it needs +0.72 dB more than on a cell
+    the paths' phases turning together (section 9's): more +3.68 .. +9.43 dB; never at 1 of 16 places (the ceiling down to 0.880); on a cell +4.47 dB; anywhere +5.94 dB (ceiling 0.993)
+      -0.50 rows:   never    at -0.50   +9.43 dB at -0.25   +6.65 dB at +0.00   +5.38 dB at +0.25
+      -0.25 rows:   +9.27 dB at -0.50   +6.39 dB at -0.25   +4.91 dB at +0.00   +4.03 dB at +0.25
+      +0.00 rows:   +7.90 dB at -0.50   +5.72 dB at -0.25   +4.47 dB at +0.00   +3.68 dB at +0.25
+      +0.25 rows:   +8.42 dB at -0.50   +6.01 dB at -0.25   +4.69 dB at +0.00   +3.90 dB at +0.25
+    each path's phase its own (a list of targets read as the report reads it): more +5.82 .. +16.36 dB; never at 7 of 16 places (the ceiling down to 0.773); on a cell +7.67 dB; anywhere +15.50 dB (ceiling 0.911)
+      -0.50 rows:   never    at -0.50   never    at -0.25   never    at +0.00  +16.36 dB at +0.25
+      -0.25 rows:   never    at -0.50   never    at -0.25   +9.39 dB at +0.00   +6.78 dB at +0.25
+      +0.00 rows:   never    at -0.50  +11.88 dB at -0.25   +7.67 dB at +0.00   +5.82 dB at +0.25
+      +0.25 rows:   never    at -0.50  +16.00 dB at -0.25   +8.75 dB at +0.00   +6.48 dB at +0.25
+    64 places (8 a side), phases turning together: anywhere +5.48 dB, the lone target +0.64 dB over on a cell; more +3.42 .. +12.98 dB, never at 1
+  -- the two rows side by side: what the wall costs, and what the wider band is worth beside it --
+    the paths' phases turning together (section 9's):
+      on a cell (sections 9 and 11's place)  row B  +8.76 dB, row A  +4.47 dB: A needs 4.29 dB less
+      anywhere in its cell (16 places)       row B  +5.80 dB, row A  +5.94 dB: A needs 0.14 dB more
+      anywhere in its cell (64 places)       row B  +5.94 dB, row A  +5.48 dB: A needs 0.46 dB less
+      over the lone target on a cell, the table's criterion (16 places): row B  +7.39 dB, row A  +6.66 dB: A needs 0.73 dB less (the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)
+      over the lone target on a cell, the table's criterion (64 places): row B  +7.35 dB, row A  +6.12 dB: A needs 1.23 dB less (the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)
+    each path's phase its own (a list of targets read as the report reads it):
+      on a cell (sections 9 and 11's place)  row B  +7.35 dB, row A  +7.67 dB: A needs 0.32 dB more
+      anywhere in its cell (16 places)       row B  +3.28 dB, row A +15.50 dB: A needs 12.21 dB more
+      over the lone target on a cell, the table's criterion (16 places): row B  +4.88 dB, row A +16.22 dB: A needs 11.34 dB more (the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)
+  -- the wall's distance (the paths' phases turning together; row B at 0.5 m has the count above, the rest are these sums only; what Pd 0.9 needs more than the lone target, dB) --
+     aside   row B: on a cell   anywhere   over the places         never   row A: on a cell   anywhere   over the places         never   anywhere, A less than B
+    0.30 m            +13.63     +12.87   +12.44 .. +13.64    0 of 16            +11.30     +11.08   +10.42 .. +12.14    0 of 16     +1.79 dB
+    0.50 m             +8.76      +5.80    +3.15 ..  +8.89    0 of 16             +4.47      +5.94    +3.68 ..  +9.43    1 of 16     -0.14 dB
+    0.75 m             +0.33      +1.17    +0.03 ..  +7.48    0 of 16             +0.54      +0.71    +0.48 ..  +1.05    0 of 16     +0.46 dB
+    1.00 m             +0.08      +0.09    +0.05 ..  +0.21    0 of 16             +0.00      +0.00    +0.00 ..  +0.00    0 of 16     +0.09 dB
+    1.50 m             +0.12      +0.17    +0.12 ..  +0.26    0 of 16             +0.00      +0.00    +0.00 ..  +0.00    0 of 16     +0.17 dB
+    3.00 m             +0.00      +0.00    +0.00 ..  +0.00    0 of 16             +0.00      +0.00    +0.00 ..  +0.00    0 of 16     +0.00 dB
+  not done: row A across its cell on a second road (its report at the list's own place is section 11; the paths' phases turning together have none on row A); the person of section 8 and the fan of section 10 off their cells on row B; row C; a detection in the target's cell or the image's, whichever
