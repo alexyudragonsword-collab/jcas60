@@ -10,12 +10,13 @@ import numpy as np
 import pytest
 import yaml
 
-from jcas60 import body, config, scene
+from jcas60 import body, clutter, config, multipath, scene
 from jcas60 import budget as B
 from jcas60 import fmcw_row as A
 from jcas60 import row_a_scene as RS
 from jcas60 import sources as S
-from jcas60.physconst import C0
+from jcas60 import table as T
+from jcas60.physconst import C0, db
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
@@ -25,7 +26,7 @@ sys.path.insert(0, str(REPO / "tools"))
 def ctx():
     s = config.setup()
     b = RS.build(s)
-    return {"s": s, "b": b, "by": {c["name"]: c for c in b["scenes"]}}
+    return {"s": s, "b": b, "by": {c["name"]: c for c in b["scenes"]}, "cfar": {c["name"]: c for c in b["cfar"]["lists"]}}
 
 
 def _named(c, key):
@@ -34,6 +35,7 @@ def _named(c, key):
 
 # ----------------------------------------------------------------------------- the tables and the records
 SCENES = (("body", 8), ("wall", 3), ("fan", 65), ("fast", 4))
+LISTS = SCENES + (("fan10", 65), ("fan20", 65))                    # the fan's list again, the fan 10 and 20 dB stronger: read by the CA-CFAR's part only
 
 
 def test_the_tables_kept_are_the_ones_this_library_writes(ctx):
@@ -41,8 +43,16 @@ def test_the_tables_kept_are_the_ones_this_library_writes(ctx):
     them: the files are byte for byte what the module writes now, and have nothing but the two nodes the report takes."""
     s = ctx["s"]
     import upstream_report as U
-    assert tuple(RS.cfg("scenes")) == U.SCENES == tuple(n for n, _ in SCENES)
-    for name, n in SCENES:
+    assert tuple(RS.cfg("scenes")) == tuple(n for n, _ in SCENES) and tuple(RS.names()) == U.SCENES == tuple(n for n, _ in LISTS)
+    assert RS.stronger() == {"fan10": 10.0, "fan20": 20.0} and set(RS.stronger().values()) <= {float(x) for x in clutter.cfg("rcs_offsets_db")}
+    base = yaml.safe_load(RS.table_file("fan").read_text(encoding="utf-8"))
+    for name, o in RS.stronger().items():                           # the same list, nothing but the fan's points' RCS moved
+        t = yaml.safe_load(RS.table_file(name).read_text(encoding="utf-8"))
+        assert t["target"] == base["target"]
+        for x, y in zip(t["extra_targets"], base["extra_targets"]):
+            assert {k: x[k] for k in ("kind", "range_m", "velocity_mps")} == {k: y[k] for k in ("kind", "range_m", "velocity_mps")}
+            assert x["rcs_dbsm"] - y["rcs_dbsm"] == pytest.approx(o, abs=2e-6)
+    for name, n in LISTS:
         text = RS.table_file(name).read_text(encoding="utf-8")
         assert text == RS.table_text(s, name), name
         assert U.scene_table(name) == RS.table_file(name) and U.scene_record(name) == RS.record_file(name)
@@ -54,14 +64,15 @@ def test_the_tables_kept_are_the_ones_this_library_writes(ctx):
 def test_every_recorded_report_is_of_the_table_beside_it(ctx):
     """A report names the file it was given and its SHA-256; the record keeps both, and the pin."""
     import upstream_report as U
-    assert set(ctx["by"]) == {n for n, _ in SCENES}
-    for name, c in ctx["by"].items():
+    assert set(ctx["by"]) == {n for n, _ in SCENES} and set(ctx["cfar"]) == {n for n, _ in LISTS}
+    for name, n in LISTS:
         digest = hashlib.sha256(RS.table_file(name).read_bytes()).hexdigest()
         rec = json.loads(RS.record_file(name).read_text(encoding="utf-8"))
         assert rec["_provenance"] == U.scene_provenance(name)
         assert rec["_provenance"]["sha"] == U.UPSTREAM["sha"] == A.provenance()["sha"]
-        assert rec["_provenance"]["targets_sha256"] == rec["report"]["scene"]["sha256"] == digest == c["sha256"]
-        assert rec["report"]["scene"] == {"source": "file", "file": RS.table_file(name).name, "sha256": digest, "n_targets": c["n"]}
+        assert rec["_provenance"]["targets_sha256"] == rec["report"]["scene"]["sha256"] == digest
+        assert name not in ctx["by"] or ctx["by"][name]["sha256"] == digest
+        assert rec["report"]["scene"] == {"source": "file", "file": RS.table_file(name).name, "sha256": digest, "n_targets": n} and ctx["cfar"][name]["n"] == n
         assert f"--targets {RS.table_file(name).name}" in rec["_provenance"]["command"]
 
 
@@ -268,24 +279,172 @@ def test_the_term_the_map_leaves_out_moves_sections_8_to_10_by_hundredths_of_a_d
 
 def test_the_rest_of_a_list_moves_nothing_of_a_report_but_the_target_rows(ctx):
     """The wall's list (3 targets), the fan's (65) and the fast one (4) start with the same target.  Outside the
-    list's own rows the reports are equal value for value -- the CFAR node and the detection node among them: the
-    report has no threshold that knows what else is in the scene.  This is why sections 8-10's figures for row A keep
-    one road."""
+    list's own rows the reports are equal value for value -- the CFAR node and the detection node among them, which
+    are the lone target's.  What the rest of the list does to a target is in that target's own row: the skirt at its
+    place, and since 0.2.42 its ``cfar`` (the CA-CFAR with the whole list on the map)."""
     qs = ctx["b"]["same_first"]
     assert [(q["scenes"], q["n"]) for q in qs] == [(["wall", "fan"], [3, 65]), (["wall", "fast"], [3, 4]), (["fan", "fast"], [65, 4])]
     for q in qs:
         assert q["values"] > 600 and q["moved"] == []
-        assert q["moved_in_first_row"] == ["interference_dbc", "interferer", "margin_db"]
+        assert q["moved_in_first_row"] == ["cfar", "interference_dbc", "interferer", "margin_db"]
         assert q["pd_first"][0] == q["pd_first"][1]
     rep = RS.record("fan")["report"]
-    assert "cfar" in rep and "detection" in rep and not [k for t in rep["targets"] for k in t if "threshold" in k or "cfar" in k]
+    assert "cfar" in rep and "detection" in rep and all(set(RS.CFAR) <= set(t["cfar"]) and "grid_loss_db" in t for t in rep["targets"])
+    own = A.report()["targets"][0]["cfar"]                          # row A's own report: one target, nothing to sum
+    assert own["scene_loss_db"] == 0.0 and own["cell_others_dbc"] is None and own["phase_draws"] == 1
+
+
+# ----------------------------------------------------------------------------- the report's CA-CFAR with a list on the map
+def test_the_reports_cfar_and_this_librarys_sums_agree(ctx):
+    """fmcw_radar 0.2.42 (#58): every target's row has what the map's CA-CFAR makes of it with the whole list on the
+    map.  The same sums on this library's map of row A, read the report's way (each point of one velocity and moved by
+    the coupling, the grid as it is, its strongest cell, the report's phase sets), give the same figures: the two
+    codes share the config's numbers and the rule, not a line.  Where a ceiling sits just over the Pd asked for (the
+    wall: 0.906) the SNR needed is ill-conditioned -- 0.37 dB apart -- and the Pd at the report's own need is the
+    figure to hold: 0.9009."""
+    pd = ctx["s"].pd.value
+    reach = {"body": 1, "wall": 2, "fan": 1, "fast": 4, "fan10": 1, "fan20": 0}
+    for name, c in ctx["cfar"].items():
+        assert c["draws"] == 256 and c["more_sets"] == 4096 and len(c["points"]) == c["n"]
+        d = c["parts_diff_db"]
+        assert d["own_ring_dbc"] < 0.002 and (d["others_cell_dbc"] is None or d["others_cell_dbc"] < 0.03) and d["others_ring_dbc"] < 0.05, (name, d)
+        assert c["grid_loss_diff_db"] < 0.005 and c["parts_compared"] >= 2 * c["n"]
+        assert c["limit_diff"] < (0.1 if c["n"] > 8 else 0.025), (name, c["limit_diff"])       # 64 other points on 256 sets: each side's own sample of them
+        assert c["reach"] == c["reach_report"] == reach[name], name
+        p = c["points"][0]
+        r = p["report"]
+        assert abs(p["alone_db"] - r["snr_pd90_alone_db"]) < 0.01 and abs(p["pd_at_reports_alone"] - pd) < 1e-3
+        if r["scene_loss_db"] is None:
+            assert p["more_db"] is None and p["scene_db"] is None and r["pd_scene_limit"] < pd and p["limit"] < pd
+        else:
+            assert abs(p["pd_at_reports_scene"] - pd) < 2e-3, name
+            assert abs(p["more_db"] - r["scene_loss_db"]) < (0.4 if name == "wall" else 0.02), (name, p["more_db"], r["scene_loss_db"])
+    got = {n: (round(c["points"][0]["report"]["scene_loss_db"], 2), round(c["points"][0]["more_db"], 2)) for n, c in ctx["cfar"].items() if c["points"][0]["more_db"] is not None}
+    assert got == {"body": (1.91, 1.89), "wall": (16.01, 15.65), "fan": (0.07, 0.07), "fast": (0.24, 0.24), "fan10": (0.78, 0.78)}
+    wall = ctx["cfar"]["wall"]["points"][0]
+    assert round(wall["report"]["pd_scene_limit"], 3) == round(wall["limit"], 3) == 0.906 and round(wall["pd_at_reports_scene"], 4) == 0.9009
+    # the person by the report: of its eight points the torso alone can reach Pd 0.9 at any phase of the others
+    assert [r["name"] for r in ctx["cfar"]["body"]["points"] if r["report"]["pd_scene_limit"] >= pd] == ["torso"]
+    assert max(r["report"]["pd_scene_limit"] for r in ctx["cfar"]["body"]["points"][1:]) < 0.64
+    # the strong fan: 256 sets among 64 points leave the ceiling's second digit open; the longer sequence settles it
+    fan = ctx["cfar"]["fan20"]["points"][0]
+    assert (round(fan["report"]["pd_scene_limit"], 3), round(fan["limit"], 3), round(fan["limit_more_sets"], 3)) == (0.414, 0.371, 0.359)
+
+
+def test_the_sums_are_the_reports_rule():
+    """The pieces the comparison stands on: the phase sets are the report's sequence; a slid grid puts the first point
+    on a cell; many points at once are the one-point response; no level is returned under a ceiling below the Pd."""
+    turn = RS.any_phase(4, 1, 256)
+    assert turn.shape == (256, 4) and np.all(turn[:, 1] == 1.0) and np.allclose(np.abs(turn), 1.0)
+    frac = np.mod(np.angle(turn[:3, [0, 2, 3]]) / (2.0 * np.pi), 1.0)
+    assert np.allclose(frac, np.mod((np.arange(3)[:, None] + 0.5) * np.sqrt([2.0, 5.0, 7.0])[None, :], 1.0))        # the j-th prime is the j-th point's, whoever is at zero
+    s, grid = config.setup(), body.grid_a()
+    pts = RS.as_reported(grid, RS.listed(s, "wall"))
+    rows, cells = np.arange(3) + 0.25, np.arange(130, 140) / grid.pad
+    many = body.responses(grid, pts, rows, cells)
+    for p, got in zip(pts, many):
+        assert np.allclose(got, np.sqrt(p.weight) * body.response(grid, p, rows, cells), rtol=0, atol=1e-12)
+    stats, guard, train = body.cfar_a(T.row_a()["pfa"].value)
+    on = RS.fields(grid, guard, train, pts, [0], (0.0, 0.0))[0]
+    off = RS.fields(grid, guard, train, pts, [0])[0]
+    assert -db(abs(on[0][0]) ** 2) < 0.03 < -db(abs(off[0][0]) ** 2)                # on a cell it loses its walk alone; as the grid is, 0.13 dB
+    assert on[1].shape == (3, int(RS._cfarstats.training_mask(guard, train).sum()))
+    q = RS.sums(*off, 0, RS.any_phase(3, 0, 256))
+    assert q["cell"].shape == q["ring"].shape == (256,) and q["own"] == abs(off[0][0]) ** 2
+    assert RS._level(q["cell"], q["ring"], stats, 0.95) is None and RS._level(q["cell"], q["ring"], stats, 0.9) is not None   # the wall's ceiling is 0.906
+    assert RS.figures(q, stats, 0.9, needs=False)["more_db"] is None
+
+
+def test_the_ledgers_lead_from_the_sections_figures_to_the_reports(ctx):
+    """Law 4: more than 1 dB between this library's figures for row A and the report's is looked into, not tuned away.
+    The person: 5.64 dB against the report's 1.91 is the reference (the torso holds 3.43 dB less than the whole RCS the
+    section counts in), then the phase draws (0.10 dB: the section's 2000 random ones) and the torso's place in its
+    cell (0.19 dB).  The wall: 4.46 dB against 16.01 is the paths' phases (a list does not say the image's follows the
+    target's: +3.2 dB) and the target's place in its cell (+8.0 dB).  The fan: the section takes a whole turn, the list
+    one angle.  Each ledger's third or fourth line is this section's sums on the section's own basis -- they give the
+    section's closed form back, which is what lets the lines after it be read as differences."""
+    k = ctx["b"]["cfar"]
+    person, wall = [q["more_db"] for q in k["person"]], [q["more_db"] for q in k["wall"]]
+    assert [round(x, 2) for x in person] == [5.64, 2.21, 2.18, 2.18, 2.08, 1.89, 1.91]
+    assert [round(x, 2) for x in wall] == [4.46, 4.46, 4.47, 7.67, 15.65, 16.01]
+    weight = db(RS.listed(ctx["s"], "body")[0].weight)
+    assert round(weight, 2) == -3.43 and person[1] == pytest.approx(person[0] + weight, abs=1e-12)
+    assert abs(person[3] - person[2]) < 0.01 and abs(wall[2] - wall[1]) < 0.01              # the section's closed form, by this section's sums
+    c = ctx["b"]["coupling"]
+    assert person[0] == c["person"][0]["rows"][0]["more_db"] and person[2] == pytest.approx(c["person"][0]["rows"][1]["more_db"] + weight, abs=1e-12)
+    assert wall[:2] == [r["more_db"] for r in c["wall"]["rows"]]
+    assert person[-2:] == [ctx["cfar"]["body"]["points"][0]["more_db"], ctx["cfar"]["body"]["points"][0]["report"]["scene_loss_db"]]
+    assert wall[-2:] == [ctx["cfar"]["wall"]["points"][0]["more_db"], ctx["cfar"]["wall"]["points"][0]["report"]["scene_loss_db"]]
+    fans = {q["name"]: q for q in k["fan"]}
+    assert list(fans) == ["fan", "fan10", "fan20"] and all(q["angles"] == 15 for q in fans.values())
+    assert [round(x["more_db"], 2) for x in fans["fan"]["steps"]] == [0.10, 0.10, 0.10, 0.06, 0.07, 0.07]
+    assert [round(x["more_db"], 2) for x in fans["fan10"]["steps"]] == [1.18, 1.18, 1.18, 0.69, 0.78, 0.78]
+    assert all(x["more_db"] is None for x in fans["fan20"]["steps"]) and [round(x["pd"], 3) for x in fans["fan20"]["steps"]] == [0.382, 0.379, 0.394, 0.405, 0.372, 0.414]
+    for name in ("fan", "fan10"):
+        st = fans[name]["steps"]
+        assert abs(st[2]["more_db"] - st[1]["more_db"]) < 0.01, name                         # a whole turn of lists, pooled: the section's figure
+    by = {q["offset_db"]: q["rows"] for q in c["fan"]}
+    assert [x["more_db"] for x in fans["fan10"]["steps"][:2]] == [r["more_db"] for r in by[10.0]] and [x["pd"] for x in fans["fan20"]["steps"][:2]] == [r["pd_here"] for r in by[20.0]]
+
+
+def test_where_in_its_cell_the_target_lies_moves_the_walls_figure_most(ctx):
+    """Sections 8-10 put the target on a cell (the table's criterion does, for every row).  Read the report's way with
+    the grid slid, the person's torso needs 1.87 .. 4.64 dB more over the cell and always gets there; the wall's
+    direct path needs 5.82 dB at best and never gets there at 7 of 16 places with each path's phase its own -- and at
+    1 of 16 even with the phases turning together as section 9 has them (3.68 .. 9.43 dB elsewhere).  The image is
+    1.5 cells further and 3.3 dB stronger: it is in the target's training cells, and where its skirt takes most of
+    the target's cell no SNR helps.  So section 9's 4.46 dB for row A is the figure of one place in the cell."""
+    k = ctx["b"]["cfar"]
+    person, wall = k["across"]
+    assert person["name"] == "body" and wall["name"] == "wall" and person["slides"] == wall["slides"] == [-0.5, -0.25, 0.0, 0.25] and person["places"] == 16
+    assert [round(x, 2) for x in person["any"]["span_db"]] == [1.87, 4.64] and person["any"]["never"] == 0 and round(person["any"]["limit_min"], 3) == 0.984
+    assert [round(x, 2) for x in wall["any"]["span_db"]] == [5.82, 16.36] and wall["any"]["never"] == 7 and round(wall["any"]["limit_min"], 3) == 0.773
+    assert [round(x, 2) for x in wall["together"]["span_db"]] == [3.68, 9.43] and wall["together"]["never"] == 1 and round(wall["together"]["limit_min"], 3) == 0.880
+    assert wall["together"]["more_db"][0][0] is None and all(x is None for x in wall["any"]["more_db"][0][:3])   # half a row and half a padded cell off
+    # on a cell (no slide either way) these are the ledgers' lines
+    assert person["any"]["more_db"][2][2] == k["person"][4]["more_db"]
+    assert wall["together"]["more_db"][2][2] == k["wall"][2]["more_db"] and wall["any"]["more_db"][2][2] == k["wall"][3]["more_db"]
+    assert set(wall) >= {"any", "together"} and "together" not in person
+    assert np.allclose(multipath.turns()[:, [multipath.DIRECT]], 1.0)                         # the direct path is the one the others turn against
+
+
+def test_fmcw_radars_own_count_is_recorded_and_agrees_where_the_phase_sets_suffice(ctx):
+    """The report's closed form has a second road of fmcw_radar's own: frames of the list plus noise through its
+    processing and its CA-CFAR, counted.  It is not in a report, so it is run at the same pin and kept like one.
+    Of 1000 frames each: within 3 sigma of this library's sums (the longer phase sequence) at all twelve points, and of
+    the report's closed form at ten -- the two it misses are the fan 20 dB stronger, where 256 phase sets among 64
+    points are too few (0.414 against 360 of 1000 counted and 0.360 by the longer sequence)."""
+    import upstream_report as U
+    assert tuple(RS.cfg("counted")) == U.COUNTED and int(RS.cfg("counted_trials")) == U.TRIALS and int(RS.cfg("counted_seed")) == U.SEED
+    assert set(U.COUNTED) <= set(U.SCENES)
+    k = ctx["b"]["cfar"]
+    assert [c["name"] for c in k["counted"]] == list(U.COUNTED)
+    for c in k["counted"]:
+        rec = json.loads(RS.counted_file(c["name"]).read_text(encoding="utf-8"))
+        assert rec["_provenance"] == U.counted_provenance(c["name"]) and U.counted_record(c["name"]) == RS.counted_file(c["name"])
+        assert rec["_provenance"]["sha"] == U.UPSTREAM["sha"] and rec["_provenance"]["count_sha256"] == hashlib.sha256(U.COUNT.encode("utf-8")).hexdigest()
+        assert c["trials"] == U.TRIALS and c["seed"] == U.SEED and len(c["runs"]) == 3
+        first = RS.record(c["name"])["report"]["targets"][0]["cfar"]
+        assert [q["alone"] for q in c["runs"]] == [True, False, False] and all(q["trials"] == U.TRIALS and q["phases"] == "random" for q in c["runs"])
+        assert c["runs"][0]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9) and c["runs"][1]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9)
+        assert c["runs"][2]["snr_db"] == pytest.approx(first["snr_pd90_scene_db"] if first["snr_pd90_scene_db"] is not None else first["snr_db"], abs=1e-9)
+        assert c["runs"][2]["at"] == ("table" if first["snr_pd90_scene_db"] is None else "scene")
+        assert c["worst_sigmas_here"] < 3.0, (c["name"], c["worst_sigmas_here"])
+    got = {c["name"]: [q["detections"] for q in c["runs"]] for c in k["counted"]}
+    assert got == {"body": [920, 739, 894], "wall": [927, 577, 905], "fan10": [927, 816, 898], "fan20": [927, 88, 360]}
+    over = [(c["name"], n) for c in k["counted"] for n, q in enumerate(c["runs"]) if abs(q["sigmas"]) >= 3.0]
+    assert over == [("fan20", 1), ("fan20", 2)]
+    last = k["counted"][-1]["runs"][2]
+    assert round(last["closed"], 3) == 0.414 and round(last["here"], 3) == 0.360 and abs(last["sigmas_here"]) < 0.1
 
 
 # ----------------------------------------------------------------------------- the section and the choice
-def test_the_section_says_what_still_has_one_road(ctx):
+def test_the_section_says_what_has_two_roads_now_and_what_is_not_done(ctx):
     text = "\n".join(RS.render(ctx["b"]))
     assert text.startswith("== 11. row A on the same scenes")
-    for said in ("keep the closed form only", "one road only, still", "asked for upstream", "not a detection", "is never under", "v f_end / S", "does not have that term",
+    for said in ("two roads now for row A's CA-CFAR with a list on the map", "'closed only' there", "not done: fmcw_radar's time engine on a list", "for rows B and C",
+                 "from section 8's figure for row A to the report's", "from section 9's figure for row A to the report's", "from section 10's figure for row A to the report's",
+                 "never at 7 of 16 places", "never at 1 of 16 places", "fmcw_radar's own count of its closed form", "360 / 1000", "the report's alone", "not a detection", "is never under", "v f_end / S", "does not have that term",
                  "masked by the report: 3 of 8", "masked by the report: 1 of 3", "masked by the report: 2 of 65", "masked by the report: 0 of 4", "0 differ",
                  "two roads for row A's walk", "that interferer moves 5.00 mm inside one"):
         assert said in text, said
@@ -296,4 +455,5 @@ def test_the_section_says_what_still_has_one_road(ctx):
 def test_the_choice_is_visible_and_says_what_it_would_move():
     e = S.entry(RS.KEY)
     assert e.source == "assumed" and "换了会动什么" in e.note
-    assert set(e.value) == {"scenes", "body_instant", "decimals", "envelope_half_bin", "envelope_steps_a_bin", "print_every"}
+    assert set(e.value) == {"scenes", "body_instant", "decimals", "envelope_half_bin", "envelope_steps_a_bin", "print_every",
+                            "stronger_fans_db", "cfar_floor_dbc", "cfar_more_sets", "cfar_slides", "counted", "counted_trials", "counted_seed"}

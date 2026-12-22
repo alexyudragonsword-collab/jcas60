@@ -1,0 +1,71 @@
+# section 10's fan with a blade at 30 deg, every point at its mid-frame velocity: the table's target first, then 4 blades of 16 points; the fan 10 dB stronger.
+# Written by jcas60 (python tools/upstream_report.py scenes) for fmcw_radar's tools/budget_report.py --targets; not edited by hand.
+# Every point has the velocity it has in the middle of row A's frame and starts where that puts it at the first chirp
+# (fmcw_radar 0.2.41 moves a target during the frame); its RCS is the one that gives it, by R^-4 at that range,
+# the echo jcas60 gives it (jcas60.row_a_scene).
+target: {kind: custom, range_m: 5.0, velocity_mps: 2.0, rcs_dbsm: -10.0}
+extra_targets:
+  - {kind: custom, range_m: 5.111683, velocity_mps: -1.123029, rcs_dbsm: -18.875068}
+  - {kind: custom, range_m: 5.141629, velocity_mps: -1.414465, rcs_dbsm: -18.862093}
+  - {kind: custom, range_m: 5.171641, velocity_mps: -1.702602, rcs_dbsm: -18.849563}
+  - {kind: custom, range_m: 5.201719, velocity_mps: -1.98748, rcs_dbsm: -18.837468}
+  - {kind: custom, range_m: 5.231861, velocity_mps: -2.269145, rcs_dbsm: -18.825795}
+  - {kind: custom, range_m: 5.262066, velocity_mps: -2.547637, rcs_dbsm: -18.814531}
+  - {kind: custom, range_m: 5.292334, velocity_mps: -2.822998, rcs_dbsm: -18.803667}
+  - {kind: custom, range_m: 5.322663, velocity_mps: -3.095271, rcs_dbsm: -18.793191}
+  - {kind: custom, range_m: 5.353051, velocity_mps: -3.364496, rcs_dbsm: -18.783093}
+  - {kind: custom, range_m: 5.383499, velocity_mps: -3.630714, rcs_dbsm: -18.773362}
+  - {kind: custom, range_m: 5.414005, velocity_mps: -3.893965, rcs_dbsm: -18.763987}
+  - {kind: custom, range_m: 5.444567, velocity_mps: -4.154288, rcs_dbsm: -18.75496}
+  - {kind: custom, range_m: 5.475186, velocity_mps: -4.411724, rcs_dbsm: -18.746271}
+  - {kind: custom, range_m: 5.50586, velocity_mps: -4.66631, rcs_dbsm: -18.737911}
+  - {kind: custom, range_m: 5.536588, velocity_mps: -4.918084, rcs_dbsm: -18.72987}
+  - {kind: custom, range_m: 5.56737, velocity_mps: -5.167086, rcs_dbsm: -18.72214}
+  - {kind: custom, range_m: 4.945607, velocity_mps: -2.011648, rcs_dbsm: -18.936084}
+  - {kind: custom, range_m: 4.931599, velocity_mps: -2.556225, rcs_dbsm: -18.939887}
+  - {kind: custom, range_m: 4.917805, velocity_mps: -3.104163, rcs_dbsm: -18.944402}
+  - {kind: custom, range_m: 4.904225, velocity_mps: -3.655424, rcs_dbsm: -18.949645}
+  - {kind: custom, range_m: 4.890862, velocity_mps: -4.20997, rcs_dbsm: -18.955631}
+  - {kind: custom, range_m: 4.877718, velocity_mps: -4.767758, rcs_dbsm: -18.962375}
+  - {kind: custom, range_m: 4.864793, velocity_mps: -5.328744, rcs_dbsm: -18.969893}
+  - {kind: custom, range_m: 4.852091, velocity_mps: -5.892882, rcs_dbsm: -18.978199}
+  - {kind: custom, range_m: 4.839612, velocity_mps: -6.460123, rcs_dbsm: -18.987309}
+  - {kind: custom, range_m: 4.827359, velocity_mps: -7.030417, rcs_dbsm: -18.99724}
+  - {kind: custom, range_m: 4.815333, velocity_mps: -7.60371, rcs_dbsm: -19.008007}
+  - {kind: custom, range_m: 4.803535, velocity_mps: -8.179947, rcs_dbsm: -19.019626}
+  - {kind: custom, range_m: 4.791969, velocity_mps: -8.759069, rcs_dbsm: -19.032113}
+  - {kind: custom, range_m: 4.780634, velocity_mps: -9.341017, rcs_dbsm: -19.045484}
+  - {kind: custom, range_m: 4.769534, velocity_mps: -9.925727, rcs_dbsm: -19.059756}
+  - {kind: custom, range_m: 4.758669, velocity_mps: -10.513136, rcs_dbsm: -19.074945}
+  - {kind: custom, range_m: 4.889337, velocity_mps: 1.172401, rcs_dbsm: -18.98794}
+  - {kind: custom, range_m: 4.860008, velocity_mps: 1.493686, rcs_dbsm: -19.005256}
+  - {kind: custom, range_m: 4.830758, velocity_mps: 1.818699, rcs_dbsm: -19.023155}
+  - {kind: custom, range_m: 4.801588, velocity_mps: 2.147486, rcs_dbsm: -19.041652}
+  - {kind: custom, range_m: 4.772501, velocity_mps: 2.480095, rcs_dbsm: -19.060765}
+  - {kind: custom, range_m: 4.743496, velocity_mps: 2.816572, rcs_dbsm: -19.080511}
+  - {kind: custom, range_m: 4.714577, velocity_mps: 3.156965, rcs_dbsm: -19.100908}
+  - {kind: custom, range_m: 4.685744, velocity_mps: 3.50132, rcs_dbsm: -19.121976}
+  - {kind: custom, range_m: 4.657, velocity_mps: 3.849685, rcs_dbsm: -19.143733}
+  - {kind: custom, range_m: 4.628345, velocity_mps: 4.202107, rcs_dbsm: -19.166199}
+  - {kind: custom, range_m: 4.599781, velocity_mps: 4.558634, rcs_dbsm: -19.189394}
+  - {kind: custom, range_m: 4.571311, velocity_mps: 4.919313, rcs_dbsm: -19.213339}
+  - {kind: custom, range_m: 4.542936, velocity_mps: 5.284191, rcs_dbsm: -19.238055}
+  - {kind: custom, range_m: 4.514658, velocity_mps: 5.653315, rcs_dbsm: -19.263566}
+  - {kind: custom, range_m: 4.486478, velocity_mps: 6.026733, rcs_dbsm: -19.289893}
+  - {kind: custom, range_m: 4.458399, velocity_mps: 6.40449, rcs_dbsm: -19.317059}
+  - {kind: custom, range_m: 5.057266, velocity_mps: 1.962314, rcs_dbsm: -18.92881}
+  - {kind: custom, range_m: 5.07301, velocity_mps: 2.477102, rcs_dbsm: -18.930483}
+  - {kind: custom, range_m: 5.08895, velocity_mps: 2.988276, rcs_dbsm: -18.932735}
+  - {kind: custom, range_m: 5.105083, velocity_mps: 3.495818, rcs_dbsm: -18.935552}
+  - {kind: custom, range_m: 5.121408, velocity_mps: 3.999713, rcs_dbsm: -18.938922}
+  - {kind: custom, range_m: 5.137923, velocity_mps: 4.499948, rcs_dbsm: -18.942832}
+  - {kind: custom, range_m: 5.154626, velocity_mps: 4.996512, rcs_dbsm: -18.947268}
+  - {kind: custom, range_m: 5.171516, velocity_mps: 5.489395, rcs_dbsm: -18.952219}
+  - {kind: custom, range_m: 5.18859, velocity_mps: 5.978588, rcs_dbsm: -18.957672}
+  - {kind: custom, range_m: 5.205847, velocity_mps: 6.464084, rcs_dbsm: -18.963616}
+  - {kind: custom, range_m: 5.223285, velocity_mps: 6.945878, rcs_dbsm: -18.970037}
+  - {kind: custom, range_m: 5.240902, velocity_mps: 7.423967, rcs_dbsm: -18.976925}
+  - {kind: custom, range_m: 5.258696, velocity_mps: 7.898347, rcs_dbsm: -18.984268}
+  - {kind: custom, range_m: 5.276665, velocity_mps: 8.369017, rcs_dbsm: -18.992055}
+  - {kind: custom, range_m: 5.294809, velocity_mps: 8.835979, rcs_dbsm: -19.000274}
+  - {kind: custom, range_m: 5.313124, velocity_mps: 9.299232, rcs_dbsm: -19.008914}
