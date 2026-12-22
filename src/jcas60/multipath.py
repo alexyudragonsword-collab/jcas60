@@ -437,4 +437,6 @@ def render(b: dict) -> list:
     w(f"  the image behind that wall reads at {f0['image_m']:g} m and comes nearer at the target's speed; the floor's rise is closed form here and on both roads in example 01 section 10")
     w("  the path over the facing wall on one leg needs the target to scatter forward; it stands still at the wall's own range and is not modelled")
     w("  one road only: row A throughout (step 5 is its report on a list of targets); the tables by distance, range, material, antenna and floor; row C is not done")
+    w("  every figure of this section has the target on a cell, as the table's criterion has it; with the target anywhere in its cell the wall's cost is another figure on both rows, "
+      "and the difference between the rows another: section 12 (two roads on both rows)")
     return L

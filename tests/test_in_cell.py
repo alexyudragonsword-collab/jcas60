@@ -16,7 +16,7 @@ from jcas60 import table as T
 @pytest.fixture(scope="module")
 def ctx():
     s = config.setup()
-    b = IC.build(s, T.row_a()["pfa"])                              # the section alone: sections 1-11 are built only by the tests that set it beside them
+    b = IC.build(s, T.row_a()["pfa"])                              # the section alone (built once: the scene's tests are handed this one)
     return {"s": s, "b": b, "row": {r["row"]: r for r in b["rows"]}, "aside": {e["aside_m"]: e for e in b["by_aside"]}}
 
 
@@ -138,7 +138,130 @@ def test_law4_row_bs_sums_against_the_ca_cfar_counted_on_noise_maps(ctx):
             n += len(q["sigmas"])
         assert c["rows"][-1]["any_closed"] == pytest.approx(ctx["s"].pd.value, abs=1e-6)       # the last level is the sums' own need
     assert n == 7 * 16
-    assert "counted" not in ctx["row"]["A"]
+
+
+def test_law4_row_b_in_db_the_count_reaches_pd_where_the_sums_say(ctx):
+    """The same in dB: the level the count reaches Pd at, read off half a dB below, at and above the sums' level."""
+    rb = ctx["row"]["B"]
+    alone, together, own = (c["need"] for c in rb["counted"])
+    assert alone["step_db"] == float(IC.cfg("bracket_db")) and alone["inside"] and together["inside"] and own["inside"]
+    assert alone["counted_db"] == pytest.approx(alone["closed_db"], abs=0.05) and alone["sigma_db"] < 0.04
+    assert together["counted_db"] == pytest.approx(together["closed_db"], abs=0.25) and own["counted_db"] == pytest.approx(own["closed_db"], abs=0.3)
+    m = rb["counted_more"]
+    assert m[IC.TOGETHER]["more_db"] == pytest.approx(rb[IC.TOGETHER]["any"]["more_db"], abs=3.0 * m[IC.TOGETHER]["more_sigma_db"])
+    assert m[IC.TOGETHER]["more_db"] == pytest.approx(5.80, abs=0.25) and m[IC.OWN]["more_db"] == pytest.approx(3.28, abs=0.4)
+    f = rb["finer"]
+    assert f["counted_alone"]["counted_db"] == pytest.approx(f["any"]["alone_db"], abs=0.08) and f["counted_more"]["more_db"] == pytest.approx(f["any"]["more_db"], abs=0.4)
+
+
+def test_law4_row_a_has_its_second_road_and_the_two_are_within_half_a_db(ctx):
+    """Row A's count is on its own noise maps (its range window, the padded transform, its Doppler window) under its
+    own CA-CFAR.  What the wall costs: within 0.5 dB of the sums at 16 places and at 64 (law 4's bound is 1 dB)."""
+    ra, s = ctx["row"]["A"], ctx["s"]
+    w, n_fft, n_maps, about = IC.noise(s, "A")
+    assert (w.size, n_fft, n_maps, about) == (body._samples_a(), body._samples_a() * body.grid_a().pad, int(IC.cfg("row_a_maps")), (body._samples_a() - 1) / 2.0)
+    assert IC.noise(s, "B")[1:] == (int(S.num("jcas60.cfar_monte_carlo#range_cells").value), int(S.num("jcas60.cfar_monte_carlo#maps").value), None)
+    runs = ra["counted"]
+    assert [c["label"] for c in runs] == ["alone", IC.TOGETHER, IC.OWN] and all(c["trials_a_place"][0] > 1000 for c in runs)
+    m, f = ra["counted_more"], ra["finer"]
+    # what the wall costs by the count is the count's own two levels: among the paths over alone, not over the sums' alone
+    assert m[IC.TOGETHER]["alone_db"] == runs[0]["need"]["counted_db"] and m[IC.TOGETHER]["need_db"] == runs[1]["need"]["counted_db"]
+    assert m[IC.TOGETHER]["more_db"] == m[IC.TOGETHER]["need_db"] - m[IC.TOGETHER]["alone_db"] and m[IC.TOGETHER]["more_db"] == pytest.approx(6.40, abs=0.1)
+    assert f["counted_more"]["alone_db"] == f["counted_alone"]["counted_db"] and f["counted_more"]["more_db"] == pytest.approx(5.67, abs=0.1)
+    assert m[IC.TOGETHER]["more_db"] - ra[IC.TOGETHER]["any"]["more_db"] == pytest.approx(0.46, abs=0.3)          # measured: +0.46 +-0.09
+    assert f["counted_more"]["more_db"] - f["any"]["more_db"] == pytest.approx(0.19, abs=0.3)                     # measured: +0.19 +-0.09
+    assert abs(m[IC.TOGETHER]["more_db"] - ra[IC.TOGETHER]["any"]["more_db"]) < 1.0 and abs(f["counted_more"]["more_db"] - f["any"]["more_db"]) < 1.0
+    # each phase its own: the ceiling is 0.911, the curve nearly flat at 0.9 -- the count agrees in Pd, a level cannot be read to a dB
+    own = runs[2]
+    assert abs(own["rows"][-1]["any_counted"] - own["rows"][-1]["any_closed"]) < 0.01 and own["need"]["sigma_db"] > 0.5
+    # the one place the sums say is never reached stays under Pd in the count as well, at the anywhere need
+    never = [k for k, x in enumerate(_flat(ra[IC.TOGETHER]["more_db"])) if x is None]
+    assert len(never) == 1 and runs[1]["rows"][-1]["counted"][never[0]] < s.pd.value - 0.03
+
+
+def test_law4_row_as_lone_target_counts_above_its_reports_closed_form(ctx):
+    """What the second road found on row A: at the level the closed form (the report's) gives for Pd 0.9 the count has
+    0.92, at every place of the cell alike -- Pd 0.9 is reached 0.2 dB lower.  Row B's count sits on its sums."""
+    a, b = (next(c for c in ctx["row"][r]["counted"] if c["label"] == "alone") for r in ("A", "B"))
+    qa, qb = a["rows"][0], b["rows"][0]
+    assert qa["any_closed"] == pytest.approx(0.9, abs=1e-6) and qa["any_counted"] - qa["any_closed"] == pytest.approx(0.019, abs=0.007)
+    assert qa["any_counted"] - qa["any_closed"] > 5.0 * qa["any_sigma"] and abs(qb["any_counted"] - qb["any_closed"]) < 2.0 * qb["any_sigma"]
+    assert np.mean(np.array(qa["counted"]) > np.array(qa["closed"])) > 0.9                  # not one place's doing
+    assert a["need"]["counted_db"] - a["need"]["closed_db"] == pytest.approx(-0.19, abs=0.06)
+    fa = ctx["row"]["A"]["finer"]
+    assert fa["counted_alone"]["counted_db"] - fa["any"]["alone_db"] == pytest.approx(-0.19, abs=0.06)
+
+
+def _plain_tone(guard: int, train: int, maps: int) -> tuple:
+    """Nothing of this library's maps: a tone on a cell in the chirps' samples, through row A's two transforms and the
+    CA-CFAR, at the SNR fmcw_radar's closed form says Pd 0.9 needs.  -> (counted Pd, trials, the tone's share in the
+    training cells' mean)."""
+    from jcas60 import fmcw_row as A
+    from jcas60.vendor.fmcw_radar.processing import cfar, cfarstats
+    from jcas60.vendor.fmcw_radar.processing.windows import range_window, window
+    pfa, n, pad, m = T.row_a()["pfa"].value, body._samples_a(), int(A.get("cfar.range_pad")), int(A.get("radar.n_chirps"))
+    w, wd = range_window(A.get("radar.range_window"), n, 0), window(A.get("radar.doppler_window"), m)
+    st = cfarstats.cfar_statistics_2d(wd, 1, w, pad, guard, train, pfa)
+    need, h = cfarstats.cfar_snr_for_pd(0.9, st), guard + train
+    kd, kr = np.arange(h + 2, m - h - 2, h + 5), np.arange(h + pad + 1, n * pad - h - pad - 1, h + 5 * pad)
+    t, k = np.arange(n), np.arange(m)
+    sig = np.zeros((m, n), dtype=complex)
+    for d in kd:
+        for c in kr:
+            sig += np.exp(2j * np.pi * d * k / m)[:, None] * np.exp(2j * np.pi * c * t / (n * pad))[None, :] * np.exp(2j * np.pi * ((d * 7 + c * 13) % 97) / 97)
+    amp = math.sqrt(10.0 ** (need / 10.0) * float(np.sum(w ** 2)) * float(np.sum(wd ** 2))) / (float(np.sum(w)) * float(np.sum(wd)))
+    rng, hit = np.random.default_rng(3), 0
+    for _ in range(maps):
+        x = (rng.standard_normal((m, n)) + 1j * rng.standard_normal((m, n))) / math.sqrt(2.0)
+        p = np.abs(np.fft.fft(np.fft.fft((x + amp * sig) * w[None, :], n * pad, axis=1) * wd[:, None], axis=0)) ** 2
+        hit += int(cfar.ca_cfar_2d(p, guard, train, pfa)[1][np.ix_(kd, kr)].sum())
+    return hit / (maps * kd.size * kr.size), maps * kd.size * kr.size, st["tone_leak"]
+
+
+def test_law4_why_row_as_count_is_above_the_closed_form_the_main_lobe_in_the_training_cells():
+    """The cause, on a road that has nothing of this library's maps in it.  With row A's guard (half a range cell) the
+    tone's own main lobe lies in the training cells and the count is 0.018 over the closed form's 0.9; with the guard
+    two range cells wide it does not, and the count is on 0.9."""
+    _, guard, train = body.cfar_a(T.row_a()["pfa"].value)
+    near, n_near, leak_near = _plain_tone(guard, train, 20)
+    wide, n_wide, leak_wide = _plain_tone(4 * guard, train, 30)
+    assert leak_near > 0.005 > 1e-4 > leak_wide
+    assert near - 0.9 == pytest.approx(0.018, abs=0.008) and near - 0.9 > 4.0 * math.sqrt(0.9 * 0.1 / n_near)
+    assert abs(wide - 0.9) < 3.0 * math.sqrt(0.9 * 0.1 / n_wide)
+
+
+def test_law4_the_noise_and_the_points_go_through_one_transform(ctx):
+    """Row A's noise maps are taken about the chirp's middle, as its pulse is.  Taken about the first sample instead
+    (the same powers, the neighbouring cells' noise hanging together in other phases than the target's skirt has) the
+    lone target counts 0.015 under the sums instead of 0.019 over them: the mistake this count was first made with."""
+    s, pfa = ctx["s"], T.row_a()["pfa"].value
+    _, grid, stats, guard, train, as_map = IC.maps(s, pfa)[1]
+    pts = as_map(IC.wall_paths(s, ctx["b"]["aside_m"]))[:1]
+    sw = IC.sweep(grid, stats, guard, train, pts, {IC.TOGETHER: np.ones((1, 1), dtype=complex)}, [0.0], s.pd.value)
+    w, n_fft, _, about = IC.noise(s, "A")
+    got = []
+    for middle in (about, None):
+        q = IC.second_road(grid, stats, guard, train, pfa, (w, n_fft, 20, middle), pts, sw, IC.at_the_need(sw, 1, alone=True)[:1], s.pd.value, (9,))[0]["rows"][0]
+        got.append(q["any_counted"] - q["any_closed"])
+    assert got[0] == pytest.approx(0.02, abs=0.01) and got[1] == pytest.approx(-0.015, abs=0.01)
+
+
+def test_law4_every_wall_distance_is_counted_on_both_rows(ctx):
+    """The table by wall distance had the count on row B at 0.5 m only.  Now each entry is counted at the level its
+    sums give: what the wall costs by the count is within 0.6 dB of the sums on both rows (row B within 3 sigma), and
+    the figure the conclusion page has for 0.3 m -- row A 1.8 dB less -- is there on both roads."""
+    e = ctx["aside"]
+    for d_m, entry in e.items():
+        for row in ("b", "a"):
+            c = entry[row]["counted"]
+            assert c is not None and c["trials"] > 2000, (d_m, row)
+            assert abs(c["more_db"] - entry[row]["any_db"]) < 0.6, (d_m, row)
+            if row == "b":                                                     # row B's count sits on its sums; row A's is 0.46 dB over them at 0.5 m and at 0.3 m
+                assert abs(c["more_db"] - entry[row]["any_db"]) < max(3.0 * c["more_sigma_db"], 0.15), d_m
+    near = e[0.3]
+    assert near["b"]["counted"]["more_db"] - near["a"]["counted"]["more_db"] == pytest.approx(1.84, abs=0.9)
+    assert near["b"]["any_db"] - near["a"]["any_db"] == pytest.approx(1.79, abs=0.05)
+    assert e[ctx["b"]["aside_m"]]["a"]["counted"] == ctx["row"]["A"]["counted_more"][IC.TOGETHER]
 
 
 def test_law4_the_count_tells_the_two_kinds_of_phases_apart(ctx):
@@ -157,16 +280,28 @@ def test_law4_one_place_with_all_the_trials(ctx):
     _, grid, stats, guard, train, _ = IC.maps(s, pfa)[0]
     pts = IC.wall_paths(s, ctx["b"]["aside_m"])
     sw = IC.sweep(grid, stats, guard, train, pts, IC.turns(), [-0.5], s.pd.value)
-    for c in IC.second_road(s, pfa, pts, stats, sw):
+    for c in IC.second_road(grid, stats, guard, train, pfa, IC.noise(s, "B"), pts, sw, IC.every_run(sw, len(pts)), s.pd.value):
         for q in c["rows"]:
             assert q["trials"] > 17000 and abs(q["any_counted"] - q["any_closed"]) < 0.008
+
+
+def test_a_count_that_leaves_a_place_out_is_refused(ctx):
+    """The places are taken in turn over the maps; with more places than there are turns some would have no trial."""
+    s, pfa = ctx["s"], T.row_a()["pfa"].value
+    _, grid, _, guard, train, _ = IC.maps(s, pfa)[0]
+    w, n_fft, _, about = IC.noise(s, "B")
+    along = [k / 16 - 0.5 for k in range(16)]
+    cells = {(a, b): (0, 0) for a in along for b in along}
+    with pytest.raises(ValueError, match="never counted"):
+        IC.counted(grid, guard, train, pfa, (w, n_fft, 2, about), IC.wall_paths(s, ctx["b"]["aside_m"])[:1], along, cells, [("alone", 1, True, [10.0])], (9,))
 
 
 # ----------------------------------------------------------------------------- says what it is
 def test_the_section_says_what_has_one_road_and_what_was_not_done(ctx):
     text = "\n".join(IC.render(ctx["b"]))
-    assert "row A (these sums only" in text and "row B (two roads" in text
-    assert "the rest are these sums only" in text and "not done: row A across its cell on a second road" in text
+    assert "row A (two roads" in text and "row B (two roads" in text and "these sums only" not in text
+    assert "not done: row A's count is on this library's map of row A, not its report's" in text
+    assert "row A's second road, the lone target" in text and "the same by the count (16 places)" in text
     assert "802.11bf" not in text
 
 
@@ -174,7 +309,9 @@ def test_the_section_is_example_04s_twelfth_and_the_scene_builds_the_same(ctx):
     whole = scene.build()
     assert "== 12. where in its cell the target lies" in scene.render(whole)
     assert whole["in_cell"]["rows"][0][IC.TOGETHER]["any"] == ctx["row"]["B"][IC.TOGETHER]["any"]
-    assert whole["in_cell"]["rows"][0]["counted"] == ctx["row"]["B"]["counted"]
+    assert whole["in_cell"] is ctx["b"]                                          # built once for the one set-up
+    nine = "\n".join(multipath.render(whole["multipath"]))
+    assert "every figure of this section has the target on a cell" in nine and "section 12" in nine
 
 
 def test_nothing_of_sections_1_to_11_reads_this_module():
