@@ -1069,5 +1069,6 @@ def render(t: dict | None = None) -> str:
     w("")
     L.extend(clutter.render(t["clutter"]))
     w("")
-    L.extend(row_a_scene.render(t["row_a"]))
+    digits = int(row_a_scene.cfg("decimals"))
+    L.extend(row_a_scene.render(t["row_a"], {round(r["velocity_mps"], digits): {"walk_chips": r["walk_chips"], "walk_db": r["parts"]["walk_db"]} for r in f["fields"][0]["rows"]}))
     return "\n".join(L) + "\n"
