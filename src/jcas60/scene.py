@@ -57,8 +57,13 @@ for targets, what it costs the target beside it -- and a curtain).
 
 Step 5 -- row A on the same scenes: section 11 is :mod:`jcas60.row_a_scene`'s
 (sections 8-10's scenes as lists of steady targets, fmcw_radar's own report
-on each beside this library's map of row A -- and what that report does not
-say: a threshold with the scene in the training cells).
+on each beside this library's map of row A; since fmcw_radar 0.2.42 its
+CA-CFAR with the whole list on the map as well, and the ledgers from sections
+8-10's figures for row A to the report's).
+
+After the steps -- where in its cell the target lies: section 12 is
+:mod:`jcas60.in_cell`'s (section 9's wall with the grid slid over a cell,
+rows B and A read one way, row B on two roads).
 """
 from __future__ import annotations
 
@@ -73,6 +78,7 @@ from scipy.stats import ncx2
 from . import body
 from . import budget as B
 from . import clutter
+from . import in_cell
 from . import config
 from . import fmcw_row as A
 from . import multipath
@@ -872,7 +878,7 @@ def build() -> dict:
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
             "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need),
-            "clutter": clutter.build(s, bench, pfa, need), "row_a": row_a_scene.build(s)}
+            "clutter": clutter.build(s, bench, pfa, need), "row_a": row_a_scene.build(s), "in_cell": in_cell.build(s, pfa)}
 
 
 def _snr(x) -> str:
@@ -1071,4 +1077,5 @@ def render(t: dict | None = None) -> str:
     w("")
     digits = int(row_a_scene.cfg("decimals"))
     L.extend(row_a_scene.render(t["row_a"], {round(r["velocity_mps"], digits): {"walk_chips": r["walk_chips"], "walk_db": r["parts"]["walk_db"]} for r in f["fields"][0]["rows"]}))
+    L.extend(in_cell.render(t["in_cell"]))
     return "\n".join(L) + "\n"

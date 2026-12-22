@@ -372,13 +372,14 @@ def as_reported(grid: body.Grid, pts: list) -> list:
     return [coupled(grid, steady(grid, p)) for p in pts]
 
 
-def fields(grid: body.Grid, guard: int, train: int, pts: list, which, slide: tuple | None = None) -> list:
+def fields(grid: body.Grid, guard: int, train: int, pts: list, which, slide: tuple | None = None, where: list | None = None) -> list:
     """For every point of ``which``: (sources,) and (sources, training cells) complex -- every point's response in that
     point's cell and in its training cells, in the amplitude the point has standing on a cell.  The cell is the
     strongest of the point's own response on the map's cells (the padding in): the report's rule.
 
     ``slide`` (Doppler rows, padded range cells): the grid slid until the first point's place is that far from a cell
-    (None: the grid as it is)."""
+    (None: the grid as it is).  ``where``: a list that is handed every point's cell, as (rows, padded cells) from the
+    cell the first point's place is counted from."""
     m, pad, h = grid.window.size, grid.pad, guard + train
     mask = _cfarstats.training_mask(guard, train)
     at = [body.where(grid, p) for p in pts]
@@ -394,6 +395,9 @@ def fields(grid: body.Grid, guard: int, train: int, pts: list, which, slide: tup
             raise ValueError(f"point {i}: its strongest cell is at the edge of the cells looked at")
         patch = amp[:, (r + np.arange(-h, h + 1)) % m][:, :, c - h:c + h + 1] / math.sqrt(pts[i].weight)
         out.append((patch[:, h, h], patch[:, mask]))
+        if where is not None:
+            base = (0.0, 0.0) if slide is None else slide                               # the cell the first point is that far from (none: the one nearest it)
+            where.append(((r - int(round(at[0][0] - base[0] - row0)) + m // 2) % m - m // 2, c - (int(round(at[0][1] * pad - base[1] - k0)) - lo)))
     return out
 
 
