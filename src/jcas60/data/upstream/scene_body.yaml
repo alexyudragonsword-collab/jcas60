@@ -1,13 +1,14 @@
 # section 8's person, mid-swing: eight points, the torso first.
 # Written by jcas60 (python tools/upstream_report.py scenes) for fmcw_radar's tools/budget_report.py --targets; not edited by hand.
-# Every point is a steady target where it is in the middle of row A's frame; its RCS is the one that gives it,
-# by R^-4 at that range, the echo jcas60 gives it (jcas60.row_a_scene).
-target: {kind: custom, range_m: 5.003463, velocity_mps: 1.099373, rcs_dbsm: -13.417414}
+# Every point has the velocity it has in the middle of row A's frame and starts where that puts it at the first chirp
+# (fmcw_radar 0.2.41 moves a target during the frame); its RCS is the one that gives it, by R^-4 at that range,
+# the echo jcas60 gives it (jcas60.row_a_scene).
+target: {kind: custom, range_m: 5.0, velocity_mps: 1.099373, rcs_dbsm: -13.429441}
 extra_targets:
-  - {kind: custom, range_m: 5.035743, velocity_mps: 1.092317, rcs_dbsm: -20.903276}
-  - {kind: custom, range_m: 5.037509, velocity_mps: 2.34453, rcs_dbsm: -21.081496}
-  - {kind: custom, range_m: 5.086493, velocity_mps: 3.18939, rcs_dbsm: -21.072637}
-  - {kind: custom, range_m: 5.107747, velocity_mps: 3.657486, rcs_dbsm: -21.067755}
-  - {kind: custom, range_m: 5.031845, velocity_mps: 0.546395, rcs_dbsm: -21.10104}
+  - {kind: custom, range_m: 5.032302, velocity_mps: 1.092317, rcs_dbsm: -20.91515}
+  - {kind: custom, range_m: 5.030124, velocity_mps: 2.34453, rcs_dbsm: -21.106983}
+  - {kind: custom, range_m: 5.076447, velocity_mps: 3.18939, rcs_dbsm: -21.106983}
+  - {kind: custom, range_m: 5.096226, velocity_mps: 3.657486, rcs_dbsm: -21.106983}
+  - {kind: custom, range_m: 5.030124, velocity_mps: 0.546395, rcs_dbsm: -21.106983}
   - {kind: custom, range_m: 5.076447, velocity_mps: 0.0, rcs_dbsm: -21.106983}
   - {kind: custom, range_m: 5.096226, velocity_mps: 0.0, rcs_dbsm: -21.106983}

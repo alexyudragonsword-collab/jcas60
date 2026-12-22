@@ -41,9 +41,11 @@ def test_row_a_equals_fmcw_radars_report_item_by_item(t):
     assert a["rule"] == A.get("compliance.rule") and a["range_window"] == A.get("radar.range_window")
     assert a["off_time_have_s"].value == A.governing_tier()["off_time_have_s"] and a["tier"] == A.governing_tier()["label"]
     assert a["leakage"] is None and A.get("leakage") is None
-    # fmcw_radar's example 00 as printed, on row A's config since 0.2.39 (fmcw_radar#53); its default config's line beside it
-    assert a["paths_delta_db"].value == 0.10 and A.provenance()["config"] in a["paths_delta_db"].ref
-    assert A.engines_difference_db("default").value == 0.05
+    # fmcw_radar's example 00 as printed, on row A's config since 0.2.39 (fmcw_radar#53); its default config's line beside it.
+    # 0.2.41: its statistical engine moves the target during the frame, so the expected value has the walk in (42.82 ->
+    # 42.81 dB) and the two engines differ by +0.12 dB where they differed by +0.10 (the default config: +0.05 -> +0.07)
+    assert a["paths_delta_db"].value == 0.12 and A.provenance()["config"] in a["paths_delta_db"].ref
+    assert A.engines_difference_db("default").value == 0.07
 
 
 def test_row_as_engine_difference_is_found_by_its_configs_name():

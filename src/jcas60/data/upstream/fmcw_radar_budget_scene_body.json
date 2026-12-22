@@ -3,9 +3,9 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --targets scene_body.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
   "repo": "fmcw_radar",
-  "sha": "8ab2283f960065bc8bba56aa46556dee0da52862",
+  "sha": "efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f",
   "targets": "scene_body.yaml",
-  "targets_sha256": "7141bf5e47c864474265b9d8f7de114b1262ef9409923f95d9604bc07e40e5a7"
+  "targets_sha256": "8e118fcde82223b4589ae11ee9a97833656bcfee97850a18bad44b2a0b643a93"
  },
  "report": {
   "angle": {},
@@ -18,12 +18,12 @@
    {
     "term": "free-space path loss (4pi)^3 R^4 / lambda^2",
     "unit": "dB",
-    "value": 106.97373457289171
+    "value": 106.96170704321796
    },
    {
     "term": "oxygen over 2R",
     "unit": "dB",
-    "value": 0.146611472826
+    "value": 0.14651
    },
    {
     "term": "extra two-way loss",
@@ -33,17 +33,17 @@
    {
     "term": "RCS",
     "unit": "dBsm",
-    "value": -13.417414
+    "value": -13.429441
    },
    {
     "term": "received power P_r",
     "unit": "dBm",
-    "value": -96.53776004571772
+    "value": -96.53765804321796
    },
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -60.53776004571772
+    "value": -60.53765804321796
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
@@ -68,22 +68,22 @@
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 65.07628067965318
+    "value": 65.07638268215294
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 23.315368089096367
+    "value": 23.315470091596126
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 39.61625523837843
+    "value": 39.61635724087819
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 43.138080419492056
+    "value": 43.138182421991814
    },
    {
     "term": "window loss",
@@ -93,7 +93,7 @@
    {
     "term": "in-band P1dB margin (input, target only)",
     "unit": "dB",
-    "value": 66.53776004571772
+    "value": 66.53765804321796
    }
   ],
   "budget_capped": [
@@ -105,12 +105,12 @@
    {
     "term": "free-space path loss (4pi)^3 R^4 / lambda^2",
     "unit": "dB",
-    "value": 106.97373457289171
+    "value": 106.96170704321796
    },
    {
     "term": "oxygen over 2R",
     "unit": "dB",
-    "value": 0.146611472826
+    "value": 0.14651
    },
    {
     "term": "extra two-way loss",
@@ -120,17 +120,17 @@
    {
     "term": "RCS",
     "unit": "dBsm",
-    "value": -13.417414
+    "value": -13.429441
    },
    {
     "term": "received power P_r",
     "unit": "dBm",
-    "value": -96.53776004571772
+    "value": -96.53765804321796
    },
    {
     "term": "signal at the ADC",
     "unit": "dBm",
-    "value": -60.53776004571772
+    "value": -60.53765804321796
    },
    {
     "term": "thermal noise density at the antenna k T0 F",
@@ -155,22 +155,22 @@
    {
     "term": "C/N0",
     "unit": "dBHz",
-    "value": 65.07628067965318
+    "value": 65.07638268215294
    },
    {
     "term": "SNR, one chirp, one range bin",
     "unit": "dB",
-    "value": 23.315368089096367
+    "value": 23.315470091596126
    },
    {
     "term": "SNR, one range-Doppler cell",
     "unit": "dB",
-    "value": 39.61625523837843
+    "value": 39.61635724087819
    },
    {
     "term": "SNR, rectangular windows (matched filter)",
     "unit": "dB",
-    "value": 43.138080419492056
+    "value": 43.138182421991814
    },
    {
     "term": "window loss",
@@ -180,7 +180,7 @@
    {
     "term": "in-band P1dB margin (input, target only)",
     "unit": "dB",
-    "value": 66.53776004571772
+    "value": 66.53765804321796
    }
   ],
   "cfar": {
@@ -190,79 +190,79 @@
    "correlation_length_range": 7.777777777777778,
    "cut_correlation": 0.015117294638725683,
    "false_alarm_cells_per_frame": 10.45096731176793,
-   "ghost_detections_per_frame": 0.07189591414455976,
+   "ghost_detections_per_frame": 0.07068893427935036,
    "ghosts": [
     {
-     "floor_dbc": -39.338517690704016,
+     "floor_dbc": -39.31047865198791,
      "in_view": false,
-     "level_dbc": -34.057021094609176,
-     "level_map_dbc": -34.057021094609176,
+     "level_dbc": -34.072575267682005,
+     "level_map_dbc": -34.072575267682005,
      "noise_shift_db": 0.0,
      "offset_m": -10.305365743749999,
-     "pd": 0.06374320809592189,
-     "pn_floor_dbc": -79.37965850634609,
-     "range_m": -5.301902743749999,
-     "snr_db": 5.28149659609484
+     "pd": 0.062255145201173964,
+     "pn_floor_dbc": -79.3272306031455,
+     "range_m": -5.305365743749999,
+     "snr_db": 5.237903384305902
     },
     {
-     "floor_dbc": -39.330500633700936,
+     "floor_dbc": -39.30252994126369,
      "in_view": true,
-     "level_dbc": -35.208654291065315,
-     "level_map_dbc": -35.208654291065315,
+     "level_dbc": -35.18795936921869,
+     "level_map_dbc": -35.18795936921869,
      "noise_shift_db": 0.0,
      "offset_m": 2.8105542937499997,
-     "pd": 0.03394631360192537,
-     "pn_floor_dbc": -66.44539876018881,
-     "range_m": 7.81401729375,
-     "snr_db": 4.121846342635621
+     "pd": 0.033812651101082385,
+     "pn_floor_dbc": -66.45142080821105,
+     "range_m": 7.81055429375,
+     "snr_db": 4.114570572045004
     },
     {
-     "floor_dbc": -39.330500633700936,
+     "floor_dbc": -39.30252994126369,
      "in_view": true,
-     "level_dbc": -35.44781695477426,
-     "level_map_dbc": -35.44781695477426,
+     "level_dbc": -35.474895114357196,
+     "level_map_dbc": -35.474895114357196,
      "noise_shift_db": 0.0,
      "offset_m": -2.8105542937499997,
-     "pd": 0.029823360163423365,
-     "pn_floor_dbc": -66.44539876018881,
-     "range_m": 2.1929087062500003,
-     "snr_db": 3.882683678926675
+     "pd": 0.028949484341952207,
+     "pn_floor_dbc": -66.45142080821105,
+     "range_m": 2.1894457062500003,
+     "snr_db": 3.827634826906497
     },
     {
-     "floor_dbc": -39.328837708309315,
+     "floor_dbc": -39.30087991997565,
      "in_view": true,
-     "level_dbc": -37.94175868921368,
-     "level_map_dbc": -37.94175868921368,
+     "level_dbc": -37.9641397016512,
+     "level_map_dbc": -37.9641397016512,
      "noise_shift_db": 0.0,
      "offset_m": 4.68425715625,
-     "pd": 0.008126240379211024,
-     "pn_floor_dbc": -65.66413595773379,
-     "range_m": 9.68772015625,
-     "snr_db": 1.387079019095637
+     "pd": 0.007926798836315769,
+     "pn_floor_dbc": -65.67013263195824,
+     "range_m": 9.68425715625,
+     "snr_db": 1.3367402183244508
     },
     {
-     "floor_dbc": -39.329252518485276,
+     "floor_dbc": -39.3012969159716,
      "in_view": false,
-     "level_dbc": -37.94308650052109,
-     "level_map_dbc": -37.94308650052109,
+     "level_dbc": -37.965441264486294,
+     "level_map_dbc": -37.965441264486294,
      "noise_shift_db": 0.0,
-     "offset_m": -15.926474331249999,
-     "pd": 0.008122573984717739,
-     "pn_floor_dbc": -65.84628809058526,
-     "range_m": -10.923011331249999,
-     "snr_db": 1.386166017964186
+     "offset_m": -15.9358428455625,
+     "pd": 0.007923343023936394,
+     "pn_floor_dbc": -65.85473346402141,
+     "range_m": -10.9358428455625,
+     "snr_db": 1.3358556514853035
     },
     {
-     "floor_dbc": -39.3329719777002,
+     "floor_dbc": -39.304951788513144,
      "in_view": false,
-     "level_dbc": -38.34464751006548,
-     "level_map_dbc": -38.34464751006548,
+     "level_dbc": -38.36148222417893,
+     "level_map_dbc": -38.36148222417893,
      "noise_shift_db": 0.0,
      "offset_m": -12.179068606249999,
-     "pd": 0.006686660254361621,
-     "pn_floor_dbc": -67.94974469147138,
-     "range_m": -7.175605606249999,
-     "snr_db": 0.9883244676347189
+     "pd": 0.006543370697463999,
+     "pn_floor_dbc": -67.93367058051668,
+     "range_m": -7.179068606249999,
+     "snr_db": 0.9434695643342152
     }
    ],
    "ghosts_vouched": true,
@@ -279,7 +279,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 39.33894791183796,
+   "snr_look_db": 39.31091129605067,
    "snr_pd90_db": 12.239994299053524,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -362,8 +362,8 @@
    ],
    "rule": "47 CFR 15.255(c)(2)",
    "scenario": null,
-   "snr_cell_capped_db": 39.61625523837843,
-   "snr_cell_configured_db": 39.61625523837843,
+   "snr_cell_capped_db": 39.61635724087819,
+   "snr_cell_configured_db": 39.61635724087819,
    "sources": {
     "band": "spec",
     "tx_backoff_db": "config",
@@ -649,6 +649,7 @@
   },
   "detection": {
    "pd": 1.0,
+   "pd_moving": 1.0,
    "pfa": 0.0001,
    "quant_share_db": 0.16114646885719708,
    "range_at_pd": {
@@ -665,11 +666,13 @@
     "pd": 0.9,
     "pfa": 0.0001,
     "range_m": 14.9896229,
-    "snr_limited_range_m": 23.45110940076663,
+    "snr_limited_range_m": 23.43549629682578,
     "snr_required_db": 12.239994299053524
    },
-   "snr_cell_db": 39.61625523837843,
-   "snr_chirp_db": 23.315368089096367
+   "range_walk_loss_db": 0.006452038690943462,
+   "snr_cell_db": 39.61635724087819,
+   "snr_cell_moving_db": 39.60990520218724,
+   "snr_chirp_db": 23.315470091596126
   },
   "inputs": {
    "nf_db": {
@@ -686,11 +689,11 @@
    },
    "range_m": {
     "source": "config",
-    "value": 5.003463
+    "value": 5.0
    },
    "rcs_dbsm": {
     "source": "config",
-    "value": -13.417414
+    "value": -13.429441
    },
    "rx_gain_db": {
     "source": "config",
@@ -723,112 +726,112 @@
    "ghosts": [
     [
      -10.305365743749999,
-     -34.057021094609176
+     -34.072575267682005
     ],
     [
      2.8105542937499997,
-     -35.208654291065315
+     -35.18795936921869
     ],
     [
      -2.8105542937499997,
-     -35.44781695477426
+     -35.474895114357196
     ],
     [
      4.68425715625,
-     -37.94175868921368
+     -37.9641397016512
     ],
     [
-     -15.926474331249999,
-     -37.94308650052109
+     -15.9358428455625,
+     -37.965441264486294
     ],
     [
      -12.179068606249999,
-     -38.34464751006548
+     -38.36148222417893
     ]
    ],
    "ghosts_quiet": [
     [
      -10.305365743749999,
-     -34.057021094609176
+     -34.072575267682005
     ],
     [
      2.8105542937499997,
-     -35.208654291065315
+     -35.18795936921869
     ],
     [
      -2.8105542937499997,
-     -35.44781695477426
+     -35.474895114357196
     ],
     [
      4.68425715625,
-     -37.94175868921368
+     -37.9641397016512
     ],
     [
-     -15.926474331249999,
-     -37.94308650052109
+     -15.9358428455625,
+     -37.965441264486294
     ],
     [
      -12.179068606249999,
-     -38.34464751006548
+     -38.36148222417893
     ]
    ],
    "ghosts_vouched": true,
-   "islr_db": -22.357741004221264,
-   "peak_sidelobe_db": -31.921914492928273,
-   "phase_peak_rad": 0.470536151939573,
-   "phase_rms_rad": 0.13260801066297392,
+   "islr_db": -22.37298515083284,
+   "peak_sidelobe_db": -31.485030234516685,
+   "phase_peak_rad": 0.47024647418321186,
+   "phase_rms_rad": 0.13257208235169543,
    "ramp": 2,
-   "width_3db_m": 0.053478392420326606,
-   "width_rayleigh_m": 0.060658313446604606
+   "width_3db_m": 0.05343183795229936,
+   "width_rayleigh_m": 0.06105272762834488
   },
   "phase_noise": {
    "floor": [
     {
      "map_shift_db": 0.0,
      "offset_m": 0.1,
-     "per_bin_dbc": -71.43308105200133,
-     "per_cell_dbc": -87.73396820128339,
-     "per_cell_map_dbc": -87.73396820128339
+     "per_bin_dbc": -71.44222127876871,
+     "per_cell_dbc": -87.74310842805077,
+     "per_cell_map_dbc": -87.74310842805077
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.25,
-     "per_bin_dbc": -69.28561725742249,
-     "per_cell_dbc": -85.58650440670455,
-     "per_cell_map_dbc": -85.58650440670455
+     "per_bin_dbc": -69.29353622152752,
+     "per_cell_dbc": -85.59442337080958,
+     "per_cell_map_dbc": -85.59442337080958
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.5,
-     "per_bin_dbc": -65.33747549260968,
-     "per_cell_dbc": -81.63836264189175,
-     "per_cell_map_dbc": -81.63836264189175
+     "per_bin_dbc": -65.34425462009602,
+     "per_cell_dbc": -81.64514176937809,
+     "per_cell_map_dbc": -81.64514176937809
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 1.0,
-     "per_bin_dbc": -59.384257119352704,
-     "per_cell_dbc": -75.68514426863476,
-     "per_cell_map_dbc": -75.68514426863476
+     "per_bin_dbc": -59.390462054611596,
+     "per_cell_dbc": -75.69134920389365,
+     "per_cell_map_dbc": -75.69134920389365
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 2.0,
-     "per_bin_dbc": -52.25208585511023,
-     "per_cell_dbc": -68.55297300439229,
-     "per_cell_map_dbc": -68.55297300439229
+     "per_bin_dbc": -52.25812962178562,
+     "per_cell_dbc": -68.55901677106768,
+     "per_cell_map_dbc": -68.55901677106768
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 5.0,
-     "per_bin_dbc": -49.40087907791133,
-     "per_cell_dbc": -65.70176622719339,
-     "per_cell_map_dbc": -65.70176622719339
+     "per_bin_dbc": -49.406871328813075,
+     "per_cell_dbc": -65.70775847809513,
+     "per_cell_map_dbc": -65.70775847809513
     }
    ],
    "lo_rms_rad": 0.27303785605466313,
-   "local_cell_dbc": -81.74513496404445,
-   "mean_cell_dbc": -66.55219560058757,
+   "local_cell_dbc": -81.7519331761199,
+   "mean_cell_dbc": -66.5600226132622,
    "notes": [
     "The noise is a file's, the chirp is this library's two-point ADPLL's: the generator's TDC and DCO quantisation is added to the file's profile (the cycle-accurate chirp curve carries it, the file does not)."
    ],
@@ -842,7 +845,7 @@
     "idle_s": 0.0,
     "known": false
    },
-   "residual_rms_rad": 0.06966843520838074
+   "residual_rms_rad": 0.06962124653251818
   },
   "radar": {
    "adc_bits": 12,
@@ -873,22 +876,24 @@
   "scene": {
    "file": "scene_body.yaml",
    "n_targets": 8,
-   "sha256": "7141bf5e47c864474265b9d8f7de114b1262ef9409923f95d9604bc07e40e5a7",
+   "sha256": "8e118fcde82223b4589ae11ee9a97833656bcfee97850a18bad44b2a0b643a93",
    "source": "file"
   },
   "target": {
    "angle_deg": 0.0,
-   "beat_khz": 1335.180486761945,
+   "beat_khz": 1334.2563807926083,
    "doppler_bin": 2.816343245032535,
    "doppler_folds": 0,
    "doppler_hz": 440.05363203633357,
    "in_if_band": true,
    "kind": "custom",
-   "range_bin": 133.5180486761945,
-   "range_m": 5.003463,
+   "range_bin": 133.42563807926084,
+   "range_m": 5.0,
+   "range_map_m": 5.005222003474886,
    "range_walk_cells": 0.18775621633550235,
+   "range_walk_loss_db": 0.006452038690943462,
    "range_walk_m": 0.0070359872,
-   "rcs_dbsm": -13.417414,
+   "rcs_dbsm": -13.429441,
    "rcs_source": "config",
    "velocity_map_mps": 1.099373,
    "velocity_mps": 1.099373
@@ -896,145 +901,169 @@
   "targets": [
    {
     "angle_deg": 0.0,
-    "beat_hz": 1335180.486761945,
+    "beat_hz": 1334256.3807926083,
     "doppler_folds": 0,
     "doppler_hz": 440.05363203633357,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": -8.393492674011085,
+    "interference_dbc": -8.33608059421659,
     "interference_kind": "window",
     "interferer": 1,
     "kind": "custom",
-    "margin_db": 8.393492674011085,
+    "margin_db": 8.33608059421659,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -60.53776004571772,
-    "range_m": 5.003463,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -60.53765804321796,
+    "range_m": 5.0,
+    "range_map_m": 5.005222003474886,
     "range_walk_cells": 0.18775621633550235,
+    "range_walk_loss_db": 0.006452038690943462,
     "range_walk_m": 0.0070359872,
-    "rcs_dbsm": -13.417414,
+    "rcs_dbsm": -13.429441,
     "rcs_source": "config",
-    "snr_cell_db": 39.61625523837843,
+    "snr_cell_db": 39.61635724087819,
+    "snr_cell_moving_db": 39.60990520218724,
     "velocity_map_mps": 1.099373,
     "velocity_mps": 1.099373
    },
    {
     "angle_deg": 0.0,
-    "beat_hz": 1343794.4459563422,
+    "beat_hz": 1342876.2107150808,
     "doppler_folds": 0,
     "doppler_hz": 437.2292781294718,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": 6.803552273574169,
+    "interference_dbc": 6.860815452305523,
     "interference_kind": "window",
     "interferer": 0,
     "kind": "custom",
-    "margin_db": -6.803552273574169,
+    "margin_db": -6.860815452305523,
     "masked": true,
     "pd": 1.0,
-    "ps_adc_dbm": -68.13628251951035,
-    "range_m": 5.035743,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -68.13618123212268,
+    "range_m": 5.032302,
+    "range_map_m": 5.037490394020903,
     "range_walk_cells": 0.18655115866857466,
+    "range_walk_loss_db": 0.00636831500114015,
     "range_walk_m": 0.0069908288,
-    "rcs_dbsm": -20.903276,
+    "rcs_dbsm": -20.91515,
     "rcs_source": "config",
-    "snr_cell_db": 32.0177327645858,
+    "snr_cell_db": 32.017834051973466,
+    "snr_cell_moving_db": 32.011465736972326,
     "velocity_map_mps": 1.092317,
     "velocity_mps": 1.092317
    },
    {
     "angle_deg": 0.0,
-    "beat_hz": 1344265.705310038,
+    "beat_hz": 1342295.0086356075,
     "doppler_folds": 0,
     "doppler_hz": 938.4612337379081,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": -25.454338888316514,
+    "interference_dbc": -23.99348277424714,
     "interference_kind": "window",
     "interferer": 3,
     "kind": "custom",
-    "margin_db": 25.454338888316514,
+    "margin_db": 23.99348277424714,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -68.32064536086361,
-    "range_m": 5.037509,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -68.32043021080608,
+    "range_m": 5.030124,
+    "range_map_m": 5.041260472092133,
     "range_walk_cells": 0.4004101263948408,
+    "range_walk_loss_db": 0.029306039612254517,
     "range_walk_m": 0.015004992,
-    "rcs_dbsm": -21.081496,
+    "rcs_dbsm": -21.106983,
     "rcs_source": "config",
-    "snr_cell_db": 31.833369923232535,
+    "snr_cell_db": 31.833585073290063,
+    "snr_cell_moving_db": 31.80427903367781,
     "velocity_map_mps": 2.34453,
     "velocity_mps": 2.34453
    },
    {
     "angle_deg": 0.0,
-    "beat_hz": 1357337.148221387,
+    "beat_hz": 1354656.3603010986,
     "doppler_folds": 0,
     "doppler_hz": 1276.639187500841,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": -3.4298768430577837,
+    "interference_dbc": -2.9213981182881383,
     "interference_kind": "window",
     "interferer": 4,
     "kind": "custom",
-    "margin_db": 3.4298768430577837,
+    "margin_db": 2.9213981182881383,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -68.48132633409588,
-    "range_m": 5.086493,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -68.48103417366957,
+    "range_m": 5.076447,
+    "range_map_m": 5.091596626303691,
     "range_walk_cells": 0.5446993866670256,
+    "range_walk_loss_db": 0.05416338628395866,
     "range_walk_m": 0.020412096,
-    "rcs_dbsm": -21.072637,
+    "rcs_dbsm": -21.106983,
     "rcs_source": "config",
-    "snr_cell_db": 31.67268895000026,
+    "snr_cell_db": 31.672981110426573,
+    "snr_cell_moving_db": 31.618817724142612,
     "velocity_map_mps": 3.18939,
     "velocity_mps": 3.18939
    },
    {
     "angle_deg": 0.0,
-    "beat_hz": 1363008.8052448605,
+    "beat_hz": 1359934.411692238,
     "doppler_folds": 0,
     "doppler_hz": 1464.00720994789,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": -3.293521175439807,
+    "interference_dbc": -2.7596858144798375,
     "interference_kind": "window",
     "interferer": 3,
     "kind": "custom",
-    "margin_db": 3.293521175439807,
+    "margin_db": 2.7596858144798375,
     "masked": false,
     "pd": 1.0,
-    "ps_adc_dbm": -68.54950416790487,
-    "range_m": 5.107747,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -68.54916665254136,
+    "range_m": 5.096226,
+    "range_map_m": 5.113599117666176,
     "range_walk_cells": 0.6246430762444332,
+    "range_walk_loss_db": 0.07116280945722203,
     "range_walk_m": 0.023407910400000002,
-    "rcs_dbsm": -21.067755,
+    "rcs_dbsm": -21.106983,
     "rcs_source": "config",
-    "snr_cell_db": 31.604511116191272,
+    "snr_cell_db": 31.604848631554784,
+    "snr_cell_moving_db": 31.533685822097564,
     "velocity_map_mps": 3.657486,
     "velocity_mps": 3.657486
    },
    {
     "angle_deg": 0.0,
-    "beat_hz": 1342754.2596818763,
+    "beat_hz": 1342295.0086356075,
     "doppler_folds": 0,
     "doppler_hz": 218.70930455495312,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": 1.9920669072020587,
+    "interference_dbc": 2.483815465899582,
     "interference_kind": "window",
     "interferer": 0,
     "kind": "custom",
-    "margin_db": -1.9920669072020587,
+    "margin_db": -2.483815465899582,
     "masked": true,
     "pd": 1.0,
-    "ps_adc_dbm": -68.32048018069996,
-    "range_m": 5.031845,
+    "pd_moving": 1.0,
+    "ps_adc_dbm": -68.32043021080608,
+    "range_m": 5.030124,
+    "range_map_m": 5.03271924684939,
     "range_walk_cells": 0.09331596994344668,
+    "range_walk_loss_db": 0.0015912430546729155,
     "range_walk_m": 0.003496928,
-    "rcs_dbsm": -21.10104,
+    "rcs_dbsm": -21.106983,
     "rcs_source": "config",
-    "snr_cell_db": 31.833535103396184,
+    "snr_cell_db": 31.833585073290063,
+    "snr_cell_moving_db": 31.83199383023539,
     "velocity_map_mps": 0.546395,
     "velocity_mps": 0.546395
    },
@@ -1045,20 +1074,24 @@
     "doppler_hz": 0.0,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": -0.09002007058346351,
+    "interference_dbc": -0.07246319449771477,
     "interference_kind": "window",
     "interferer": 7,
     "kind": "custom",
-    "margin_db": 0.09002007058346351,
+    "margin_db": 0.07246319449771477,
     "masked": false,
     "pd": 1.0,
+    "pd_moving": 1.0,
     "ps_adc_dbm": -68.48103417366957,
     "range_m": 5.076447,
+    "range_map_m": 5.0764470498208425,
     "range_walk_cells": 0.0,
+    "range_walk_loss_db": 0.0,
     "range_walk_m": 0.0,
     "rcs_dbsm": -21.106983,
     "rcs_source": "config",
     "snr_cell_db": 31.672981110426573,
+    "snr_cell_moving_db": 31.672981110426573,
     "velocity_map_mps": 0.0,
     "velocity_mps": 0.0
    },
@@ -1069,20 +1102,24 @@
     "doppler_hz": 0.0,
     "hpf_db": 0.0,
     "in_if_band": true,
-    "interference_dbc": 0.04624488716011399,
+    "interference_dbc": 0.0638018364549282,
     "interference_kind": "window",
     "interferer": 6,
     "kind": "custom",
-    "margin_db": -0.04624488716011399,
+    "margin_db": -0.0638018364549282,
     "masked": true,
     "pd": 1.0,
+    "pd_moving": 1.0,
     "ps_adc_dbm": -68.54916665254136,
     "range_m": 5.096226,
+    "range_map_m": 5.096225941372934,
     "range_walk_cells": 0.0,
+    "range_walk_loss_db": 0.0,
     "range_walk_m": 0.0,
     "rcs_dbsm": -21.106983,
     "rcs_source": "config",
     "snr_cell_db": 31.604848631554784,
+    "snr_cell_moving_db": 31.604848631554784,
     "velocity_map_mps": 0.0,
     "velocity_mps": 0.0
    }

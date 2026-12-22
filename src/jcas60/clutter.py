@@ -245,18 +245,21 @@ def angles(f: Fan, every: int = 1) -> list:
 class Blades:
     """One row's sums for a fan: every blade angle's points on the window's cells, made when first asked for."""
 
-    def __init__(self, win: Window, g: B.Geometry, rm: Room, f: Fan, exponents: tuple):
-        self.win, self.g, self.rm, self.fan, self.exponents, self._made, self.scale = win, g, rm, f, exponents, {}, 1.0
+    def __init__(self, win: Window, g: B.Geometry, rm: Room, f: Fan, exponents: tuple, each=None):
+        """``each``: something done to every point before it goes on the map (None: nothing)."""
+        self.win, self.g, self.rm, self.fan, self.exponents, self._made, self.scale, self.each = win, g, rm, f, exponents, {}, 1.0, each
 
     def with_blades(self, n: int) -> "Blades":
         """The same blades, another number of them on the hub: the same points, each with its share of the same RCS."""
-        other = Blades(self.win, self.g, self.rm, self.fan, self.exponents)            # made with this fan's shares, whoever asks first
+        other = Blades(self.win, self.g, self.rm, self.fan, self.exponents, self.each)  # made with this fan's shares, whoever asks first
         other._made, other.scale = self._made, self.scale * math.sqrt(self.fan.blades / int(n))
         return other
 
     def at(self, index: int) -> tuple:
         if index not in self._made:
             placed = blade(self.win.grid, self.g, self.rm, self.fan, math.radians(index * float(cfg(STEPS))), self.exponents)
+            if self.each is not None:
+                placed = [self.each(p) for p in placed]
             self._made[index] = (placed, _slow(self.win, placed), _cells(self.win, placed))
         return self._made[index]
 

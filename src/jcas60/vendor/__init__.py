@@ -73,7 +73,13 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``8ab2283f960065bc8bba56aa46556dee0da52862`` (0.2.40,
+* ``fmcw_radar/`` -- fmcw_radar @ ``efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f`` (0.2.41:
+  its statistical engine moves every target during the frame -- a target's
+  ``range_m`` is where it is at the first chirp, its peak reads at
+  ``range_map_m``, each row gains ``range_walk_loss_db`` / ``snr_cell_moving_db`` /
+  ``pd_moving``, and the masking table reads the interferer's own moving
+  response; its example 00 prints 42.81 / +0.12 dB for row A's config, was
+  42.82 / +0.10; the modules below are the same text as before.  0.2.40,
   fmcw_radar#55: its report tool takes a table of targets from outside,
   ``--targets``, and a target beyond the unambiguous velocity now carries the
   velocity the map reads, the number of folds and the range walk over the

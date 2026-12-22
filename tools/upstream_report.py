@@ -40,7 +40,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RECORD = REPO / "src" / "jcas60" / "data" / "upstream" / "fmcw_radar_budget.json"
-UPSTREAM = {"repo": "fmcw_radar", "sha": "8ab2283f960065bc8bba56aa46556dee0da52862",
+UPSTREAM = {"repo": "fmcw_radar", "sha": "efa5da5292ca4a634dd3eb37eb3b4baf75b65b8f",
             "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
             "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>"}
 #: other configs of the same pin, recorded beside row A's (the studies read them; row A never does): the same sub-array
@@ -49,7 +49,7 @@ UPSTREAM = {"repo": "fmcw_radar", "sha": "8ab2283f960065bc8bba56aa46556dee0da528
 VARIANTS = {"adpll": "configs/radar_60g_subarray_g36.yaml", "leakage": "configs/radar_60g_subarray_g36_x10lo_leakage.yaml"}
 #: this library's scenes as target tables (written by ``jcas60.row_a_scene``, the ``scenes`` mode): row A's config run
 #: on each with ``--targets`` (example 04 section 11 reads the reports; row A itself never does)
-SCENES = ("body", "wall", "fan")
+SCENES = ("body", "wall", "fan", "fast")
 ROOTS = ("/home/user", "/home/user/alexyudragonsword-collab")
 RTOL = 1e-9
 
