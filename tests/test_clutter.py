@@ -184,10 +184,13 @@ def test_the_training_cells_are_the_cfars(ctx):
 
 
 def test_the_target_alone_is_the_tables(ctx):
-    """With no fan the sums give what the table asks on row B and what the report asks on row A."""
+    """With no fan the sums give what the table asks on row B.  On row A they give what the report asked until
+    fmcw_radar 0.2.44 (12.24 dB: the first-order form of the detection probability, which these sums still are); the
+    report's figure is the CFAR's decision itself since and asks 0.21 dB less."""
     b = ctx["b"]
     assert b["b"]["alone"]["need_db"] == pytest.approx(b["need_table_db"], abs=0.005)
-    assert b["a"]["alone"]["need_db"] == pytest.approx(A.get("cfar.snr_pd90_db"), abs=0.005)
+    assert b["a"]["alone"]["need_db"] == pytest.approx(12.24, abs=0.005)                       # held against the report's figure itself until 0.2.44
+    assert b["a"]["alone"]["need_db"] - A.get("cfar.snr_pd90_db") == pytest.approx(0.21, abs=0.01)
     s = ctx["s"]
     _, _, _, _, _, win, _, _ = _row_b(s, ctx["pfa"])
     assert np.unravel_index(int(np.argmax(np.abs(win.one))), win.one.shape) == (win.i0, win.j0) and 0.998 < win.unit < 1.0      # on its cell; it walks 0.15 cell in the frame

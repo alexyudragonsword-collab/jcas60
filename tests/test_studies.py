@@ -794,10 +794,11 @@ def test_law4_a_leftover_offset_puts_the_direct_paths_sidelobes_under_the_cfar(s
 
 def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend():
     """``offset_sidelobes`` without an offset is the path itself; ``cfar_pd_on_a_steady_level`` with nothing steady in the
-    map is fmcw_radar's ``cfar_pd``."""
+    map is fmcw_radar's ``cfar_pd`` on the ay rows' map.  On row A's it is not, since fmcw_radar 0.2.44: ``cfar_pd`` is
+    the CFAR's decision itself there, this is the first-order form it replaced (0.900 against 0.921 at 12.24 dB)."""
     import numpy as np
 
-    from jcas60 import budget as B, config
+    from jcas60 import body, budget as B, config
     from jcas60.vendor.fmcw_radar.processing import cfarstats
     s = config.setup()
     sb = s.bistatic
@@ -825,6 +826,14 @@ def test_the_closed_forms_under_the_offset_study_reduce_to_the_ones_they_extend(
     stats = B.cfar_statistics(sb, 1e-4)
     for snr_db in (8.0, 12.0, 14.0):
         assert B.cfar_pd_on_a_steady_level(snr_db, stats) == pytest.approx(float(cfarstats.cfar_pd(snr_db, stats)[0]), abs=1e-4)
+    assert stats["cut_correlation"] < 1e-6 and stats["tone_leak"] < 1e-5                      # no padding, a guard past the main lobe: next to nothing for the two forms to differ on
+    # row A's map (cells padded four times, a guard of half a range cell): the test cell's noise is in the training cells
+    # and so is the target's own main lobe.  The first-order form adds those as powers; the decision has their beat too
+    st_a = body.cfar_a(1e-4)[0]
+    assert st_a["cut_correlation"] > 0.01 and st_a["tone_leak"] > 0.005
+    first, now = [B.cfar_pd_on_a_steady_level(x, st_a) for x in (8.0, 12.0, 12.24, 14.0)], [float(cfarstats.cfar_pd(x, st_a)[0]) for x in (8.0, 12.0, 12.24, 14.0)]
+    assert [round(x, 3) for x in first] == [0.256, 0.875, 0.900, 0.991] and [round(x, 3) for x in now] == [0.243, 0.896, 0.921, 0.996]
+    assert float(cfarstats.cfar_snr_for_pd(0.9, st_a)) == pytest.approx(12.03, abs=0.005)       # 12.24 by the first-order form: 0.21 dB more
     # a level in the cell at any phase costs detections near Pd 0.9.  A ring 1 dB up costs less than 1 dB of SNR: the
     # threshold is 1 dB up and the cell's own noise is not
     assert B.cfar_pd_on_a_steady_level(12.0, stats, level=1.0) < B.cfar_pd_on_a_steady_level(12.0, stats) - 0.02

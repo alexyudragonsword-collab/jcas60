@@ -36,6 +36,7 @@ import math
 from functools import lru_cache
 
 import numpy as np
+from scipy.optimize import brentq
 
 from . import body
 from . import budget as B
@@ -78,8 +79,9 @@ def wall_paths(s, aside_m: float) -> list:
 
 
 def turns() -> dict:
-    """label -> (draws, paths) carrier phases: section 9's one phase taken 0, 1 and 2 times, and the report's sets."""
-    return {TOGETHER: multipath.turns()[:, list(ORDER)], OWN: RS.any_phase(len(ORDER), 0, int(RS.record("wall")["report"]["targets"][0]["cfar"]["phase_draws"]))}
+    """label -> (draws, paths) carrier phases: section 9's one phase taken 0, 1 and 2 times, and the report's sets
+    (as many as a row of a report begins with: ``row_a_scene.shortest_sets``)."""
+    return {TOGETHER: multipath.turns()[:, list(ORDER)], OWN: RS.any_phase(len(ORDER), 0, RS.shortest_sets())}
 
 
 def maps(s, pfa: float) -> list:
@@ -339,7 +341,9 @@ def _build(s, pfa: float) -> dict:
                 got, count = far[TOGETHER], _more(second_road(grid, stats, guard, train, pfa, noise_of, there, far, at_the_need(far, len(there)), pd, (n_row, n_aside)), alone)
             entry[name.lower()] = {"on_a_cell_db": None if got["on_a_cell"] is None else got["on_a_cell"]["more_db"], "any_db": got["any"]["more_db"], "span_db": got["span_db"], "never": got["never"],
                                    "limit_min": got["limit_min"], "any_limit": got["any"]["limit"], "counted": count}
-    return {"aside_m": near, "pd": pd, "draws": {k: int(v.shape[0]) for k, v in turn.items()}, "rows": rows, "by_aside": by_aside}
+    st_a, report = maps(s, pfa)[1][2], A.get("cfar.snr_pd90_db")
+    forms = {"report_db": report, "first_order_db": float(brentq(lambda x: B.cfar_pd_on_a_steady_level(x, st_a) - pd, report - 3.0, report + 3.0))}   # one map's statistics, a target on a cell
+    return {"aside_m": near, "pd": pd, "draws": {k: int(v.shape[0]) for k, v in turn.items()}, "rows": rows, "by_aside": by_aside, "forms": forms}
 
 
 # ----------------------------------------------------------------------------- printing
@@ -434,8 +438,10 @@ def render(b: dict) -> list:
               "(the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)")
     na, nb = (next(c["need"] for c in r["counted"] if c["label"] == "alone") for r in (ra, rb))
     w(f"    the lone target itself, anywhere in its cell: row B's count reaches Pd at {_pm(nb['counted_db'])} dB where its sums say {nb['closed_db']:.2f} ({nb['counted_db'] - nb['closed_db']:+.2f}); "
-      f"row A's at {_pm(na['counted_db'])} dB where its sums -- the closed form of its report -- say {na['closed_db']:.2f} ({na['counted_db'] - na['closed_db']:+.2f}): "
-      "row A's guard is half a range cell, the target's own main lobe lies in its training cells, and the noise it stands in there moves with the cell's own; the closed form takes that leak as a steady rise of the threshold")
+      f"row A's at {_pm(na['counted_db'])} dB where its sums -- the first-order form its report had until fmcw_radar 0.2.44 -- say {na['closed_db']:.2f} ({na['counted_db'] - na['closed_db']:+.2f}): "
+      "row A's guard is half a range cell, the target's own main lobe lies in its training cells, and the noise it stands in there moves with the cell's own; the first-order form takes that leak as a steady rise of the threshold.  "
+      f"The report's form is now the CFAR's decision itself and has this term: on the same statistics of row A's map, for a target on a cell, it asks {b['forms']['report_db']:.2f} dB "
+      f"where the first-order form asks {b['forms']['first_order_db']:.2f} ({b['forms']['report_db'] - b['forms']['first_order_db']:+.2f})")
     w("  -- the wall's distance (the paths' phases turning together; what Pd " + f"{b['pd']:g}" + " needs more than the lone target, dB; 'counted': the level the count reaches Pd at over the lone target's, on the row's own noise maps) --")
     w("     aside   row B: on a cell   anywhere   over the places         never           counted   row A: on a cell   anywhere   over the places         never           counted   anywhere, A less than B: sums, counted")
     for e in b["by_aside"]:

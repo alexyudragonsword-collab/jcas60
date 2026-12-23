@@ -300,35 +300,50 @@ def test_the_reports_cfar_and_this_librarys_sums_agree(ctx):
     map.  The same sums on this library's map of row A, read the report's way (each point of one velocity and moved by
     the coupling, the grid as it is, its strongest cell, the report's phase sets), give the same figures: the two
     codes share the config's numbers and the rule, not a line.  Where a ceiling sits just over the Pd asked for (the
-    wall: 0.906) the SNR needed is ill-conditioned -- 0.37 dB apart -- and the Pd at the report's own need is the
-    figure to hold: 0.9009."""
+    wall: 0.910) the SNR needed is ill-conditioned -- 0.28 dB apart -- and the Pd at the report's own need is the
+    figure to hold: 0.9002.
+
+    Since fmcw_radar 0.2.44 that holds for what is on the map (the parts, the loss to the grid, the ceilings) and no
+    longer for the form the detection probability is worked out with: the report's is the CFAR's decision itself, this
+    library's sums are the first-order form the report had before.  So the lone target needs 0.205 dB more here than
+    by the report (Pd 0.8786 here at the report's need), and what a scene costs over it differs by 0.11 dB for the
+    person and 0.04 dB for the fan 10 dB stronger, where it was 0.02 and 0.00.  A row's phase sets are no longer 256
+    for every row either: the report carries a row on while a probability it quotes is uncertain."""
     pd = ctx["s"].pd.value
     reach = {"body": 1, "wall": 2, "fan": 1, "fast": 4, "fan10": 1, "fan20": 0}
+    sets = {"body": 256, "wall": 1024, "fan": 256, "fast": 256, "fan10": 256, "fan20": 4096}       # the first targets' rows; 256 each until 0.2.44
+    at_scene = {"body": 0.8943, "wall": 0.9002, "fan": 0.8791, "fast": 0.8794, "fan10": 0.8847}  # within 2e-3 of 0.9 each until 0.2.44
+    apart = {"body": 0.15, "wall": 0.4, "fan10": 0.05}
+    assert RS.shortest_sets() == 256
     for name, c in ctx["cfar"].items():
-        assert c["draws"] == 256 and c["more_sets"] == 4096 and len(c["points"]) == c["n"]
+        assert c["draws"] == sets[name] == RS.record(name)["report"]["targets"][0]["cfar"]["phase_draws"] and c["more_sets"] == 4096 and len(c["points"]) == c["n"]
         d = c["parts_diff_db"]
         assert d["own_ring_dbc"] < 0.002 and (d["others_cell_dbc"] is None or d["others_cell_dbc"] < 0.03) and d["others_ring_dbc"] < 0.05, (name, d)
         assert c["grid_loss_diff_db"] < 0.005 and c["parts_compared"] >= 2 * c["n"]
-        assert c["limit_diff"] < (0.1 if c["n"] > 8 else 0.025), (name, c["limit_diff"])       # 64 other points on 256 sets: each side's own sample of them
+        # each point at as many sets as its own row of the report has: 0.019 at most (the person), 0.015 on the fans' lists.
+        # Until fmcw_radar 0.2.44 every row had 256 and the fans' lists were held to 0.1 (0.082: 64 other points on 256 sets)
+        assert c["limit_diff"] < 0.025, (name, c["limit_diff"])
         assert c["reach"] == c["reach_report"] == reach[name], name
         p = c["points"][0]
         r = p["report"]
-        assert abs(p["alone_db"] - r["snr_pd90_alone_db"]) < 0.01 and abs(p["pd_at_reports_alone"] - pd) < 1e-3
+        assert p["alone_db"] - r["snr_pd90_alone_db"] == pytest.approx(0.205, abs=0.003) and p["pd_at_reports_alone"] == pytest.approx(0.8786, abs=3e-4)   # within 0.01 dB and 1e-3 of 0.9 until 0.2.44
         if r["scene_loss_db"] is None:
             assert p["more_db"] is None and p["scene_db"] is None and r["pd_scene_limit"] < pd and p["limit"] < pd
         else:
-            assert abs(p["pd_at_reports_scene"] - pd) < 2e-3, name
-            assert abs(p["more_db"] - r["scene_loss_db"]) < (0.4 if name == "wall" else 0.02), (name, p["more_db"], r["scene_loss_db"])
+            assert p["pd_at_reports_scene"] == pytest.approx(at_scene[name], abs=3e-4), name
+            assert abs(p["more_db"] - r["scene_loss_db"]) < apart.get(name, 0.02), (name, p["more_db"], r["scene_loss_db"])
     got = {n: (round(c["points"][0]["report"]["scene_loss_db"], 2), round(c["points"][0]["more_db"], 2)) for n, c in ctx["cfar"].items() if c["points"][0]["more_db"] is not None}
-    assert got == {"body": (1.91, 1.89), "wall": (16.01, 15.65), "fan": (0.07, 0.07), "fast": (0.24, 0.24), "fan10": (0.78, 0.78)}
+    # until 0.2.44: body (1.91, 1.89), wall (16.01, 15.65), fan10 (0.78, 0.78) -- this library's side is where it was but for the wall's 1024 sets
+    assert got == {"body": (2.01, 1.89), "wall": (15.94, 15.66), "fan": (0.07, 0.07), "fast": (0.24, 0.24), "fan10": (0.82, 0.78)}
     wall = ctx["cfar"]["wall"]["points"][0]
-    assert round(wall["report"]["pd_scene_limit"], 3) == round(wall["limit"], 3) == 0.906 and round(wall["pd_at_reports_scene"], 4) == 0.9009
+    assert (round(wall["report"]["pd_scene_limit"], 3), round(wall["limit"], 3)) == (0.910, 0.911) and round(wall["pd_at_reports_scene"], 4) == 0.9002   # 0.906 both at 256 sets
     # the person by the report: of its eight points the torso alone can reach Pd 0.9 at any phase of the others
     assert [r["name"] for r in ctx["cfar"]["body"]["points"] if r["report"]["pd_scene_limit"] >= pd] == ["torso"]
     assert max(r["report"]["pd_scene_limit"] for r in ctx["cfar"]["body"]["points"][1:]) < 0.64
-    # the strong fan: 256 sets among 64 points leave the ceiling's second digit open; the longer sequence settles it
+    # the strong fan: 256 sets among 64 points left the ceiling's second digit open (0.414 by the report, 0.371 here, 0.359
+    # by the longer sequence); the report now carries that row on to 4096 sets itself
     fan = ctx["cfar"]["fan20"]["points"][0]
-    assert (round(fan["report"]["pd_scene_limit"], 3), round(fan["limit"], 3), round(fan["limit_more_sets"], 3)) == (0.414, 0.371, 0.359)
+    assert (round(fan["report"]["pd_scene_limit"], 3), round(fan["limit"], 3), round(fan["limit_more_sets"], 3)) == (0.355, 0.359, 0.359)
 
 
 def test_the_sums_are_the_reports_rule():
@@ -357,16 +372,18 @@ def test_the_sums_are_the_reports_rule():
 
 def test_the_ledgers_lead_from_the_sections_figures_to_the_reports(ctx):
     """Law 4: more than 1 dB between this library's figures for row A and the report's is looked into, not tuned away.
-    The person: 5.64 dB against the report's 1.91 is the reference (the torso holds 3.43 dB less than the whole RCS the
+    The person: 5.64 dB against the report's 2.01 (1.91 until fmcw_radar 0.2.44) is the reference (the torso holds 3.43 dB less than the whole RCS the
     section counts in), then the phase draws (0.10 dB: the section's 2000 random ones) and the torso's place in its
-    cell (0.19 dB).  The wall: 4.46 dB against 16.01 is the paths' phases (a list does not say the image's follows the
+    cell (0.19 dB).  The wall: 4.46 dB against 15.94 (16.01 until 0.2.44) is the paths' phases (a list does not say the image's follows the
     target's: +3.2 dB) and the target's place in its cell (+8.0 dB).  The fan: the section takes a whole turn, the list
     one angle.  Each ledger's third or fourth line is this section's sums on the section's own basis -- they give the
-    section's closed form back, which is what lets the lines after it be read as differences."""
+    section's closed form back, which is what lets the lines after it be read as differences.  The last step of each
+    ledger, from this library's sums to the report, now also holds the two forms of the detection probability: 0.11 dB
+    for the person, 0.28 dB for the wall (0.02 and 0.36 until 0.2.44, when both were the first-order form)."""
     k = ctx["b"]["cfar"]
     person, wall = [q["more_db"] for q in k["person"]], [q["more_db"] for q in k["wall"]]
-    assert [round(x, 2) for x in person] == [5.64, 2.21, 2.18, 2.18, 2.08, 1.89, 1.91]
-    assert [round(x, 2) for x in wall] == [4.46, 4.46, 4.47, 7.67, 15.65, 16.01]
+    assert [round(x, 2) for x in person] == [5.64, 2.21, 2.18, 2.18, 2.08, 1.89, 2.01]
+    assert [round(x, 2) for x in wall] == [4.46, 4.46, 4.47, 7.67, 15.66, 15.94]
     weight = db(RS.listed(ctx["s"], "body")[0].weight)
     assert round(weight, 2) == -3.43 and person[1] == pytest.approx(person[0] + weight, abs=1e-12)
     assert abs(person[3] - person[2]) < 0.01 and abs(wall[2] - wall[1]) < 0.01              # the section's closed form, by this section's sums
@@ -378,8 +395,8 @@ def test_the_ledgers_lead_from_the_sections_figures_to_the_reports(ctx):
     fans = {q["name"]: q for q in k["fan"]}
     assert list(fans) == ["fan", "fan10", "fan20"] and all(q["angles"] == 15 for q in fans.values())
     assert [round(x["more_db"], 2) for x in fans["fan"]["steps"]] == [0.10, 0.10, 0.10, 0.06, 0.07, 0.07]
-    assert [round(x["more_db"], 2) for x in fans["fan10"]["steps"]] == [1.18, 1.18, 1.18, 0.69, 0.78, 0.78]
-    assert all(x["more_db"] is None for x in fans["fan20"]["steps"]) and [round(x["pd"], 3) for x in fans["fan20"]["steps"]] == [0.382, 0.379, 0.394, 0.405, 0.372, 0.414]
+    assert [round(x["more_db"], 2) for x in fans["fan10"]["steps"]] == [1.18, 1.18, 1.18, 0.69, 0.78, 0.82]
+    assert all(x["more_db"] is None for x in fans["fan20"]["steps"]) and [round(x["pd"], 3) for x in fans["fan20"]["steps"]] == [0.382, 0.379, 0.394, 0.405, 0.360, 0.355]
     for name in ("fan", "fan10"):
         st = fans[name]["steps"]
         assert abs(st[2]["more_db"] - st[1]["more_db"]) < 0.01, name                         # a whole turn of lists, pooled: the section's figure
@@ -403,7 +420,10 @@ def test_where_in_its_cell_the_target_lies_moves_the_walls_figure_most(ctx):
     assert wall["together"]["more_db"][0][0] is None and all(x is None for x in wall["any"]["more_db"][0][:3])   # half a row and half a padded cell off
     # on a cell (no slide either way) these are the ledgers' lines
     assert person["any"]["more_db"][2][2] == k["person"][4]["more_db"]
-    assert wall["together"]["more_db"][2][2] == k["wall"][2]["more_db"] and wall["any"]["more_db"][2][2] == k["wall"][3]["more_db"]
+    assert wall["together"]["more_db"][2][2] == k["wall"][2]["more_db"]
+    # the ledger's line is at as many phase sets as the wall's row of the report has (1024 since fmcw_radar 0.2.44), the
+    # places at the 256 a row begins with: 0.0002 dB apart, where they were one number
+    assert wall["any"]["more_db"][2][2] == pytest.approx(k["wall"][3]["more_db"], abs=1e-3)
     assert set(wall) >= {"any", "together"} and "together" not in person
     assert np.allclose(multipath.turns()[:, [multipath.DIRECT]], 1.0)                         # the direct path is the one the others turn against
 
@@ -411,9 +431,12 @@ def test_where_in_its_cell_the_target_lies_moves_the_walls_figure_most(ctx):
 def test_fmcw_radars_own_count_is_recorded_and_agrees_where_the_phase_sets_suffice(ctx):
     """The report's closed form has a second road of fmcw_radar's own: frames of the list plus noise through its
     processing and its CA-CFAR, counted.  It is not in a report, so it is run at the same pin and kept like one.
-    Of 1000 frames each: within 3 sigma of this library's sums (the longer phase sequence) at all twelve points, and of
-    the report's closed form at ten -- the two it misses are the fan 20 dB stronger, where 256 phase sets among 64
-    points are too few (0.414 against 360 of 1000 counted and 0.360 by the longer sequence)."""
+    Of 1000 frames each: within 3 sigma of this library's sums (the longer phase sequence) at all twelve points, and
+    since fmcw_radar 0.2.44 of the report's closed form at all twelve too.  Until then it missed two, the fan 20 dB
+    stronger, where 256 phase sets among 64 points were too few (0.414 against 360 of 1000 counted); the report now
+    carries that row on to 4096 sets (0.355).  And its closed form is the CFAR's decision itself: the lone target counts
+    901 or 903 of 1000 at the SNR it gives for Pd 0.9 (927 or 920 at the first-order form's, 0.21 dB higher).  This
+    library's sums are that first-order form still and read 0.8786 there: 2.2 to 2.4 sigma under the count."""
     import upstream_report as U
     assert tuple(RS.cfg("counted")) == U.COUNTED and int(RS.cfg("counted_trials")) == U.TRIALS and int(RS.cfg("counted_seed")) == U.SEED
     assert set(U.COUNTED) <= set(U.SCENES)
@@ -431,11 +454,13 @@ def test_fmcw_radars_own_count_is_recorded_and_agrees_where_the_phase_sets_suffi
         assert c["runs"][2]["at"] == ("table" if first["snr_pd90_scene_db"] is None else "scene")
         assert c["worst_sigmas_here"] < 3.0, (c["name"], c["worst_sigmas_here"])
     got = {c["name"]: [q["detections"] for q in c["runs"]] for c in k["counted"]}
-    assert got == {"body": [920, 739, 894], "wall": [927, 577, 905], "fan10": [927, 816, 898], "fan20": [927, 88, 360]}
+    assert got == {"body": [903, 710, 888], "wall": [901, 564, 905], "fan10": [901, 785, 881], "fan20": [901, 84, 360]}
     over = [(c["name"], n) for c in k["counted"] for n, q in enumerate(c["runs"]) if abs(q["sigmas"]) >= 3.0]
-    assert over == [("fan20", 1), ("fan20", 2)]
+    assert over == [] and max(abs(q["sigmas"]) for c in k["counted"] for q in c["runs"]) < 2.5
+    alone = [c["runs"][0] for c in k["counted"]]
+    assert all(abs(q["sigmas"]) < 0.5 and 2.0 < q["sigmas_here"] < 2.5 and q["here"] == pytest.approx(0.8786, abs=3e-4) for q in alone)
     last = k["counted"][-1]["runs"][2]
-    assert round(last["closed"], 3) == 0.414 and round(last["here"], 3) == 0.360 and abs(last["sigmas_here"]) < 0.1
+    assert round(last["closed"], 3) == 0.355 and round(last["here"], 3) == 0.360 and abs(last["sigmas_here"]) < 0.1
 
 
 # ----------------------------------------------------------------------------- the section and the choice

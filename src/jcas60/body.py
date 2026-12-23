@@ -364,7 +364,9 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     one number per draw.  The training cells hold the person's other parts (and every point's skirts): their mean
     there, phases averaged, goes into the threshold (``budget.cfar_pd_cells``).  Both grow with the SNR as the target
     does.  The one point is put through the same sums (its own skirts in its training cells are the report's
-    ``tone_leak``), so what is printed as its need is this function's and can be held against the table's.
+    ``tone_leak``), so what is printed as its need is this function's and can be held against the table's: on row B
+    they agree; on row A the sums are the first-order form fmcw_radar's report had until 0.2.44 and ask 0.21 dB more
+    than the report does now (``cfarstats``'s docstring: the term that form drops).
 
     ``at``: the cell nearest that point instead of the strongest one (a point's own cell, whatever else is stronger).
     ``per_draw``: every draw of ``turn`` is taken as it is -- its own cell power against its own training cells' mean,
@@ -648,7 +650,8 @@ def render(b: dict) -> list:
         q = it["detect_a_grouped"]
         w(f"  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's "
           f"closed form have it: {_dbs(q['need_db'])} dB, {_dbs(q['more_db'], '+.2f')} dB, {_pct(q['range_fraction']).strip()}")
-    w(f"  the one point by the same sums needs {b['instants'][0]['detect_b']['need_one_db']:.2f} dB on row B (the table: {b['need_table_db']:.2f}) and {b['instants'][0]['detect_a']['need_one_db']:.2f} dB on row A (its report: {b['need_a_report_db']:.2f})")
+    w(f"  the one point by the same sums needs {b['instants'][0]['detect_b']['need_one_db']:.2f} dB on row B (the table: {b['need_table_db']:.2f}) and {b['instants'][0]['detect_a']['need_one_db']:.2f} dB on row A (its report: {b['need_a_report_db']:.2f} -- "
+      "since fmcw_radar 0.2.44 the report's figure is the CFAR's decision itself; row A's sums here and in sections 9-12 are still the first-order form the report had before, which asks that much more of a lone target)")
     w("  row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)")
     f = b["fluctuating"]
     w(f"  one point fluctuating instead (log-normal, {f['sigma_db'].value:g} dB: {f['sigma_db'].ref}; row B, closed form only): Pd {b['pd']:g} needs {f['need_db']:.2f} dB, {f['more_db']:+.2f} dB, detected out to {_pct(f['range_fraction']).strip()}")

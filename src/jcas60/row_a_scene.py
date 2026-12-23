@@ -357,6 +357,15 @@ def any_phase(n: int, own: int, draws: int) -> np.ndarray:
     return turn
 
 
+def shortest_sets() -> int:
+    """How many of those sets the recorded reports begin with: the fewest any row of any list has.  Since fmcw_radar
+    0.2.44 a row's sequence is carried on (four times as long each time) while a probability the row quotes has a
+    sampling error above the report's target, so a list's rows no longer have one length; each row's own is its
+    ``phase_draws``.  What this library works out beside a report's row takes that row's length; what it works out on
+    its own (other places in the cell, other angles of the fan, the longer sequence) takes this one."""
+    return min(int(q["cfar"]["phase_draws"]) for name in names() for q in record(name)["report"]["targets"])
+
+
 def _order(placed: list, primary: int) -> list:
     return [primary] + [i for i in range(len(placed)) if i != primary]
 
@@ -465,25 +474,27 @@ def figures(q: dict, stats: dict, pd: float, needs: bool = True) -> dict:
 def cfar_scene(s, name: str, stats: dict, guard: int, train: int) -> dict:
     """One list under the map's CA-CFAR: the report's ``cfar`` of every target, and the same sums on this library's map
     read the same way (the points of one velocity each and moved by the coupling, the grid as it is, each point at its
-    own strongest cell, the report's phase sets).  The needs are worked out for the first point only."""
+    own strongest cell, each point at as many of the report's phase sets as its row of the report has).  The needs are
+    worked out for the first point only."""
     grid, pd = body.grid_a(), s.pd.value
     raw = listed(s, name)
     pts, rep = as_reported(grid, raw), record(name)["report"]["targets"]
     if len(rep) != len(pts) or any(q.get("cfar") is None for q in rep):
         raise ValueError(f"scene {name}: the recorded report has no CA-CFAR figures for every one of its {len(pts)} targets")
     n, floor = len(pts), float(cfg("cfar_floor_dbc"))
-    draws, times = int(rep[0]["cfar"]["phase_draws"]), int(cfg("cfar_more_sets"))
+    draws, longer = int(rep[0]["cfar"]["phase_draws"]), shortest_sets() * int(cfg("cfar_more_sets"))
+    longer = max(longer, draws)                                                         # never shorter than the row's own
     at = body.where(grid, pts[0])
     out = []
     for i, ((f0, ftr), q) in enumerate(zip(fields(grid, guard, train, pts, range(n)), rep)):
         c = q["cfar"]
-        x = sums(f0, ftr, i, any_phase(n, i, draws))
+        x = sums(f0, ftr, i, any_phase(n, i, int(c["phase_draws"])))
         row = {"name": raw[i].name, **figures(x, stats, pd, needs=i == 0), "report": {k: c[k] for k in CFAR}, "grid_loss_report_db": q["grid_loss_db"], "masked_report": bool(q["masked"])}
         if i == 0:
             row["pd_at_reports_alone"] = pd_at(x, stats, c["snr_pd90_alone_db"], alone=True)
             row["pd_at_reports_scene"] = None if c["snr_pd90_scene_db"] is None else pd_at(x, stats, c["snr_pd90_scene_db"])
             row["pd_table"] = pd_at(x, stats, c["snr_db"])
-            more = sums(f0, ftr, i, any_phase(n, i, draws * times))                     # the same sequence, so many times as long
+            more = sums(f0, ftr, i, any_phase(n, i, longer))                            # the same sequence, carried on
             row["limit_more_sets"] = figures(more, stats, pd, needs=False)["limit"]
             row["pd_table_more_sets"] = pd_at(more, stats, c["snr_db"])
         out.append(row)
@@ -495,7 +506,7 @@ def cfar_scene(s, name: str, stats: dict, guard: int, train: int) -> dict:
             q["sigmas_here"] = _sigmas(q["pd"], q["here"], q["trials"])
         count["worst_sigmas_here"] = max(abs(q["sigmas_here"]) for q in count["runs"])
     compared = [(k, r) for r in out for k, kr in PARTS if r["report"][kr] is not None and r["report"][kr] > floor and r[k] is not None]
-    return {"name": name, "n": n, "draws": draws, "more_sets": draws * times, "points": out, "counted": count,
+    return {"name": name, "n": n, "draws": draws, "more_sets": longer, "points": out, "counted": count,
             "off_a_cell": [float((at[0] + 0.5) % 1.0 - 0.5), float((at[1] * grid.pad + 0.5) % 1.0 - 0.5)],
             "parts_diff_db": {k: max((abs(r[k] - r["report"][kr]) for r in out if r["report"][kr] is not None and r["report"][kr] > floor and r[k] is not None), default=None) for k, kr in PARTS},
             "parts_compared": len(compared), "grid_loss_diff_db": max(abs(r["grid_loss_db"] - r["grid_loss_report_db"]) for r in out),
@@ -554,7 +565,7 @@ def ledger_fan(s, stats: dict, guard: int, train: int, section: list, lists: dic
     target = clutter.target(g, s.velocity_mps.value)
     every = clutter.angles(f)
     at = int(round(float(clutter.cfg("fan")["angle_deg"]) / step))
-    draws = lists["fan"]["draws"]
+    draws = shortest_sets()
     parts = []
     for blades in every:                                                                # every place the fan may be in: the target on a cell, the fan as the choice has it
         pts = as_reported(grid, [target] + [p for k in blades for p in clutter.blade(grid, g, rm, f, math.radians(k * step), ex)])
@@ -571,7 +582,7 @@ def ledger_fan(s, stats: dict, guard: int, train: int, section: list, lists: dic
         out.append({"name": name, "offset_db": o, "angles": len(every), "steps": [
             _step("section 10's figure: the target on a cell, the blades turning within the frame, every angle of a turn, its own random phase draws", more_db=sec[0]["more_db"], pd=sec[0]["pd_here"]),
             _step("with the coupling term (the section's closed form run again)", more_db=sec[1]["more_db"], pd=sec[1]["pd_here"]),
-            _step(f"this section's sums: every angle a list of points of one velocity each, the report's {draws} phase sets at each", figures(pooled(over), stats, pd), pd=pd_at(pooled(over), stats, snr)),
+            _step(f"this section's sums: every angle a list of points of one velocity each, {draws} of the report's phase sets at each", figures(pooled(over), stats, pd), pd=pd_at(pooled(over), stats, snr)),
             _step(f"the one angle the list is of ({at * step:g} deg)", figures(over[at], stats, pd), pd=pd_at(over[at], stats, snr)),
             _step(f"the grid as it is: the target {c['off_a_cell'][0]:+.2f} rows and {c['off_a_cell'][1]:+.2f} padded cells from a cell, read at its strongest cell", first, pd=first["pd_table"]),
             _step("the report", more_db=first["report"]["scene_loss_db"], pd=first["report"]["pd_scene"], limit=first["report"]["pd_scene_limit"])]})
@@ -622,8 +633,8 @@ def cfar_block(s, coupling: dict) -> dict:
             "person": ledger_person(s, stats, guard, train, coupling["person"][0]["rows"], lists["body"]),
             "wall": ledger_wall(s, stats, guard, train, coupling["wall"]["rows"], lists["wall"]),
             "fan": ledger_fan(s, stats, guard, train, coupling["fan"], lists),
-            "across": [across(s, "body", stats, guard, train, {"any": any_phase(lists["body"]["n"], 0, lists["body"]["draws"])}),
-                       across(s, "wall", stats, guard, train, {"any": any_phase(lists["wall"]["n"], 0, lists["wall"]["draws"]), "together": multipath.turns()[:, _order(wall, direct)]})],
+            "across": [across(s, "body", stats, guard, train, {"any": any_phase(lists["body"]["n"], 0, shortest_sets())}),
+                       across(s, "wall", stats, guard, train, {"any": any_phase(lists["wall"]["n"], 0, shortest_sets()), "together": multipath.turns()[:, _order(wall, direct)]})],
             "counted": [lists[str(n)]["counted"] for n in cfg("counted")]}
 
 
@@ -677,10 +688,13 @@ def _render_cfar(b: dict) -> list:
     L: list = []
     w = L.append
     k, pd = b["cfar"], b["pd"]
-    draws = k["lists"][0]["draws"]
+    draws = shortest_sets()
+    each = ", ".join(f"{c['name']} {c['draws']}" for c in k["lists"])
     needs, mine = "Pd here at the report's two needs", "this library's sums"
     w(f"  -- the CA-CFAR with a list on the map (guard {k['guard']}, training {k['train']} padded cells either way): the report's figures of every list's first target, and this library's map read the report's way -- "
-      f"every point of one velocity and moved by the coupling, the grid as it is, each at its own strongest cell, the report's {draws} phase sets (each other point's phase its own) --")
+      f"every point of one velocity and moved by the coupling, the grid as it is, each at its own strongest cell, each other point's phase its own: as many of the report's phase sets as the row has "
+      f"(the first targets': {each}; "
+      f"the report begins with {draws} and carries the sequence on while a probability it quotes has a sampling error above its target) --")
     w(f"    {'list':>6s} {'targets':>8s} {'Pd ' + format(pd, 'g') + ' alone: report':>22s} {'here':>9s} {'among the others: report':>25s} {'here':>9s} {'that costs: report':>19s} {'here':>9s} {'ceiling: report':>16s} {'here':>6s} "
       f"{needs:>35s} {'in its cell, the others: report':>32s} {'here':>10s} {'its skirts in the training cells':>33s} {'here':>10s} {'the others there':>17s} {'here':>10s}")
     for c in k["lists"]:
@@ -698,9 +712,10 @@ def _render_cfar(b: dict) -> list:
           f"{c['reach']} here (at the phases the list gives, by the report: {c['reach_given_report']})")
         if c["n"] <= 2 * int(cfg("print_every")) and c["n"] > 1:
             w("      ceilings, report / here: " + "; ".join(f"{r['name']} {r['report']['pd_scene_limit']:.3f} / {r['limit']:.3f}" for r in c["points"]))
-    w(f"    the first targets' ceilings with the same sequence {k['lists'][0]['more_sets'] // draws} times as long ({k['lists'][0]['more_sets']} sets), here: "
-      + "; ".join(f"{c['name']} {c['points'][0]['limit_more_sets']:.3f} (report {c['points'][0]['report']['pd_scene_limit']:.3f}, here {c['points'][0]['limit']:.3f} at {draws})" for c in k["lists"] if c["points"][0]["report"]["pd_scene_limit"] < 1.0)
-      + f" -- among a fan's 64 points {draws} sets leave the second digit of a ceiling open")
+    w(f"    the first targets' ceilings with the same sequence carried on to {k['lists'][0]['more_sets'] // draws} times the {draws} sets a row begins with, here: "
+      + "; ".join(f"{c['name']} {c['points'][0]['limit_more_sets']:.3f} at {c['more_sets']} (report {c['points'][0]['report']['pd_scene_limit']:.3f}, here {c['points'][0]['limit']:.3f}, both at {c['draws']})"
+                  for c in k["lists"] if c["points"][0]["report"]["pd_scene_limit"] < 1.0)
+      + f" -- until fmcw_radar 0.2.44 every row had {draws} sets, which among a fan's 64 points left the second digit of a ceiling open; the report now carries such a row on itself")
     w("    at the phases the list's ranges give (the report's alone: this library's map leaves the carrier phase at the frame's start out): "
       + "; ".join(f"{c['name']} costs {_more(c['points'][0]['report']['scene_loss_geometric_db'])}" for c in k["lists"]))
 
@@ -734,7 +749,8 @@ def _render_cfar(b: dict) -> list:
     for c in k["counted"]:
         for q in c["runs"]:
             w(f"    {c['name']:>6s} {'alone' if q['alone'] else 'among the others':>18s} {q['snr_db']:18.2f} dB {q['detections']:5d} / {q['trials']:d} {q['closed']:16.4f} {q['sigmas']:+7.2f} {q['here']:20.4f} {q['sigmas_here']:+7.2f}")
-    w(f"    (its closed form is the report's, {draws} phase sets; this library's sums are the longer sequence's; a sigma is the spread of such a count about the figure beside it)")
+    w("    (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, and are the first-order form of the detection probability that fmcw_radar's own closed form was "
+      "until 0.2.44: on the lone target they stand where its closed form stood then; a sigma is the spread of such a count about the figure beside it)")
     return L
 
 
@@ -827,6 +843,10 @@ def render(b: dict, row_b: dict | None = None) -> list:
           f"{len(q['moved'])} differ" + (" (" + ", ".join(q["moved"]) + ")" if q["moved"] else " -- its CFAR node and its detection node are the lone target's, whatever else is in the list"))
         w(f"    in the first target's own row the rest of the list moves {', '.join(q['moved_in_first_row']) or 'nothing'}; its Pd reads {q['pd_first'][0]:.4f} and {q['pd_first'][1]:.4f}")
     w("  the report's 'masked' reads the largest value within half a bin: a warning that a stronger point is within a bin or two, not what is left at the target's place, and not a detection")
+    first = b["cfar"]["lists"][0]["points"][0]
+    w(f"  the two roads no longer share one form of the detection probability: the report's (since fmcw_radar 0.2.44) is the CFAR's decision itself, this library's sums are still the first-order form the report had before -- "
+      f"the first list's lone target, where the list has it, needs {first['report']['snr_pd90_alone_db']:.2f} dB by the report and {first['alone_db']:.2f} dB here ({first['alone_db'] - first['report']['snr_pd90_alone_db']:+.2f}); "
+      "what a scene costs over the lone target differs by less (the table above)")
     w("  two roads now for row A's CA-CFAR with a list on the map: the report's closed form and this library's sums on its own map, read the same way; and fmcw_radar's count of frames beside both. "
       "Sections 8-10's own figures for row A are as they were (the target on a cell; 'closed only' there): the ledgers above are how they reach the report's")
     w("  not done: fmcw_radar's time engine on a list (its frame with the LO's phase noise, the leakage and the ADC in; the count above is white noise on the summed frames); the figures at the phases a list gives; "
