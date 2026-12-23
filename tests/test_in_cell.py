@@ -296,6 +296,43 @@ def test_a_count_that_leaves_a_place_out_is_refused(ctx):
         IC.counted(grid, guard, train, pfa, (w, n_fft, 2, about), IC.wall_paths(s, ctx["b"]["aside_m"])[:1], along, cells, [("alone", 1, True, [10.0])], (9,))
 
 
+# ----------------------------------------------------------------------------- other step counts
+def test_the_steps_tool_gives_the_sections_own_figures_at_the_sections_steps(ctx):
+    """``tools/in_cell_steps.py`` is where the conclusion page's ranges come from (the wall's cost at 256 and 1024
+    places, at other wall distances).  At the section's own 4 steps a side it is the section, bit for bit, on both
+    rows; and its way of taking the count's places as one -- each weighing the same -- is the section's pooled count
+    while every place has as many trials."""
+    import in_cell_steps as tool
+    assert tool.along(len(ctx["row"]["B"]["along"])) == ctx["row"]["B"]["along"] and tool.along(int(IC.cfg("finer_steps"))) == IC.finer()
+    got = tool.figures(ctx["b"]["aside_m"], len(ctx["row"]["B"]["along"]), count=True)
+    assert [r["row"] for r in got] == list(IC.ROWS)
+    for r in got:
+        q = ctx["row"][r["row"]][IC.TOGETHER]
+        assert (r["more_db"], r["alone_db"], r["never"], r["span_db"], r["straddle_db"]) == (q["any"]["more_db"], q["any"]["alone_db"], q["never"], q["span_db"], q["straddle_db"])
+        c, m = r["counted"], ctx["row"][r["row"]]["counted_more"][IC.TOGETHER]
+        assert c["inside"] and c["trials_a_place"][0] > 1000
+        assert abs(c["more_db"] - r["more_db"]) < 2.0 * c["more_sigma_db"]       # another seed's count is on the sums (5.74 on 5.80, 6.01 on 5.94) ...
+        assert abs(c["pd_at_the_sums_level"] - ctx["b"]["pd"]) < 0.003
+        assert c["more_db"] == c["with_db"] - c["alone_db"]                      # the count's cost is against the count's own lone target, not the sums'
+        assert c["more_db"] < m["more_db"] + 0.5 * m["more_sigma_db"]            # ... and the section's own seed is the high one of the two on both rows
+    high = ctx["row"]["A"]["counted_more"][IC.TOGETHER]                         # row A's +6.40 +-0.09 in the section: its seed, ten others give 6.11 (one seed's spread 0.07)
+    assert high["more_db"] - got[1]["counted"]["more_db"] > 3.0 * math.hypot(high["more_sigma_db"], got[1]["counted"]["more_sigma_db"])
+    lone = [r["alone_db"] - r["counted"]["alone_db"] for r in got]              # row A's lone target counts 0.1-0.3 dB below its sums (the report's first-order form, conclusion 8); row B's is on them
+    assert abs(lone[0]) < 0.05 and 0.1 < lone[1] < 0.3
+    other = tool.figures(ctx["b"]["aside_m"], len(ctx["row"]["B"]["along"]), count=True, tag=101)
+    assert other[1]["more_db"] == got[1]["more_db"] and other[1]["counted"]["more_db"] != got[1]["counted"]["more_db"]   # the tag moves the count and nothing else
+    assert abs(other[1]["counted"]["more_db"] - got[1]["counted"]["more_db"]) < 0.3 and high["more_db"] > other[1]["counted"]["more_db"] + 0.2
+    far = tool.figures(1.5, 2)                                                  # another distance goes through to the paths, and without the count nothing is counted
+    assert all(r["counted"] is None and r["places"] == 4 and abs(r["more_db"]) < 0.3 for r in far)
+    assert "never at 1" in tool.line(got[1]) and "counted: the wall" in tool.line(got[1]) and "counted" not in tool.line(far[0])
+
+
+def test_the_steps_tool_weighs_every_place_the_same():
+    import in_cell_steps as tool
+    got, sig = tool._equal({"trials": [10, 1000], "hits": [[10, 0], [5, 500]]})
+    assert got == [0.5, 0.5] and sig[0] == 0.0 and sig[1] == pytest.approx(math.sqrt(0.25 / 10 + 0.25 / 1000) / 2)
+
+
 # ----------------------------------------------------------------------------- says what it is
 def test_the_section_says_what_has_one_road_and_what_was_not_done(ctx):
     text = "\n".join(IC.render(ctx["b"]))
