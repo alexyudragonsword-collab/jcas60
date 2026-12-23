@@ -73,13 +73,23 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``cd036814f1309618a342239d77be5c061bf39bd2`` (0.2.42,
+* ``fmcw_radar/`` -- fmcw_radar @ ``d6ac375d932f42b7ea3ef9d69bb1b3675a71b262`` (0.2.45;
+  jcas60#49: since 0.2.44 the CA-CFAR's detection probability is the decision
+  form itself -- ``processing/cfarstats.py`` gains ``CfarForm`` and
+  ``cfar_form_2d``, ``cfar_statistics_2d`` returns nine ``form_*`` keys beside the
+  old ones, ``cfar_pd`` / ``cfar_snr_for_pd`` read them, and ``cfar_pd_steady``
+  is gone; the first-order form it replaces dropped the beat of the training
+  cells' noise against the target's leak there and was always on the low side.
+  Every Pd-0.9 figure read through it moves: row A's report (12.24 -> 12.03 dB)
+  and the ay rows' own need.  0.2.45 makes a very strong target's Pd exactly 1.
+  The copy below is the new text, verbatim; the other six modules are the same
+  text as before.  This library's own ``budget.cfar_pd_on_a_steady_level`` /
+  ``cfar_pd_cells`` are still the first-order form (cairn/scene.md).  0.2.42,
   fmcw_radar#58: every row of a report's ``targets`` gains ``cfar`` -- what the
   map's CA-CFAR makes of that target with the whole list on the map, at any
   carrier phase and at the phases the list's ranges give -- and
-  ``grid_loss_db``; ``processing/cfarstats.py`` gains ``cfar_pd_steady`` (the
-  copy below is the new text, verbatim), the other six modules are the same
-  text as before, and no value the recorded reports had before moves.  Its own
+  ``grid_loss_db``; ``processing/cfarstats.py`` gained ``cfar_pd_steady`` then,
+  and no value the recorded reports had before moved.  Its own
   count of that closed form, ``SceneCfar.monte_carlo``, is not in a report:
   ``tools/upstream_report.py`` runs it at the pin and keeps the counts beside
   the reports.  0.2.41:

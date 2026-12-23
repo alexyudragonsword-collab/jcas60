@@ -8,6 +8,7 @@ import pytest
 
 from jcas60 import body, config, in_cell as IC, multipath, scene
 from jcas60 import budget as B
+from jcas60 import fmcw_row as A
 from jcas60 import row_a_scene as RS
 from jcas60 import sources as S
 from jcas60 import table as T
@@ -65,7 +66,8 @@ def test_the_phases_turning_together_are_section_9s(ctx):
     t = IC.turns()
     k = np.angle(t[IC.TOGETHER]) / (2.0 * math.pi)
     assert np.allclose(np.exp(2j * np.pi * (k[:, 2] - 2.0 * k[:, 1])), 1.0) and np.allclose(t[IC.TOGETHER][:, 0], 1.0)
-    assert ctx["b"]["draws"] == {IC.TOGETHER: multipath.turns().shape[0], IC.OWN: int(RS.record("wall")["report"]["targets"][0]["cfar"]["phase_draws"])}
+    assert ctx["b"]["draws"] == {IC.TOGETHER: multipath.turns().shape[0], IC.OWN: RS.shortest_sets()}
+    assert RS.shortest_sets() == 256                                            # what every row of a report had until fmcw_radar 0.2.44; the wall's first row has 1024 since
 
 
 # ----------------------------------------------------------------------------- what was found
@@ -180,8 +182,11 @@ def test_law4_row_a_has_its_second_road_and_the_two_are_within_half_a_db(ctx):
 
 
 def test_law4_row_as_lone_target_counts_above_its_reports_closed_form(ctx):
-    """What the second road found on row A: at the level the closed form (the report's) gives for Pd 0.9 the count has
-    0.92, at every place of the cell alike -- Pd 0.9 is reached 0.2 dB lower.  Row B's count sits on its sums."""
+    """What the second road found on row A: at the level the closed form gives for Pd 0.9 the count has 0.92, at every
+    place of the cell alike -- Pd 0.9 is reached 0.2 dB lower.  Row B's count sits on its sums.  The closed form is this
+    library's sums: the first-order form, which was the report's too until fmcw_radar 0.2.44 (hence the test's name).
+    The report's form since is the CFAR's decision itself, and on the same statistics asks 0.21 dB less: what the
+    count found."""
     a, b = (next(c for c in ctx["row"][r]["counted"] if c["label"] == "alone") for r in ("A", "B"))
     qa, qb = a["rows"][0], b["rows"][0]
     assert qa["any_closed"] == pytest.approx(0.9, abs=1e-6) and qa["any_counted"] - qa["any_closed"] == pytest.approx(0.019, abs=0.007)
@@ -190,19 +195,26 @@ def test_law4_row_as_lone_target_counts_above_its_reports_closed_form(ctx):
     assert a["need"]["counted_db"] - a["need"]["closed_db"] == pytest.approx(-0.19, abs=0.06)
     fa = ctx["row"]["A"]["finer"]
     assert fa["counted_alone"]["counted_db"] - fa["any"]["alone_db"] == pytest.approx(-0.19, abs=0.06)
+    forms = ctx["b"]["forms"]
+    assert forms["report_db"] == A.get("cfar.snr_pd90_db") and forms["report_db"] - forms["first_order_db"] == pytest.approx(-0.21, abs=0.01)
+    assert abs((a["need"]["counted_db"] - a["need"]["closed_db"]) - (forms["report_db"] - forms["first_order_db"])) < 0.06
 
 
-def _plain_tone(guard: int, train: int, maps: int) -> tuple:
+def _plain_tone(guard: int, train: int, maps: int, first_order: bool = False) -> tuple:
     """Nothing of this library's maps: a tone on a cell in the chirps' samples, through row A's two transforms and the
-    CA-CFAR, at the SNR fmcw_radar's closed form says Pd 0.9 needs.  -> (counted Pd, trials, the tone's share in the
-    training cells' mean)."""
-    from jcas60 import fmcw_row as A
+    CA-CFAR, at the SNR a closed form says Pd 0.9 needs -- fmcw_radar's (the CFAR's decision itself since 0.2.44), or
+    with ``first_order`` the form it replaced, which this library's sums still are.  -> (counted Pd, trials, the tone's
+    share in the training cells' mean, the SNR)."""
+    from scipy.optimize import brentq
+
     from jcas60.vendor.fmcw_radar.processing import cfar, cfarstats
     from jcas60.vendor.fmcw_radar.processing.windows import range_window, window
     pfa, n, pad, m = T.row_a()["pfa"].value, body._samples_a(), int(A.get("cfar.range_pad")), int(A.get("radar.n_chirps"))
     w, wd = range_window(A.get("radar.range_window"), n, 0), window(A.get("radar.doppler_window"), m)
     st = cfarstats.cfar_statistics_2d(wd, 1, w, pad, guard, train, pfa)
-    need, h = cfarstats.cfar_snr_for_pd(0.9, st), guard + train
+    need, h = float(cfarstats.cfar_snr_for_pd(0.9, st)), guard + train
+    if first_order:
+        need = float(brentq(lambda x: B.cfar_pd_on_a_steady_level(x, st) - 0.9, need - 3.0, need + 3.0))
     kd, kr = np.arange(h + 2, m - h - 2, h + 5), np.arange(h + pad + 1, n * pad - h - pad - 1, h + 5 * pad)
     t, k = np.arange(n), np.arange(m)
     sig = np.zeros((m, n), dtype=complex)
@@ -215,18 +227,23 @@ def _plain_tone(guard: int, train: int, maps: int) -> tuple:
         x = (rng.standard_normal((m, n)) + 1j * rng.standard_normal((m, n))) / math.sqrt(2.0)
         p = np.abs(np.fft.fft(np.fft.fft((x + amp * sig) * w[None, :], n * pad, axis=1) * wd[:, None], axis=0)) ** 2
         hit += int(cfar.ca_cfar_2d(p, guard, train, pfa)[1][np.ix_(kd, kr)].sum())
-    return hit / (maps * kd.size * kr.size), maps * kd.size * kr.size, st["tone_leak"]
+    return hit / (maps * kd.size * kr.size), maps * kd.size * kr.size, st["tone_leak"], need
 
 
 def test_law4_why_row_as_count_is_above_the_closed_form_the_main_lobe_in_the_training_cells():
     """The cause, on a road that has nothing of this library's maps in it.  With row A's guard (half a range cell) the
-    tone's own main lobe lies in the training cells and the count is 0.018 over the closed form's 0.9; with the guard
-    two range cells wide it does not, and the count is on 0.9."""
+    tone's own main lobe lies in the training cells.  The first-order form -- this library's sums, and fmcw_radar's
+    closed form until 0.2.44 -- takes that as a steady rise of the threshold: at the SNR it says Pd 0.9 needs the count
+    is 0.018 over.  fmcw_radar's form since is the CFAR's decision itself, which has the beat of the training cells'
+    noise against the tone's skirt there: it asks 0.21 dB less and the count is on 0.9 (0.898).  With the guard two
+    range cells wide the main lobe is out of the training cells, and the count is on 0.9."""
     _, guard, train = body.cfar_a(T.row_a()["pfa"].value)
-    near, n_near, leak_near = _plain_tone(guard, train, 20)
-    wide, n_wide, leak_wide = _plain_tone(4 * guard, train, 30)
+    near, n_near, leak_near, need_near = _plain_tone(guard, train, 20, first_order=True)
+    now, n_now, _, need_now = _plain_tone(guard, train, 20)
+    wide, n_wide, leak_wide, _ = _plain_tone(4 * guard, train, 30)
     assert leak_near > 0.005 > 1e-4 > leak_wide
     assert near - 0.9 == pytest.approx(0.018, abs=0.008) and near - 0.9 > 4.0 * math.sqrt(0.9 * 0.1 / n_near)
+    assert need_near - need_now == pytest.approx(0.21, abs=0.01) and abs(now - 0.9) < 3.0 * math.sqrt(0.9 * 0.1 / n_now)
     assert abs(wide - 0.9) < 3.0 * math.sqrt(0.9 * 0.1 / n_wide)
 
 

@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@cd036814f1309618a342239d77be5c061bf39bd2: src/fmcw_radar/processing/cfarstats.py
+# Vendored from fmcw_radar@d6ac375d932f42b7ea3ef9d69bb1b3675a71b262: src/fmcw_radar/processing/cfarstats.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """What the windows and the zero-padding do to a CA-CFAR's statistics.
 
@@ -54,15 +54,41 @@ is its residue,
 which for independent cells is the Beta(K, K N) tail ``threshold_factor``
 inverts.
 
-Detection.  A steady target of SNR ``S`` in the cell under test also sits
-in its own training cells: the window's response to a tone, ``|W(k)|^2 /
-|W(0)|^2``, has a mean ``c_w`` over them (the same half-bin guard), so the
-threshold a target sees is ``alpha (c_w S + c |n|^2 + (1 - c) G)``.
-Completing the square in the test cell's noise turns the test into a
-non-central chi-square against a Gamma-distributed threshold, one integral
-(``cfar_pd``): the CFAR loss on this map, self-masking included.  A
-deterministic spur -- a TDC ghost target -- is such a target and its
-detection probability is what it adds to a frame's false alarms.
+Detection.  The same Hermitian form with a mean.  A steady echo -- a
+target, its skirt, other targets' skirts -- puts a complex field ``m`` on
+the cells; ``z = m + noise`` and, in the basis that diagonalises the form,
+
+    Q = lambda_+ |e_0 + b_0|^2  -  sum_j |lambda_j| |e_j + b_j|^2,     b = U^H Sigma^(-1/2) m,
+
+with independent unit complex Gaussians ``e_k``: a non-central chi-square
+for the one positive direction against a weighted sum ``T`` of non-central
+chi-squares for the rest.  Nothing is approximated up to here
+(``CfarForm.pd_by_inversion`` integrates ``Q``'s characteristic function
+and is the reference).  The figure the library quotes takes ``T`` as a
+shifted Gamma with ``T``'s own first three cumulants and integrates the
+non-central chi-square over it (``CfarForm.pd``).  Against the inversion,
+from Pd 0.4 up: 1e-5 on the default map (Hann x Hann, 64 chirps, range
+padded x4), 3e-4 on 8 chirps, 2e-3 on 4.  Three moments say less of the
+threshold's far tail, which is what the false-alarm end reads: 0.9 % low
+there on the default map, 12 % on 8 chirps, a factor of four on 4 chirps or
+with both axes padded (``alpha c`` above 1: a few directions carry the
+threshold) -- ``pfa_cell`` is the number at that end, and a weak spur's
+detection probability carries that error (``tests/test_cfarstats.py``).  ``T`` needs four numbers of the field --
+``|b_0|^2`` and ``sum_j |lambda_j|^p |b_j|^2`` for p = 1, 2, 3
+(``CfarForm.coords``) -- so a phase average costs what it did.
+
+Until 0.2.44 this was done to first order: the training mean taken as
+``c_w S + c |n|^2 + (1 - c) G`` -- the target's leak, the test cell's own
+noise, and a Gamma for the rest.  That adds the leak and the noise as
+powers.  They add as amplitudes: the noise in a training cell that is
+correlated with the test cell's noise beats against the target's leak
+there, ``2 Re(conj(a_i) r_i n)``, and it does so in step with the beat in
+the test cell itself.  When the noise pulls the test cell down it pulls the
+threshold down with it, so the dropped term always helped: 0.900 where the
+default map gives 0.921 (12.26 dB; a Monte Carlo of the map 0.9205 +-
+0.0035), "Pd 0.9 needs" 12.24 dB where it is 12.03.  A deterministic spur
+-- a TDC ghost target -- is such a target and its detection probability is
+what it adds to a frame's false alarms.
 
 The count of false-alarm cells in a frame is ``cells x Pfa`` whatever the
 correlation (an expectation); what the correlation changes is how they
@@ -79,9 +105,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.signal import correlate2d
-from scipy.special import roots_genlaguerre
+from scipy.integrate import quad
+from scipy.special import gammaln
 from scipy.stats import beta as _beta
-from scipy.stats import gamma as _gamma
+from scipy.stats import chi2 as _chi2
 from .detection import ncx2_sf as _ncx2_sf
 
 from .cfar import cfar_window, threshold_factor
@@ -113,63 +140,165 @@ def tone_response(w: np.ndarray, pad: int, lags) -> np.ndarray:
     return (ph @ w) / w.sum()
 
 
-def cfar_pd(snr_db, stats: dict, n_grid: int = 400) -> np.ndarray:
-    """Detection probability of a steady target under the CA-CFAR that
-    ``stats`` (``cfar_statistics_2d``) describes.  ``snr_db`` is the SNR in
-    the cell of one look; on a K-look map every look carries it.
+def cfar_pd(snr_db, stats: dict) -> np.ndarray:
+    """Detection probability of a steady target standing on a cell, under the
+    CA-CFAR that ``stats`` (``cfar_statistics_2d``) describes.  ``snr_db`` is
+    the SNR in the cell of one look; on a K-look map every look carries it.
 
-    With ``S`` the target's power summed over the looks, the training mean
-    is ``c_w S + c sum |n_k|^2 + (1 - c) K G`` (its own leak, the test
-    cell's noise, and the rest: ``G`` a Gamma of shape ``K N_eff`` and mean
-    1).  ``sum |a_k + n_k|^2 > alpha x`` that, after completing the square
-    in ``n_k``, is ``2 sum |n_k + a_k / (1 - alpha c)|^2`` -- non-central
-    chi-square, 2K degrees, non-centrality ``2 S / (1 - alpha c)^2`` --
-    against ``2 [alpha (c_w S + (1 - c) K G) + S alpha c / (1 - alpha c)] /
-    (1 - alpha c)``, averaged over ``G``.  At S = 0 it is ``pfa_first_order``."""
+    ``CfarForm.pd`` of the field a tone on the cell lays on its training
+    cells (``tone_response``), whose four numbers ``stats`` carries
+    (``form_tone_*``).  At no signal it is ``pfa_cell`` only as well as three
+    moments give the threshold's far tail (the module docstring: 0.9 % low on
+    the default map, more on short frames)."""
     k = int(stats["n_looks"])
-    alpha, c, c_w, n_eff = stats["threshold_factor"], stats["cut_correlation"], stats["tone_leak"], stats["n_train_eff"]
-    a = alpha                                                              # the threshold is alpha x the training cells' mean (K-look sums)
     snr = 10.0 ** (np.atleast_1d(np.asarray(snr_db, dtype=float)) / 10.0)
-    if a * c >= 1.0:
-        return np.zeros(snr.shape)
-    shape = k * n_eff
-    if shape < 150.0:
-        # Gauss-Laguerre on the Gamma's own weight: exact for the exponential tail the Pfa end needs
-        x, wq = roots_genlaguerre(48, shape - 1.0)
-        g, wq = x / shape, wq / wq.sum()
-    else:
-        g = _gamma.ppf((np.arange(n_grid) + 0.5) / n_grid, a=shape, scale=1.0 / shape)   # nearly a point mass: equal-probability nodes
-        wq = np.full(n_grid, 1.0 / n_grid)
-    s_tot = k * snr[:, None]
-    rhs = (a * (c_w * s_tot + (1.0 - c) * k * g[None, :]) + s_tot * a * c / (1.0 - a * c)) / (1.0 - a * c)
-    pd = _ncx2_sf(2.0 * rhs, 2 * k, np.maximum(2.0 * s_tot / (1.0 - a * c) ** 2, 1e-12))
-    return pd @ wq
+    tone = np.array([stats["form_tone_cell"], stats["form_tone_k1"], stats["form_tone_k2"], stats["form_tone_k3"]])
+    return _pd_form(stats["form_positive"], (stats["form_threshold_k1"], stats["form_threshold_k2"], stats["form_threshold_k3"]),
+                    k, k * snr[:, None] * tone[None, :])
 
 
-def cfar_pd_steady(cell, training, stats: dict, n_grid: int = 400) -> np.ndarray:
-    """``cfar_pd`` with the two steady powers given outright (both over one
-    cell's noise, summed over the looks, arrays of one shape): ``cell`` what
-    the cell under test holds besides its noise and ``training`` what its
-    training cells hold on the mean besides theirs -- whatever put them
-    there: the target, its own skirt, other targets' skirts at whatever
-    carrier phases they have.  The same completion of the square, so
-    ``cfar_pd(snr, stats)`` is ``cfar_pd_steady(K snr, c_w K snr, stats)``.
-    One probability per element."""
-    k = int(stats["n_looks"])
-    a, c, n_eff = stats["threshold_factor"], stats["cut_correlation"], stats["n_train_eff"]
-    cell, training = np.broadcast_arrays(np.atleast_1d(np.asarray(cell, dtype=float)), np.atleast_1d(np.asarray(training, dtype=float)))
-    if a * c >= 1.0:
-        return np.zeros(cell.shape)
-    shape = k * n_eff
-    if shape < 150.0:
-        x, wq = roots_genlaguerre(48, shape - 1.0)
-        g, wq = x / shape, wq / wq.sum()
-    else:
-        g = _gamma.ppf((np.arange(n_grid) + 0.5) / n_grid, a=shape, scale=1.0 / shape)
-        wq = np.full(n_grid, 1.0 / n_grid)
-    s, t = cell[..., None], training[..., None]
-    rhs = (a * (t + (1.0 - c) * k * g) + s * a * c / (1.0 - a * c)) / (1.0 - a * c)
-    return _ncx2_sf(2.0 * rhs, 2 * k, np.maximum(2.0 * s / (1.0 - a * c) ** 2, 1e-12)) @ wq
+_GL_X, _GL_W = np.polynomial.legendre.leggauss(64)       # against 600 nodes: 3e-13 at worst (4 chirps; 48 nodes 2e-9)
+_GL_X, _GL_W = 0.5 * (_GL_X + 1.0), 0.5 * _GL_W                          # on [0, 1]
+_WH_SPAN = 9.0                          # standard deviations of the Gamma's cube root the quadrature covers each way
+
+
+def _pd_form(lam_pos: float, kn, k: int, coords) -> np.ndarray:
+    """P(lambda_+ X > T): ``X`` a non-central chi-square of ``2 k`` degrees (as a sum of ``k`` squared complex
+    moduli) and non-centrality ``coords[..., 0]``; ``T`` with cumulants ``k kn[0] + c1``, ``k kn[1] + 2 c2``,
+    ``2 (k kn[2] + 3 c3)`` taken as a shifted Gamma.  The Gamma is integrated in its cube root, which is nearly
+    normal (Wilson-Hilferty): one fixed Gauss-Legendre rule for every shape."""
+    c = np.asarray(coords, dtype=float)
+    k1 = k * kn[0] + c[..., 1]
+    k2 = k * kn[1] + 2.0 * c[..., 2]
+    k3 = 2.0 * (k * kn[2] + 3.0 * c[..., 3])
+    theta = k3 / (2.0 * k2)
+    shape = k2 / theta ** 2
+    t0 = k1 - shape * theta
+    mid, half = 1.0 - 1.0 / (9.0 * shape), _WH_SPAN / (3.0 * np.sqrt(shape))
+    lo = np.maximum(mid - half, 0.0)
+    span = mid + half - lo
+    u = lo[..., None] + span[..., None] * _GL_X
+    g = shape[..., None] * u ** 3
+    w = np.exp((shape[..., None] - 1.0) * np.log(g) - g - gammaln(shape)[..., None]) * 3.0 * shape[..., None] * u ** 2 * _GL_W
+    x = 2.0 * np.maximum(t0[..., None] + theta[..., None] * g, 0.0) / lam_pos
+    sf = np.clip(_ncx2_sf_where_open(x, 2 * k, np.broadcast_to(np.maximum(2.0 * c[..., 0], 1e-12)[..., None], x.shape)), 0.0, 1.0)
+    # the weights sum to 1 only to the last place: divide the part over the threshold by the two parts' sum, so that
+    # a target every node sees over it has probability exactly 1 (and one no node sees, exactly 0) on every machine
+    over, under = np.sum(w * sf, axis=-1), np.sum(w * (1.0 - sf), axis=-1)
+    return over / (over + under)
+
+
+class CfarForm:
+    """The CA-CFAR's test ``X > alpha mean(Y)`` on the cell under test and its training cells, diagonalised (the
+    module docstring's ``Q``): what a steady field on those cells does to the detection probability.
+
+    ``project(field)``: ``|b_k|^2`` of a complex field over the cells -- the cell under test first, then the
+    training cells in ``np.nonzero(mask)`` order -- in units of one cell's noise amplitude; the positive direction
+    first.  ``coords``: the four numbers of it ``pd`` needs.  Both take any leading shape (phase sets)."""
+
+    def __init__(self, lam_pos: float, lam_neg: np.ndarray, proj: np.ndarray, back: np.ndarray, n_looks: int, alpha: float):
+        self.lam_pos, self.lam_neg, self.n_looks, self.alpha = float(lam_pos), lam_neg, int(n_looks), float(alpha)
+        self._proj, self._back = proj, back
+        self.threshold_sums = tuple(float(np.sum(lam_neg ** p)) for p in (1, 2, 3))
+        self._weights = np.stack([lam_neg, lam_neg ** 2, lam_neg ** 3], axis=1)
+
+    @property
+    def rank(self) -> int:
+        """Independent directions the noise has on these cells (a padded map's cells are fewer than they look)."""
+        return int(self._proj.shape[0])
+
+    def project(self, field) -> np.ndarray:
+        return np.abs(np.asarray(field) @ self._proj.T) ** 2
+
+    def coords(self, field) -> np.ndarray:
+        b2 = self.project(field)
+        return np.concatenate([b2[..., :1], b2[..., 1:] @ self._weights], axis=-1)
+
+    def outside(self, field) -> float:
+        """The part of ``field`` the noise cannot make, over its norm.  A windowed, padded map's cells hold fewer
+        independent directions than there are cells, and anything a frame can put on them lies in those; a field
+        that does not (not this map's windows or padding) has no detection probability here."""
+        f = np.asarray(field, dtype=complex)
+        return float(np.linalg.norm(f - (f @ self._proj.T) @ self._back.T) / np.linalg.norm(f))
+
+    def pd(self, coords) -> np.ndarray:
+        """Detection probability for ``coords`` summed over the looks (one look: ``coords(field)``; ``K`` looks
+        carrying the same field: ``K`` times it).  One probability per leading element."""
+        return _pd_form(self.lam_pos, self.threshold_sums, self.n_looks, coords)
+
+    def pd_by_inversion(self, b2) -> float:
+        """The same probability with nothing approximated: ``1/2 + (1/pi) int_0^inf Im(phi(w)) / w dw`` over the
+        characteristic function of ``Q`` (Gil-Pelaez), ``b2 = project(field)`` summed over the looks.  A numerical
+        integral a point -- the reference ``pd`` is held to, not a road for a phase average."""
+        b2 = np.asarray(b2, dtype=float)
+        lam = np.concatenate([[self.lam_pos], -self.lam_neg])
+        k = self.n_looks
+
+        def integrand(w: float) -> float:
+            z = 1.0 - 1j * w * lam
+            return float(np.exp(-k * np.sum(np.log(z)) + np.sum(1j * w * lam * b2 / z)).imag) / w
+
+        val, _ = quad(integrand, 0.0, np.inf, limit=4000, epsabs=1e-11, epsrel=1e-11)
+        return 0.5 + val / math.pi
+
+
+def _cells_form(sigma: np.ndarray, alpha: float, n_looks: int) -> CfarForm:
+    """``CfarForm`` of cells with complex covariance ``sigma`` (the cell under test first, unit diagonal)."""
+    n = sigma.shape[0] - 1
+    ev, vec = np.linalg.eigh(sigma)
+    keep = ev > 1e-10 * ev[-1]                                             # the directions the noise has
+    root = vec[:, keep] * np.sqrt(ev[keep])[None, :]                       # Sigma = root root^H
+    a = np.full(n + 1, -alpha / n)
+    a[0] = 1.0
+    lam, u = np.linalg.eigh(root.conj().T @ (a[:, None] * root))
+    order = np.argsort(-lam)                                               # the one positive eigenvalue first
+    lam, u = lam[order], u[:, order]
+    proj = u.conj().T @ (vec[:, keep] / np.sqrt(ev[keep])[None, :]).conj().T     # b = U^H root^+ m
+    return CfarForm(lam[0], np.maximum(-lam[1:], 0.0), proj, root @ u, n_looks, alpha)
+
+
+def _cells_covariance(mask: np.ndarray, r_d: np.ndarray, r_r: np.ndarray) -> np.ndarray:
+    """Complex noise covariance of the cell under test and the training cells of ``mask`` (in ``np.nonzero``
+    order); ``r_d``, ``r_r`` the two axes' correlations at lags ``-2 h .. 2 h``."""
+    h0, h1 = mask.shape[0] // 2, mask.shape[1] // 2
+    dd, rr = np.nonzero(mask)
+    dd = np.concatenate([[0], dd - h0])                                    # lags from the test cell
+    rr = np.concatenate([[0], rr - h1])
+    return r_d[(dd[:, None] - dd[None, :]) + 2 * h0] * r_r[(rr[:, None] - rr[None, :]) + 2 * h1]
+
+
+def cfar_form_2d(w_doppler: np.ndarray, pad_doppler: int, w_range: np.ndarray, pad_range: int,
+                 guard: int, train: int, pfa: float, n_looks: int = 1) -> CfarForm:
+    """``CfarForm`` of the 2-D CA-CFAR on a windowed, padded map (the arguments of ``cfar_statistics_2d``)."""
+    shape = (w_doppler.size * pad_doppler, w_range.size * pad_range)
+    mask = training_mask(guard, train, shape)
+    h0, h1 = mask.shape[0] // 2, mask.shape[1] // 2
+    sigma = _cells_covariance(mask, cell_correlation(w_doppler, pad_doppler, np.arange(-2 * h0, 2 * h0 + 1)),
+                              cell_correlation(w_range, pad_range, np.arange(-2 * h1, 2 * h1 + 1)))
+    return _cells_form(sigma, threshold_factor(int(mask.sum()), pfa, int(n_looks)), int(n_looks))
+
+
+def cfar_form(cfg: RadarConfig) -> CfarForm:
+    """``cfar_form_2d`` for the config's map (the arguments ``cfar_statistics`` passes)."""
+    p = cfg.processing
+    return cfar_form_2d(window(p.window_doppler, cfg.chirp.n_chirps // cfg.mimo.n_tx), p.doppler_pad,
+                        range_window(p.window_range, cfg.n_samples, cfg.n_blank), p.range_pad,
+                        p.cfar_guard, p.cfar_train, p.cfar_pfa, cfg.mimo.n_virtual)
+
+
+def _ncx2_sf_where_open(x: np.ndarray, df: int, nc: np.ndarray) -> np.ndarray:
+    """``ncx2_sf`` evaluated only where it is not 0 or 1 to 1e-16.  A non-central chi-square is ``|a + n|^2`` with
+    ``|a|^2 = nc`` and ``|n|^2`` a chi-square of ``df``, so ``|sqrt(x) - sqrt(nc)| <= |n|``: beyond the radius ``r``
+    that ``|n|`` exceeds once in 1e16, the survival function is 1 (below) or 0 (above) to that.  At 40 dB of SNR
+    nearly every point of a phase average is out there, and the series costs the square root of ``nc`` a point."""
+    x, nc = np.broadcast_arrays(np.asarray(x, dtype=float), np.asarray(nc, dtype=float))
+    r = math.sqrt(float(_chi2.isf(1e-16, df)))
+    rx, rn = np.sqrt(np.maximum(x, 0.0)), np.sqrt(nc)
+    out = np.where(rx <= rn - r, 1.0, 0.0)
+    open_ = np.abs(rx - rn) < r
+    if np.any(open_):
+        out[open_] = _ncx2_sf(x[open_], df, nc[open_])
+    return out
 
 
 def cfar_snr_for_pd(pd: float, stats: dict) -> float:
@@ -277,16 +406,22 @@ def cfar_statistics_2d(w_doppler: np.ndarray, pad_doppler: int, w_range: np.ndar
         out["pfa_with_single_look_factor"] = independent(a1, n)
         out["single_look_factor_penalty_db"] = 10.0 * math.log10(a1 / alpha)
     # the exact value: the sign of a Hermitian form in the jointly Gaussian cells (test cell first)
-    dd, rr = np.nonzero(mask)
-    dd = np.concatenate([[0], dd - h0])                                    # lags from the test cell
-    rr = np.concatenate([[0], rr - h1])
-    sigma = r_d[(dd[:, None] - dd[None, :]) + 2 * h0] * r_r[(rr[:, None] - rr[None, :]) + 2 * h1]
+    sigma = _cells_covariance(mask, r_d, r_r)
     a = np.full(n + 1, -alpha / n)
     a[0] = 1.0
     ev, vec = np.linalg.eigh(sigma)
     root = vec * np.sqrt(np.maximum(ev, 0.0))[None, :]                     # Sigma = root root^H
     lam = np.linalg.eigvalsh(root.conj().T @ (a[:, None] * root))
     out["pfa_cell"] = _tail_of_form(lam, k)
+    # detection: the same form with a mean (CfarForm), and the four numbers of a tone standing on the cell
+    form = _cells_form(sigma, alpha, k)
+    field = np.concatenate([[1.0 + 0.0j], (tone_response(w_doppler, pad_doppler, lag0[h0:3 * h0 + 1])[:, None]
+                                           * tone_response(w_range, pad_range, lag1[h1:3 * h1 + 1])[None, :])[mask]])
+    t = form.coords(field)
+    out.update({"form_rank": form.rank, "form_positive": form.lam_pos,
+                "form_threshold_k1": form.threshold_sums[0], "form_threshold_k2": form.threshold_sums[1],
+                "form_threshold_k3": form.threshold_sums[2],
+                "form_tone_cell": float(t[0]), "form_tone_k1": float(t[1]), "form_tone_k2": float(t[2]), "form_tone_k3": float(t[3])})
     return out
 
 
@@ -349,4 +484,4 @@ def count_clusters(det: np.ndarray) -> int:
 
 
 __all__ = ["cell_correlation", "tone_response", "correlation_length", "training_mask", "cfar_statistics_2d", "cfar_statistics",
-           "cfar_pd", "cfar_pd_steady", "cfar_snr_for_pd", "noise_map", "count_clusters"]
+           "CfarForm", "cfar_form_2d", "cfar_form", "cfar_pd", "cfar_snr_for_pd", "noise_map", "count_clusters"]

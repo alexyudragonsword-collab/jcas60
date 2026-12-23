@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@cd036814f1309618a342239d77be5c061bf39bd2: src/fmcw_radar/processing/detection.py
+# Vendored from fmcw_radar@d6ac375d932f42b7ea3ef9d69bb1b3675a71b262: src/fmcw_radar/processing/detection.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """Detection and false-alarm probability of one cell (statistical).
 

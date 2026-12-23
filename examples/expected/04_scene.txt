@@ -246,7 +246,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       11.82 dB                       0.3999   0.3944  +0.0054                         0.4273   0.4235  +0.0038
       17.18 dB                       0.9022   0.9000  +0.0022                         0.9536   0.9479  +0.0057
   row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's closed form have it: 16.87 dB, +4.62 dB, 77 %
-  the one point by the same sums needs 11.82 dB on row B (the table: 11.82) and 12.24 dB on row A (its report: 12.24)
+  the one point by the same sums needs 11.82 dB on row B (the table: 11.82) and 12.24 dB on row A (its report: 12.03 -- since fmcw_radar 0.2.44 the report's figure is the CFAR's decision itself; row A's sums here and in sections 9-12 are still the first-order form the report had before, which asks that much more of a lone target)
   row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)
   one point fluctuating instead (log-normal, 3.94 dB: target_rcs.human_tr38901#model1_lognormal_sigma_db; row B, closed form only): Pd 0.9 needs 16.72 dB, +4.91 dB, detected out to 75 %
   every point here is steady: the swing above is only the points of one cell beating; what a real torso does on its own is not in it
@@ -448,7 +448,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   one road only: row A throughout (step 5 is its report on a list of targets); what turning costs and the circle; the other fans; the curtain; row C is not done
 
 == 11. row A on the same scenes: what its report says of a list of targets, and what it does not (fmcw_radar's tools/budget_report.py --targets; jcas60.row_a_scene) ==
-  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (cd03681)
+  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (d6ac375)
   of every target a report says: its own cell's SNR were it alone and at rest; where its peak reads and what its walk through range cells takes from it; the strongest other target's skirt at its place -- that target's own response as it moves, the largest value within 0.5 of a bin either way, or its phase noise -- and 'masked' where that is over the target itself
   since its 0.2.42 (fmcw_radar#58) it also says what the map's CA-CFAR makes of every target with the whole list on the map -- each read at its own strongest cell of the grid as it is, the others summed in that cell and in its training cells, at any carrier phase and at the phases the list's ranges give: set beside this library's sums further down, and from there a step at a time to sections 8-10's figures for row A
   this library's side is its map of row A (the report's cells: 0.390 m/s x 3.75 cm; windows and padding as it says): a point's value at another's place as the windows are, and the same response put at the report's places and read the report's way
@@ -542,26 +542,26 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
     the wall 0.5 m beside the line of sight: the threshold up 5.10 -> 5.11 dB, needs 4.46 -> 4.46 dB more (the three paths move at 1.96 .. 2.00 m/s: the term moves them together)
     the fan beside the target: at -20 dBsm it needs 0.01 -> 0.01 dB more; at -10 dBsm it needs 0.10 -> 0.10 dB more; at 0 dBsm it needs 1.18 -> 1.18 dB more; at 10 dBsm it never gets there, either way (Pd at the table's range 0.382 -> 0.379)
     the first of each pair is the section's own figure; the term is not put into the map
-  -- the CA-CFAR with a list on the map (guard 2, training 8 padded cells either way): the report's figures of every list's first target, and this library's map read the report's way -- every point of one velocity and moved by the coupling, the grid as it is, each at its own strongest cell, the report's 256 phase sets (each other point's phase its own) --
+  -- the CA-CFAR with a list on the map (guard 2, training 8 padded cells either way): the report's figures of every list's first target, and this library's map read the report's way -- every point of one velocity and moved by the coupling, the grid as it is, each at its own strongest cell, each other point's phase its own: as many of the report's phase sets as the row has (the first targets': body 256, wall 1024, fan 256, fast 256, fan10 256, fan20 4096; the report begins with 256 and carries the sequence on while a probability it quotes has a sampling error above its target) --
       list  targets   Pd 0.9 alone: report      here  among the others: report      here  that costs: report      here  ceiling: report   here   Pd here at the report's two needs  in its cell, the others: report       here  its skirts in the training cells       here  the others there       here
-      body        8               12.26 dB  12.26 dB                  14.17 dB  14.15 dB            +1.91 dB  +1.89 dB            1.000  1.000            0.9005            0.9011                       -12.84 dBc -12.84 dBc                        -22.04 dBc -22.04 dBc        -17.78 dBc -17.78 dBc
-      wall        3               12.26 dB  12.25 dB                  28.27 dB  27.90 dB           +16.01 dB +15.65 dB            0.906  0.906            0.9005            0.9009                        -6.76 dBc  -6.75 dBc                        -22.01 dBc -22.01 dBc        -13.92 dBc -13.91 dBc
-       fan       65               12.26 dB  12.25 dB                  12.33 dB  12.32 dB            +0.07 dB  +0.07 dB            1.000  1.000            0.9005            0.9005                       -33.25 dBc -33.25 dBc                        -22.01 dBc -22.01 dBc        -29.35 dBc -29.35 dBc
-      fast        4               12.26 dB  12.25 dB                  12.49 dB  12.49 dB            +0.24 dB  +0.24 dB            1.000  1.000            0.9005            0.9005                       -60.55 dBc -59.73 dBc                        -22.01 dBc -22.01 dBc        -23.96 dBc -23.97 dBc
-     fan10       65               12.26 dB  12.25 dB                  13.04 dB  13.03 dB            +0.78 dB  +0.78 dB            1.000  1.000            0.9005            0.9011                       -23.25 dBc -23.25 dBc                        -22.01 dBc -22.01 dBc        -19.35 dBc -19.35 dBc
-     fan20       65               12.26 dB  12.25 dB                     never     never               never     never            0.414  0.371            0.9005                                         -13.25 dBc -13.25 dBc                        -22.01 dBc -22.01 dBc         -9.35 dBc  -9.35 dBc
+      body        8               12.05 dB  12.26 dB                  14.06 dB  14.15 dB            +2.01 dB  +1.89 dB            1.000  1.000            0.8785            0.8943                       -12.84 dBc -12.84 dBc                        -22.04 dBc -22.04 dBc        -17.78 dBc -17.78 dBc
+      wall        3               12.05 dB  12.25 dB                  27.98 dB  27.91 dB           +15.94 dB +15.66 dB            0.910  0.911            0.8786            0.9002                        -6.76 dBc  -6.75 dBc                        -22.01 dBc -22.01 dBc        -13.92 dBc -13.91 dBc
+       fan       65               12.05 dB  12.25 dB                  12.12 dB  12.32 dB            +0.07 dB  +0.07 dB            1.000  1.000            0.8786            0.8791                       -33.25 dBc -33.25 dBc                        -22.01 dBc -22.01 dBc        -29.35 dBc -29.35 dBc
+      fast        4               12.05 dB  12.25 dB                  12.29 dB  12.49 dB            +0.24 dB  +0.24 dB            1.000  1.000            0.8786            0.8794                       -60.55 dBc -59.73 dBc                        -22.01 dBc -22.01 dBc        -23.96 dBc -23.97 dBc
+     fan10       65               12.05 dB  12.25 dB                  12.86 dB  13.03 dB            +0.82 dB  +0.78 dB            1.000  1.000            0.8786            0.8847                       -23.25 dBc -23.25 dBc                        -22.01 dBc -22.01 dBc        -19.35 dBc -19.35 dBc
+     fan20       65               12.05 dB  12.25 dB                     never     never               never     never            0.355  0.359            0.8786                                         -13.25 dBc -13.25 dBc                        -22.01 dBc -22.01 dBc         -9.35 dBc  -9.35 dBc
     (SNRs are what the target's own cell reads alone; 'costs' is among the others minus alone; the ceiling is the Pd with no noise at all -- the share of the phase sets at which the cell is over its threshold; the three parts are against the target standing on a cell)
-    body, all 8 points: the three parts over -40 dBc within 0.010 / 0.000 / 0.003 dB of the report's (24 compared), the loss to the grid within 0.001 dB, the ceilings within 0.020; points whose ceiling is 0.9 or more: 1 of 8 by the report, 1 here (at the phases the list gives, by the report: 4)
-      ceilings, report / here: torso 1.000 / 1.000; head 0.633 / 0.625; swing knee 0.000 / 0.004; swing ankle 0.004 / 0.008; swing toe 0.312 / 0.320; stance knee 0.008 / 0.000; stance ankle 0.367 / 0.367; stance toe 0.434 / 0.414
-    wall, all 3 points: the three parts over -40 dBc within 0.002 / 0.000 / 0.003 dB of the report's (9 compared), the loss to the grid within 0.000 dB, the ceilings within 0.008; points whose ceiling is 0.9 or more: 2 of 3 by the report, 2 here (at the phases the list gives, by the report: 3)
-      ceilings, report / here: direct 0.906 / 0.906; over the wall on one leg 1.000 / 1.000; over the wall on both legs 0.480 / 0.488
-    fan, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.005 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.082; points whose ceiling is 0.9 or more: 1 of 65 by the report, 1 here (at the phases the list gives, by the report: 29)
+    body, all 8 points: the three parts over -40 dBc within 0.010 / 0.000 / 0.003 dB of the report's (24 compared), the loss to the grid within 0.001 dB, the ceilings within 0.019; points whose ceiling is 0.9 or more: 1 of 8 by the report, 1 here (at the phases the list gives, by the report: 4)
+      ceilings, report / here: torso 1.000 / 1.000; head 0.621 / 0.620; swing knee 0.000 / 0.004; swing ankle 0.004 / 0.008; swing toe 0.318 / 0.312; stance knee 0.003 / 0.002; stance ankle 0.387 / 0.367; stance toe 0.437 / 0.440
+    wall, all 3 points: the three parts over -40 dBc within 0.002 / 0.000 / 0.003 dB of the report's (9 compared), the loss to the grid within 0.000 dB, the ceilings within 0.001; points whose ceiling is 0.9 or more: 2 of 3 by the report, 2 here (at the phases the list gives, by the report: 3)
+      ceilings, report / here: direct 0.910 / 0.911; over the wall on one leg 1.000 / 1.000; over the wall on both legs 0.481 / 0.480
+    fan, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.005 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.015; points whose ceiling is 0.9 or more: 1 of 65 by the report, 1 here (at the phases the list gives, by the report: 29)
     fast, all 4 points: the three parts over -40 dBc within n/a / 0.001 / 0.042 dB of the report's (8 compared), the loss to the grid within 0.001 dB, the ceilings within 0.000; points whose ceiling is 0.9 or more: 4 of 4 by the report, 4 here (at the phases the list gives, by the report: 4)
       ceilings, report / here: target 1.000 / 1.000; 30 m/s 1.000 / 1.000; 45 m/s 1.000 / 1.000; 50 m/s 1.000 / 1.000
-    fan10, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.003 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.066; points whose ceiling is 0.9 or more: 1 of 65 by the report, 1 here (at the phases the list gives, by the report: 29)
-    fan20, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.003 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.066; points whose ceiling is 0.9 or more: 0 of 65 by the report, 0 here (at the phases the list gives, by the report: 32)
-    the first targets' ceilings with the same sequence 16 times as long (4096 sets), here: wall 0.912 (report 0.906, here 0.906 at 256); fan20 0.359 (report 0.414, here 0.371 at 256) -- among a fan's 64 points 256 sets leave the second digit of a ceiling open
-    at the phases the list's ranges give (the report's alone: this library's map leaves the carrier phase at the frame's start out): body costs -0.64 dB; wall costs +0.47 dB; fan costs +0.00 dB; fast costs +0.23 dB; fan10 costs +0.65 dB; fan20 costs never
+    fan10, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.003 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.015; points whose ceiling is 0.9 or more: 1 of 65 by the report, 1 here (at the phases the list gives, by the report: 29)
+    fan20, all 65 points: the three parts over -40 dBc within 0.021 / 0.000 / 0.003 dB of the report's (195 compared), the loss to the grid within 0.003 dB, the ceilings within 0.015; points whose ceiling is 0.9 or more: 0 of 65 by the report, 0 here (at the phases the list gives, by the report: 32)
+    the first targets' ceilings with the same sequence carried on to 16 times the 256 sets a row begins with, here: wall 0.912 at 4096 (report 0.910, here 0.911, both at 1024); fan20 0.359 at 4096 (report 0.355, here 0.359, both at 4096) -- until fmcw_radar 0.2.44 every row had 256 sets, which among a fan's 64 points left the second digit of a ceiling open; the report now carries such a row on itself
+    at the phases the list's ranges give (the report's alone: this library's map leaves the carrier phase at the frame's start out): body costs -0.63 dB; wall costs +0.42 dB; fan costs -0.01 dB; fast costs +0.23 dB; fan10 costs +0.62 dB; fan20 costs never
   -- the person: from section 8's figure for row A to the report's (what Pd 0.9 needs more than alone) --
       +5.64 dB   section 8's figure: over one point of the whole RCS on a cell
       +2.21 dB   over the torso alone on a cell, which holds 3.43 dB less than the whole RCS
@@ -569,35 +569,35 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       +2.18 dB   this section's sums on that basis: every point of one velocity, the torso on a cell, the section's phase draws
       +2.08 dB   the report's 256 phase sets in the place of the section's 2000 random draws
       +1.89 dB   the grid as it is: the torso +0.18 rows and +0.25 padded cells from a cell, read at its strongest cell
-      +1.91 dB   the report
+      +2.01 dB   the report
   -- the wall: from section 9's figure for row A to the report's --
       +4.46 dB   section 9's figure: the target on a cell, the three paths' phases turning together (one phase, taken 1, 0 and 2 times)
       +4.46 dB   with the coupling term (the section's closed form run again)
       +4.47 dB   this section's sums on that basis: the target on a cell, the section's turning phases
-      +7.67 dB   each path's phase its own (the report's 256 sets): a list of targets does not say the image's phase follows the target's
-     +15.65 dB   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
-     +16.01 dB   the report
+      +7.67 dB   each path's phase its own (the report's 1024 sets): a list of targets does not say the image's phase follows the target's
+     +15.66 dB   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
+     +15.94 dB   the report
   -- the fan: from section 10's figure for row A to the report's (fan; 15 angles) --
       +0.10 dB   section 10's figure: the target on a cell, the blades turning within the frame, every angle of a turn, its own random phase draws
       +0.10 dB   with the coupling term (the section's closed form run again)
-      +0.10 dB   this section's sums: every angle a list of points of one velocity each, the report's 256 phase sets at each
+      +0.10 dB   this section's sums: every angle a list of points of one velocity each, 256 of the report's phase sets at each
       +0.06 dB   the one angle the list is of (30 deg)
       +0.07 dB   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
       +0.07 dB   the report
   -- the fan, 10 dB stronger: from section 10's figure for row A to the report's (fan10; 15 angles) --
       +1.18 dB   section 10's figure: the target on a cell, the blades turning within the frame, every angle of a turn, its own random phase draws
       +1.18 dB   with the coupling term (the section's closed form run again)
-      +1.18 dB   this section's sums: every angle a list of points of one velocity each, the report's 256 phase sets at each
+      +1.18 dB   this section's sums: every angle a list of points of one velocity each, 256 of the report's phase sets at each
       +0.69 dB   the one angle the list is of (30 deg)
       +0.78 dB   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
-      +0.78 dB   the report
+      +0.82 dB   the report
   -- the fan, 20 dB stronger: from section 10's figure for row A to the report's (fan20; 15 angles) --
          never  Pd at the table's range 0.382   section 10's figure: the target on a cell, the blades turning within the frame, every angle of a turn, its own random phase draws
          never  Pd at the table's range 0.379   with the coupling term (the section's closed form run again)
-         never  Pd at the table's range 0.394   this section's sums: every angle a list of points of one velocity each, the report's 256 phase sets at each
+         never  Pd at the table's range 0.394   this section's sums: every angle a list of points of one velocity each, 256 of the report's phase sets at each
          never  Pd at the table's range 0.405   the one angle the list is of (30 deg)
-         never  Pd at the table's range 0.372   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
-         never  Pd at the table's range 0.414   the report
+         never  Pd at the table's range 0.360   the grid as it is: the target -0.12 rows and -0.29 padded cells from a cell, read at its strongest cell
+         never  Pd at the table's range 0.355   the report
   -- where in its cell the target lies: the grid slid until the first point is -0.5 .. +0.25 rows x -0.5 .. +0.25 padded cells from a cell (16 places), read the report's way --
     body, each other point's phase its own: +1.87 .. +4.64 dB; never at 0 of 16 places (the ceiling down to 0.984); the others in its cell -13.04 .. -10.26 dBc
     wall, each other point's phase its own: +5.82 .. +16.36 dB; never at 7 of 16 places (the ceiling down to 0.773); the others in its cell -10.57 .. -5.84 dBc
@@ -610,28 +610,29 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       -0.25 rows:  +9.27 dB at -0.50   +6.39 dB at -0.25   +4.91 dB at +0.00   +4.03 dB at +0.25
       +0.00 rows:  +7.90 dB at -0.50   +5.72 dB at -0.25   +4.47 dB at +0.00   +3.68 dB at +0.25
       +0.25 rows:  +8.42 dB at -0.50   +6.01 dB at -0.25   +4.69 dB at +0.00   +3.90 dB at +0.25
-  -- fmcw_radar's own count of its closed form, run at the same pin (cd03681): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
+  -- fmcw_radar's own count of its closed form, run at the same pin (d6ac375): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
       list   the first target  its cell alone reads     detected  its closed form  sigmas  this library's sums  sigmas
-      body              alone              12.26 dB   920 / 1000           0.9000   +2.11               0.9005   +2.06
-      body   among the others              12.26 dB   739 / 1000           0.7384   +0.04               0.7400   -0.07
-      body   among the others              14.17 dB   894 / 1000           0.9000   -0.63               0.9011   -0.76
-      wall              alone              12.26 dB   927 / 1000           0.9000   +2.85               0.9005   +2.80
-      wall   among the others              12.26 dB   577 / 1000           0.5876   -0.68               0.5905   -0.87
-      wall   among the others              28.27 dB   905 / 1000           0.9000   +0.53               0.9013   +0.39
-     fan10              alone              12.26 dB   927 / 1000           0.9000   +2.85               0.9005   +2.80
-     fan10   among the others              12.26 dB   816 / 1000           0.8160   -0.00               0.8181   -0.17
-     fan10   among the others              13.04 dB   898 / 1000           0.9000   -0.21               0.9023   -0.45
-     fan20              alone              12.26 dB   927 / 1000           0.9000   +2.85               0.9005   +2.80
-     fan20   among the others              12.26 dB    88 / 1000           0.1408   -4.80               0.1141   -2.59
-     fan20   among the others              42.80 dB   360 / 1000           0.4142   -3.48               0.3596   +0.03
-    (its closed form is the report's, 256 phase sets; this library's sums are the longer sequence's; a sigma is the spread of such a count about the figure beside it)
-  the lists of wall (3 targets) and fan (65) start with the same target: of the 637 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+      body              alone              12.05 dB   903 / 1000           0.9000   +0.32               0.8785   +2.37
+      body   among the others              12.05 dB   710 / 1000           0.7264   -1.16               0.7167   -0.47
+      body   among the others              14.06 dB   888 / 1000           0.9000   -1.26               0.8943   -0.65
+      wall              alone              12.05 dB   901 / 1000           0.9000   +0.11               0.8786   +2.17
+      wall   among the others              12.05 dB   564 / 1000           0.5897   -1.65               0.5778   -0.88
+      wall   among the others              27.98 dB   905 / 1000           0.9000   +0.53               0.9006   +0.47
+     fan10              alone              12.05 dB   901 / 1000           0.9000   +0.11               0.8786   +2.17
+     fan10   among the others              12.05 dB   785 / 1000           0.8067   -1.74               0.7907   -0.44
+     fan10   among the others              12.86 dB   881 / 1000           0.9000   -2.00               0.8859   -0.48
+     fan20              alone              12.05 dB   901 / 1000           0.9000   +0.11               0.8786   +2.17
+     fan20   among the others              12.05 dB    84 / 1000           0.1061   -2.27               0.1090   -2.54
+     fan20   among the others              42.80 dB   360 / 1000           0.3554   +0.30               0.3596   +0.03
+    (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, and are the first-order form of the detection probability that fmcw_radar's own closed form was until 0.2.44: on the lone target they stand where its closed form stood then; a sigma is the spread of such a count about the figure beside it)
+  the lists of wall (3 targets) and fan (65) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
-  the lists of wall (3 targets) and fast (4) start with the same target: of the 637 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+  the lists of wall (3 targets) and fast (4) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
-  the lists of fan (65 targets) and fast (4) start with the same target: of the 637 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+  the lists of fan (65 targets) and fast (4) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
   the report's 'masked' reads the largest value within half a bin: a warning that a stronger point is within a bin or two, not what is left at the target's place, and not a detection
+  the two roads no longer share one form of the detection probability: the report's (since fmcw_radar 0.2.44) is the CFAR's decision itself, this library's sums are still the first-order form the report had before -- the first list's lone target, where the list has it, needs 12.05 dB by the report and 12.26 dB here (+0.21); what a scene costs over the lone target differs by less (the table above)
   two roads now for row A's CA-CFAR with a list on the map: the report's closed form and this library's sums on its own map, read the same way; and fmcw_radar's count of frames beside both. Sections 8-10's own figures for row A are as they were (the target on a cell; 'closed only' there): the ledgers above are how they reach the report's
   not done: fmcw_radar's time engine on a list (its frame with the LO's phase noise, the leakage and the ADC in; the count above is white noise on the summed frames); the figures at the phases a list gives; where in its cell the target lies, for rows B and C (sections 8-10 put it on a cell for every row)
 
@@ -707,7 +708,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       anywhere in its cell (16 places)       row B  +3.28 dB, row A +15.50 dB: A needs 12.21 dB more
       the same by the count (16 places)      row B  +3.14 dB, row A +14.55 dB: A needs 11.41 dB more (+-1.10)
       over the lone target on a cell, the table's criterion (16 places): row B  +4.88 dB, row A +16.22 dB: A needs 11.34 dB more (the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)
-    the lone target itself, anywhere in its cell: row B's count reaches Pd at 13.41 dB where its sums say 13.42 (-0.00); row A's at 12.79 dB where its sums -- the closed form of its report -- say 12.98 (-0.20): row A's guard is half a range cell, the target's own main lobe lies in its training cells, and the noise it stands in there moves with the cell's own; the closed form takes that leak as a steady rise of the threshold
+    the lone target itself, anywhere in its cell: row B's count reaches Pd at 13.41 dB where its sums say 13.42 (-0.00); row A's at 12.79 dB where its sums -- the first-order form its report had until fmcw_radar 0.2.44 -- say 12.98 (-0.20): row A's guard is half a range cell, the target's own main lobe lies in its training cells, and the noise it stands in there moves with the cell's own; the first-order form takes that leak as a steady rise of the threshold.  The report's form is now the CFAR's decision itself and has this term: on the same statistics of row A's map, for a target on a cell, it asks 12.03 dB where the first-order form asks 12.24 (-0.21)
   -- the wall's distance (the paths' phases turning together; what Pd 0.9 needs more than the lone target, dB; 'counted': the level the count reaches Pd at over the lone target's, on the row's own noise maps) --
      aside   row B: on a cell   anywhere   over the places         never           counted   row A: on a cell   anywhere   over the places         never           counted   anywhere, A less than B: sums, counted
     0.30 m            +13.63     +12.87   +12.44 .. +13.64    0 of 16     +13.37 +-0.23            +11.30     +11.08   +10.42 .. +12.14    0 of 16     +11.53 +-0.21     +1.79 dB, +1.84 dB (+-0.31)

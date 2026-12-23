@@ -307,7 +307,14 @@ def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ri
     over) and the noise; the training mean has ``ring`` more in it.  Completing the square as ``cfar_pd`` does: the tail
     of a non-central chi-square, 2 degrees, non-centrality ``2 |a + d|^2 / (1 - alpha c)^2``, over
     ``2 [alpha (c_w S + ring + (1 - c) G) + |a + d|^2 alpha c / (1 - alpha c)] / (1 - alpha c)``, averaged over the
-    training cells' Gamma ``G`` and the phase.  With ``level = ring = 0`` it is ``cfar_pd``."""
+    training cells' Gamma ``G`` and the phase.
+
+    This is the first-order form: the training mean taken as the target's leak, the cell's own correlated noise and a
+    Gamma for the rest, added as powers.  With ``level = ring = 0`` it was ``cfar_pd`` until fmcw_radar 0.2.44; ``cfar_pd``
+    is now the CFAR's decision itself (``CfarForm``), which also has the beat of the training cells' noise against the
+    target's leak there.  On the ay rows' map (no padding: ``cut_correlation`` and ``tone_leak`` are under 1e-5) the two
+    are the same to 1e-5; on row A's (a guard of half a range cell) this form reads 0.900 where ``cfar_pd`` reads 0.921 and asks
+    0.21 dB more for the table's Pd (cairn/scene.md)."""
     alpha, c, c_w, shape = stats["threshold_factor"], stats["cut_correlation"], stats["tone_leak"], stats["n_train_eff"]
     n = 400
     g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)        # equal-probability nodes

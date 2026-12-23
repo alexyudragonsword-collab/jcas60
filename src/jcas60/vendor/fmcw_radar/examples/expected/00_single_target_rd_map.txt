@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@cd036814f1309618a342239d77be5c061bf39bd2: examples/expected/00_single_target_rd_map.txt
+# Vendored from fmcw_radar@d6ac375d932f42b7ea3ef9d69bb1b3675a71b262: examples/expected/00_single_target_rd_map.txt
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 60 GHz sensing radar: 4 GHz sweep, 100 us chirps x 64, 10 MS/s, hann windows
   TX 12 (source: spec) dBm backed off 1.5 (source: assumed) dB + 3.5 (source: spec) dBi; RX 3.5 (source: spec) dBi, NF 12 (source: spec) dB
@@ -28,7 +28,7 @@ time engine (64 chirps, 5 GS/s envelope, 500000 samples per chirp):
   measured cell SNR 36.64 dB vs statistical 36.57 dB expected on the grid (grid and range walk 0.13 dB, of which the walk 0.02 dB; LO noise -65.0 dBc per cell over the band): difference +0.07 dB
   -3 dB width of the range response 5.49 cm (window theory 5.34 cm, c/2B 3.75 cm)
   CA-CFAR (guard 2, train 8, Pfa 0.0001): 38 cells over threshold, 21 in the target's lobe (the zero-padded grid's neighbours), 17 elsewhere: 8.62 m / -9.76 m/s, 8.63 m / -9.76 m/s, 17.39 m / -5.46 m/s, 17.40 m / -5.46 m/s
-    expected elsewhere: 10.5 noise false-alarm cells a frame (per-cell Pfa 1.02e-04 on 102400 in-band cells, in clumps) and 0.01 detections of the chirp's ghost targets (the strongest at -0.7 dB SNR); the target itself: Pd 1.000, a Pd of 0.9 takes 12.24 dB on this map (CFAR loss 0.49 dB)
+    expected elsewhere: 10.5 noise false-alarm cells a frame (per-cell Pfa 1.02e-04 on 102400 in-band cells, in clumps) and 0.01 detections of the chirp's ghost targets (the strongest at -0.7 dB SNR); the target itself: Pd 1.000, a Pd of 0.9 takes 12.03 dB on this map (CFAR loss 0.28 dB)
 time vs statistical engine on other bundled configs (same check, same grid):
   configs/radar_60g_subarray_g36_x10lo.yaml: measured cell SNR 42.92 dB vs statistical 42.81 dB expected on the grid: difference +0.12 dB
   wrote examples/output/00_single_target_rd_map.png

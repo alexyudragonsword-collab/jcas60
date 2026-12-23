@@ -38,6 +38,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -48,7 +49,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RECORD = REPO / "src" / "jcas60" / "data" / "upstream" / "fmcw_radar_budget.json"
-UPSTREAM = {"repo": "fmcw_radar", "sha": "cd036814f1309618a342239d77be5c061bf39bd2",
+UPSTREAM = {"repo": "fmcw_radar", "sha": "d6ac375d932f42b7ea3ef9d69bb1b3675a71b262",
             "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
             "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>"}
 #: other configs of the same pin, recorded beside row A's (the studies read them; row A never does): the same sub-array
@@ -82,6 +83,7 @@ print(json.dumps(runs))
 """
 ROOTS = ("/home/user", "/home/user/alexyudragonsword-collab")
 RTOL = 1e-9
+SE = re.compile(r"^(.+)_se((?:_db)?)$")     # a sampling error's key, and (groups 1 + 2) the key of the quantity it is the error of
 
 
 def sibling(explicit: str | None = None) -> Path | None:
@@ -142,19 +144,35 @@ def regenerate(root: Path, config: str | None = None, targets: Path | None = Non
         return json.loads(out.read_text(encoding="utf-8"))
 
 
-def differences(a, b, path: str = "") -> list[str]:
+def _number(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def differences(a, b, path: str = "", floor: float = 1e-300) -> list[str]:
+    """Where two reports differ.  Numbers are equal to a relative ``RTOL`` (two machines sum a frame differently).
+
+    A sampling error (``<quantity>_se`` / ``<quantity>_se_db`` beside ``<quantity>`` / ``<quantity>_db``) is the
+    spread of block means of that quantity, a difference of nearly equal numbers: its round-off is the quantity's,
+    not its own, so it is also equal when it is within ``RTOL`` of the *quantity* -- nothing can know the error of
+    a figure better than the figure.  (fmcw_radar 0.2.45, the fast target at 45 m/s: 16 block means near 16.25 dB
+    whose spread is 1.4e-5 dB give 3.5030440127e-6 on one machine and 3.5030440164e-6 on another, 1.06e-9 apart
+    relatively and 3.7e-15 dB absolutely.)
+    """
     if isinstance(a, dict) and isinstance(b, dict):
         out = [f"{path}/{k}: only in one" for k in sorted(set(a) ^ set(b))]
         for k in sorted(set(a) & set(b)):
-            out += differences(a[k], b[k], f"{path}/{k}")
+            m = SE.match(k)
+            of = m and m.group(1) + m.group(2)
+            both = bool(of) and of in a and of in b and _number(a[of]) and _number(b[of])
+            out += differences(a[k], b[k], f"{path}/{k}", RTOL * max(abs(a[of]), abs(b[of])) if both else 1e-300)
         return out
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return [f"{path}: lengths {len(a)} and {len(b)}"]
         return [d for i, (x, y) in enumerate(zip(a, b)) for d in differences(x, y, f"{path}[{i}]")]
     if isinstance(a, float) or isinstance(b, float):
-        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
-            return [] if math.isclose(a, b, rel_tol=RTOL, abs_tol=1e-300) or (math.isnan(a) and math.isnan(b)) \
+        if _number(a) and _number(b):
+            return [] if math.isclose(a, b, rel_tol=RTOL, abs_tol=max(floor, 1e-300)) or (math.isnan(a) and math.isnan(b)) \
                 else [f"{path}: {a!r} != {b!r}"]
     return [] if a == b else [f"{path}: {a!r} != {b!r}"]
 
