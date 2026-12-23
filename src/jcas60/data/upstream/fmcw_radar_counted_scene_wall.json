@@ -5,7 +5,7 @@
   "count_sha256": "6206b9f3f88ae04eeb20ebc44e309104798fb0d7511ae2be0b2fa0cfa7824844",
   "repo": "fmcw_radar",
   "seed": 0,
-  "sha": "cd036814f1309618a342239d77be5c061bf39bd2",
+  "sha": "d6ac375d932f42b7ea3ef9d69bb1b3675a71b262",
   "targets": "scene_wall.yaml",
   "targets_sha256": "ca6529fd8bfd614f713055727a4234615c9c55332e9212c143c302973415544e",
   "trials": 1000
@@ -14,31 +14,31 @@
   {
    "alone": true,
    "at": "alone",
-   "closed": 0.8999999999945647,
-   "detections": 927,
-   "pd": 0.927,
+   "closed": 0.90000000000138,
+   "detections": 901,
+   "pd": 0.901,
    "phases": "random",
-   "snr_db": 12.256992302427534,
+   "snr_db": 12.047287437843288,
    "trials": 1000
   },
   {
    "alone": false,
    "at": "alone",
-   "closed": 0.5875940869487846,
-   "detections": 577,
-   "pd": 0.577,
+   "closed": 0.5896934557358614,
+   "detections": 564,
+   "pd": 0.564,
    "phases": "random",
-   "snr_db": 12.256992302427534,
+   "snr_db": 12.047287437843288,
    "trials": 1000
   },
   {
    "alone": false,
    "at": "scene",
-   "closed": 0.9000000000000563,
+   "closed": 0.8999999999999999,
    "detections": 905,
    "pd": 0.905,
    "phases": "random",
-   "snr_db": 28.271498488538782,
+   "snr_db": 27.984325482526692,
    "trials": 1000
   }
  ]
