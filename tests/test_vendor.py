@@ -41,6 +41,25 @@ def test_vendor_check_strict_passes_against_the_siblings():
     assert all(v == "verbatim" for v in kinds.values())                  # rd.py too, since fmcw_radar#44
 
 
+def test_a_reports_sampling_error_is_held_to_the_precision_of_what_it_is_the_error_of():
+    """Law 6: the recorded reports are compared with what the pin writes to a relative 1e-9 -- except a sampling
+    error, which is a spread of block means of a quantity and rounds off like the quantity.  Measured (PR #51's
+    first CI run): fmcw_radar 0.2.45's fast target at 45 m/s needs 16.25 dB with a sampling error of 3.5e-6 dB,
+    which two machines write 1.06e-9 apart relatively (3.7e-15 dB).  Nothing else is let off."""
+    import upstream_report as U
+    here = {"snr_pd90_scene_db": 16.252783582572807, "snr_pd90_scene_se_db": 3.5030440127260967e-06, "pd_scene": 0.9, "pd_scene_se": 2.0e-3}
+    there = dict(here, snr_pd90_scene_se_db=3.503044016449537e-06)
+    assert abs(there["snr_pd90_scene_se_db"] / here["snr_pd90_scene_se_db"] - 1.0) > U.RTOL        # over the plain rule ...
+    assert U.differences(here, there) == [] and U.differences({"targets": [{"cfar": here}]}, {"targets": [{"cfar": there}]}) == []
+    lone = {k: v for k, v in here.items() if k != "snr_pd90_scene_db"}                             # ... which still holds where there is no quantity beside it,
+    assert len(U.differences(lone, dict(lone, snr_pd90_scene_se_db=there["snr_pd90_scene_se_db"]))) == 1
+    assert len(U.differences({"x_db": 3.5030440127260967e-06}, {"x_db": 3.503044016449537e-06})) == 1   # for any other key,
+    assert len(U.differences(here, dict(here, snr_pd90_scene_se_db=here["snr_pd90_scene_se_db"] + 3.0 * U.RTOL * here["snr_pd90_scene_db"]))) == 1   # past the quantity's own 1e-9,
+    assert len(U.differences(here, dict(here, snr_pd90_scene_db=here["snr_pd90_scene_db"] * (1.0 + 3.0 * U.RTOL)))) == 1    # and for the quantity itself
+    assert U.differences(here, dict(here, pd_scene_se=2.0e-3 + 0.5e-9)) == [] and len(U.differences(here, dict(here, pd_scene_se=2.0e-3 + 3e-9))) == 1
+    assert len(U.differences(dict(here, snr_pd90_scene_db=None), dict(there, snr_pd90_scene_db=None))) == 1          # a target that never gets there has no quantity
+
+
 def test_only_what_is_read_is_vendored():
     """No mmw60 training.py / Frontend60, no fmcw_radar config layer, no second spec_sources."""
     names = {str(p.relative_to(V.VENDOR)) for p in V.VENDOR.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
