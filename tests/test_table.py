@@ -72,8 +72,8 @@ def test_every_row_is_held_to_one_criterion_on_its_own_map(t):
     figure, the ay rows' is fmcw_radar's cfarstats on the ay map; each ay row's range is where its closed-form cell
     SNR falls to it."""
     req = t["rows"][0]["snr_required_db"]
-    assert req.value == t["snr_required_db"] == pytest.approx(12.24, abs=0.005)
-    assert t["snr_required_db"] - t["snr_required_known_noise_db"] == pytest.approx(0.49, abs=0.005) == pytest.approx(t["rows"][0]["cfar_loss_db"].value, abs=0.005)
+    assert req.value == t["snr_required_db"] == pytest.approx(12.03, abs=0.005)        # 12.24 until fmcw_radar 0.2.44: the first-order form it replaced asked 0.21 dB too much
+    assert t["snr_required_db"] - t["snr_required_known_noise_db"] == pytest.approx(0.28, abs=0.005) == pytest.approx(t["rows"][0]["cfar_loss_db"].value, abs=0.005)
     s = t["setup"]
     need = budget.cfar_snr_required(s, t["rows"][0]["pfa"])
     assert need.value == t["snr_required_ay_db"] == pytest.approx(11.815, abs=5e-4) and need.tag == "derived"
@@ -86,7 +86,7 @@ def test_every_row_is_held_to_one_criterion_on_its_own_map(t):
 
 
 def test_row_as_cfar_figure_recomputed_with_the_vendored_functions():
-    """fmcw_radar#44's acceptance: its report's 12.24 dB comes out of the vendored cfarstats on row A's map -- Hann on
+    """fmcw_radar#44's acceptance: its report's 12.03 dB (12.24 until 0.2.44) comes out of the vendored cfarstats on row A's map -- Hann on
     both axes, the range axis padded as the report says, the guard and training cells the report implies."""
     import numpy as np
 
@@ -99,7 +99,7 @@ def test_row_as_cfar_figure_recomputed_with_the_vendored_functions():
     n = int(round(g("radar.adc_fs_msps") * g("radar.chirp_us")))
     st = CS.cfar_statistics_2d(window("hann", int(g("radar.n_chirps"))), 1, range_window(g("radar.range_window"), n, 0), pad, guard, train, g("detection.pfa"))
     assert (pad, guard, train, n) == (4, 2, 8, 1000)
-    assert CS.cfar_snr_for_pd(g("detection.range_at_pd.pd"), st) == pytest.approx(g("cfar.snr_pd90_db"), abs=1e-9) == pytest.approx(12.239994, abs=1e-6)
+    assert CS.cfar_snr_for_pd(g("detection.range_at_pd.pd"), st) == pytest.approx(g("cfar.snr_pd90_db"), abs=1e-9) == pytest.approx(12.032926, abs=1e-6)
     assert st["n_train_eff"] == pytest.approx(g("cfar.n_train_eff"), rel=1e-9) and st["pfa_cell"] == pytest.approx(g("cfar.pfa_cell"), rel=1e-9)
     # no windows at all (the reply's second figure): 0.048 dB over the known-noise 11.749 dB
     plain = CS.cfar_statistics_2d(np.ones(64), 1, np.ones(512), 1, guard, train, g("detection.pfa"))
@@ -172,7 +172,7 @@ def test_the_numbers_the_conclusions_quote(t):
            "B trn snr": rows[5]["snr_db"].value, "B trn clean": rows[5]["range_max_m"].value, "B trn range": rows[5]["range_pd_m"].value, "B trn radar snr": rows[6]["snr_db"].value, "air trn": rows[5]["air_fraction"].value * 100,
            "comp 40": t["monostatic"][0]["checks"][1]["comp_snr_closed_db"], "image 40": t["monostatic"][0]["checks"][1]["comp_image_sim_dbc"], "need adc": t["monostatic"][0]["cost"].need_adc_db.value,
            "need pn": t["monostatic"][0]["cost"].need_pn_db.value, "air": rows[1]["air_fraction"].value * 100, "air A": rows[0]["air_fraction"].value * 100}
-    want = {"A snr": 43.05, "B comm snr": 29.59, "B radar snr": 27.59, "B comm range": 13.70, "A range": 28.32, "B res cm": 8.52, "A res cm": 3.75,
+    want = {"A snr": 43.05, "B comm snr": 29.59, "B radar snr": 27.59, "B comm range": 13.70, "A range": 28.64, "B res cm": 8.52, "A res cm": 3.75,
             "B width cm": 10.19, "B clean": 10.90, "need": 39.68, "ghost": 43.4, "B trn snr": 44.36, "B trn clean": 21.80, "B trn range": 31.12, "B trn radar snr": 42.36, "air trn": 6.19, "comp 40": -0.47, "image 40": -21.2, "need adc": 39.68, "need pn": 37.2, "air": 1.16, "air A": 19.20}
     for k, v in want.items():
         assert got[k] == pytest.approx(v, abs=0.006 if (abs(v) < 20 and k not in ("ghost", "image 40")) or "snr" in k or "range" in k else 0.06), k
