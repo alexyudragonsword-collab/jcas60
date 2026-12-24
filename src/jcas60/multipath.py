@@ -208,8 +208,7 @@ def _public(d: dict | None) -> dict | None:
 
 def _pd(d: dict, stats: dict, snr_db: float) -> float:
     """The cell of ``d`` detected at that table SNR (closed form, as :func:`body.detection` has it)."""
-    work, x = d["_work"], undb(snr_db)
-    return float(B.cfar_pd_cells(x * work["nodes"], stats, x * work["rings"]).mean())
+    return float(B.cfar_pd_fields(d["_work"]["coords"], stats, undb(snr_db)).mean())
 
 
 def on_grid(grid: body.Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, image: bool = True, strongest: bool = False) -> dict:
@@ -218,12 +217,12 @@ def on_grid(grid: body.Grid, stats: dict, guard: int, train: int, placed: list, 
     another cell, and (asked for) the cell that is strongest in the mean, as step 2 has it."""
     off = body._offsets(grid, placed)
     out = {"rows": [-off[n][0] for n in (ONCE, TWICE)], "cells": [off[n][1] / grid.pad for n in (ONCE, TWICE)], "image": None, "strongest": None,
-           "target": body.detection(grid, stats, guard, train, placed, turn, pd, at=DIRECT, per_draw=True)}
+           "target": body.detection(grid, stats, guard, train, placed, turn, pd, at=DIRECT)}
     out["apart"] = tuple(int(round(x)) for x in off[ONCE]) != (0, 0)
     if image and out["apart"]:
-        out["image"] = body.detection(grid, stats, guard, train, placed, turn, pd, at=ONCE, per_draw=True)
+        out["image"] = body.detection(grid, stats, guard, train, placed, turn, pd, at=ONCE)
     if strongest:
-        out["strongest"] = body.detection(grid, stats, guard, train, placed, turn, pd, per_draw=True)
+        out["strongest"] = body.detection(grid, stats, guard, train, placed, turn, pd)
     return out
 
 

@@ -35,7 +35,6 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.ndimage import uniform_filter
 from scipy.optimize import brentq
 
 from . import body
@@ -213,17 +212,6 @@ def _cells(win: Window, placed: list) -> tuple:
     return (np.array([(win.i0 + int(round(r - win.rows[win.i0]))) % m for r, _ in at]), np.array([win.j0 + int(round((c - win.cells[win.j0]) * grid.pad)) for _, c in at]))
 
 
-def rings(power: np.ndarray, guard: int, train: int) -> np.ndarray:
-    """The mean of every cell's training cells, as the CA-CFAR takes it (the square ring; the Doppler rows go round):
-    ``power`` is (..., rows, cells), and a cell nearer the range axis's ends than its ring is not to be read."""
-    lead = (1,) * (power.ndim - 2)
-    mode = ("constant",) * (power.ndim - 2) + ("wrap", "constant")
-    wide, narrow = 2 * (guard + train) + 1, 2 * guard + 1
-    outer = uniform_filter(power, lead + (wide, wide), mode=mode) * wide ** 2
-    inner = uniform_filter(power, lead + (narrow, narrow), mode=mode) * narrow ** 2
-    return (outer - inner) / (wide ** 2 - narrow ** 2)
-
-
 # ----------------------------------------------------------------------------- the fan at every angle it may have
 STEPS = "angle_step_deg"
 
@@ -270,40 +258,44 @@ class Blades:
                 (np.concatenate([part[2][0] for part in parts]), np.concatenate([part[2][1] for part in parts])))
 
 
-def draws(win: Window, blades: Blades, steps: list, offsets_db, seed: int) -> dict:
+def draws(win: Window, stats: dict, blades: Blades, steps: list, offsets_db, seed: int) -> dict:
     """The row's cells over the fan's angles and its points' carrier phases, in closed form: per offset of the fan's
-    RCS the target's cell and its training cells' mean, draw by draw (the target in), and -- the fan alone -- the cell
-    nearest every point with its own training cells' mean, for the first so many draws of every angle; and the mean
-    map."""
+    RCS the target's cell, its training cells' mean and the four numbers of the field on them that the CA-CFAR's
+    decision needs (:class:`jcas60.body.Cells`), draw by draw (the target in), and -- the fan alone -- the same of the
+    cell nearest every point, for the first so many draws of every angle; and the mean map."""
     n_draws, n_seen = int(cfg("phase_draws")), int(cfg("seen_draws"))
     rng = np.random.default_rng([int(cfg("seed")), seed])
-    out = {"target": {float(o): ([], []) for o in offsets_db}, "seen": ([], []), "mean": np.zeros(win.one.shape)}
+    cells, root = body.Cells(win.grid, stats, win.guard, win.train), math.sqrt(win.unit)
+    one = cells.patch(win.one, win.i0, win.j0, around=True) / root
+    out = {"target": {float(o): [] for o in offsets_db}, "seen": [], "mean": np.zeros(win.one.shape)}
     for indices in steps:
         _, slow, (ip, jp) = blades.fan_at(indices)
         amps = _amps(win.kernel, slow)
         out["mean"] += (np.abs(amps) ** 2).sum(axis=0) / win.unit / len(steps)
         turn = np.exp(2j * np.pi * rng.uniform(size=(n_draws, amps.shape[0])))
         summed = np.tensordot(turn, amps, axes=1)                                        # (draws, rows, cells)
+        there = cells.patch(summed, win.i0, win.j0, around=True) / root                  # (draws, 1 + training cells)
         for o in offsets_db:
-            power = np.abs(win.one[None] + math.sqrt(undb(o)) * summed) ** 2 / win.unit
-            out["target"][float(o)][0].append(power[:, win.i0, win.j0])
-            out["target"][float(o)][1].append(rings(power, win.guard, win.train)[:, win.i0, win.j0])
-        bare = np.abs(summed[:n_seen]) ** 2 / win.unit
-        out["seen"][0].append(bare[:, ip, jp])
-        out["seen"][1].append(rings(bare, win.guard, win.train)[:, ip, jp])
-    out["target"] = {o: (np.concatenate(c), np.concatenate(r)) for o, (c, r) in out["target"].items()}
-    out["seen"] = (np.concatenate(out["seen"][0]), np.concatenate(out["seen"][1]))       # (angles x draws, points)
+            out["target"][float(o)].append(_read(cells, one[None, :] + math.sqrt(undb(o)) * there))
+        out["seen"].append(tuple(np.stack(x, axis=1) for x in zip(*(_read(cells, cells.patch(summed[:n_seen], int(i), int(j), around=True) / root) for i, j in zip(ip, jp)))))
+    out["target"] = {o: tuple(np.concatenate(x) for x in zip(*parts)) for o, parts in out["target"].items()}
+    out["seen"] = tuple(np.concatenate(x) for x in zip(*out["seen"]))                    # (angles x draws, points[, 4])
     return out
 
 
+def _read(cells: body.Cells, field: np.ndarray) -> tuple:
+    """Of a field on a cell and its training cells, a row a draw: the cell's power, its training cells' mean, and the
+    decision's four numbers."""
+    return np.abs(field[..., 0]) ** 2, np.mean(np.abs(field[..., 1:]) ** 2, axis=-1), cells.coords(field)
+
+
 # ----------------------------------------------------------------------------- detection, closed form
-def _pds(cell: np.ndarray, ring: np.ndarray, stats: dict, snr_db: float) -> np.ndarray:
-    x = undb(snr_db)
-    return B.cfar_pd_cells(x * np.ravel(cell), stats, x * np.ravel(ring), int(cfg("threshold_nodes")))
+def _pds(coords: np.ndarray, stats: dict, snr_db: float) -> np.ndarray:
+    return B.cfar_pd_fields(np.reshape(coords, (-1, coords.shape[-1])), stats, undb(snr_db))
 
 
-def _pd(cell: np.ndarray, ring: np.ndarray, stats: dict, snr_db: float) -> float:
-    return float(_pds(cell, ring, stats, snr_db).mean())
+def _pd(coords: np.ndarray, stats: dict, snr_db: float) -> float:
+    return float(_pds(coords, stats, snr_db).mean())
 
 
 def _need(pd_of, pd: float) -> float | None:
@@ -315,20 +307,22 @@ def _need(pd_of, pd: float) -> float | None:
 
 
 def alone(win: Window, stats: dict, pd: float) -> dict:
-    """The table's target with no fan, through the same sums: its own skirts in its training cells are all there is."""
-    ring = float(rings(np.abs(win.one) ** 2 / win.unit, win.guard, win.train)[win.i0, win.j0])
-    need = _need(lambda snr: _pd(np.ones(1), np.array([ring]), stats, snr), pd)
+    """The table's target with no fan, through the same form: its own skirts in its training cells are all there is."""
+    cells = body.Cells(win.grid, stats, win.guard, win.train)
+    _, ring, coords = _read(cells, cells.patch(win.one, win.i0, win.j0, around=True)[None, :] / math.sqrt(win.unit))
+    ring = float(ring[0])
+    need = _need(lambda snr: _pd(coords, stats, snr), pd)
     return {"need_db": need, "ring_db": db(ring), "threshold_up_db": db(1.0 + undb(need) * ring)}
 
 
 def beside(d: dict, offset_db: float, stats: dict, pd: float, one: dict, snr_db: float) -> dict:
     """The target at the fan's range, the fan's RCS ``offset_db`` over the choice's: what its cell needs, in terms of
     the table's SNR, every draw of angle and phases with its own training cells; and what it gets at ``snr_db``."""
-    cell, ring = d["target"][float(offset_db)]
-    need = _need(lambda snr: _pd(cell, ring, stats, snr), pd)
+    cell, ring, coords = d["target"][float(offset_db)]
+    need = _need(lambda snr: _pd(coords, stats, snr), pd)
     return {"offset_db": float(offset_db), "need_db": need, "more_db": None if need is None else need - one["need_db"], "range_fraction": None if need is None else undb((one["need_db"] - need) / 4.0),
-            "ring_db": db(float(ring.mean())), "threshold_up_db": None if need is None else db(1.0 + undb(need) * float(ring.mean())), "pd_at_the_lone_targets_need": _pd(cell, ring, stats, one["need_db"]), "pd_here": _pd(cell, ring, stats, snr_db),
-            "cell": _swing(cell), "_work": (cell, ring)}
+            "ring_db": db(float(ring.mean())), "threshold_up_db": None if need is None else db(1.0 + undb(need) * float(ring.mean())), "pd_at_the_lone_targets_need": _pd(coords, stats, one["need_db"]), "pd_here": _pd(coords, stats, snr_db),
+            "cell": _swing(cell), "_work": (cell, ring, coords)}
 
 
 def _swing(power: np.ndarray) -> dict:
@@ -338,8 +332,8 @@ def _swing(power: np.ndarray) -> dict:
 def seen(d: dict, stats: dict, snr_db: float) -> dict:
     """The fan alone at that table SNR: the share of its points whose cell is over the threshold, and how strong those
     cells are (their mean, and the strongest in the mean map), against the noise."""
-    cell, ring = d["seen"]
-    return {"snr_db": snr_db, "share": _pd(cell, ring, stats, snr_db), "points_cell_db": snr_db + db(float(cell.mean())), "ring_db": snr_db + db(float(ring.mean())),
+    cell, ring, coords = d["seen"]
+    return {"snr_db": snr_db, "share": _pd(coords, stats, snr_db), "points_cell_db": snr_db + db(float(cell.mean())), "ring_db": snr_db + db(float(ring.mean())),
             "strongest_mean_cell_db": snr_db + db(float(d["mean"].max()))}
 
 
@@ -513,7 +507,7 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
         win = window(grid, guard, train, tgt, rm, f)
         blades = Blades(win, g, rm, f, ex)
         steps = angles(f)
-        d, one = draws(win, blades, steps, offsets, 0), alone(win, stats, pd)
+        d, one = draws(win, stats, blades, steps, offsets, 0), alone(win, stats, pd)
         beside_rows = [beside(d, o, stats, pd, one, snr[name]) for o in offsets]
         row = {"lands": lands(grid, g, rm, f, tgt, ex), "alone": one, "snr_db": snr[name], "steps": len(steps), "draws": int(d["target"][0.0][0].size),
                "seen": [{"offset_db": o, **seen(d, stats, snr[name] + o)} for o in offsets], "curtain": curtain(grid, s, tgt), "cells": int(win.cells.size)}
@@ -525,7 +519,7 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
             got = counted(s, pfa.value, win, tgt, blades, steps, runs, 0)
             for q in got:
                 if q["target"]:
-                    each = _pds(*d["target"][q["offset_db"]], stats, q["snr_db"])
+                    each = _pds(d["target"][q["offset_db"]][2], stats, q["snr_db"])
                     q["pd_closed"], q["sigma_closed"] = float(each.mean()), float(each.std() / math.sqrt(each.size))
                 else:
                     q["share_closed"] = seen(d, stats, q["snr_db"] + q["offset_db"])["share"]
@@ -533,7 +527,7 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
         row["beside"] = [_public(q) for q in beside_rows]
         for entry, (_, fv, every) in zip(sens, variants):
             same = (fv.tip_mps, fv.points) == (f.tip_mps, f.points)
-            dv = draws(win, blades.with_blades(fv.blades) if same else Blades(win, g, rm, fv, ex), angles(fv, every), [0.0], 1)
+            dv = draws(win, stats, blades.with_blades(fv.blades) if same else Blades(win, g, rm, fv, ex), angles(fv, every), [0.0], 1)
             entry[name] = {"lands": lands(grid, g, rm, fv, tgt, ex), "beside": _public(beside(dv, 0.0, stats, pd, one, snr[name])), "seen": seen(dv, stats, snr[name]), "steps": len(angles(fv, every))}
         rows[name] = row
     nominal = int(round(float(cfg("fan")["angle_deg"]) / float(cfg(STEPS))))

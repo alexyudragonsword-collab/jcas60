@@ -19,16 +19,17 @@ Two roads (law 4), twice:
   packet's delay under the Doppler window, as ``budget.on_grid`` has it for
   one target) against the waveform (:func:`on_map`: the simulator's own
   noiseless frame of every point, and all of them in one frame as a check);
-* detection -- closed form (:func:`detection`: ``budget.cfar_pd_cells`` over
-  the points' carrier phases) against the CA-CFAR itself run on noise maps of
-  the ay map's shape with the person put in (:func:`counted`, as
-  ``table.cfar_check`` does it for one steady target).
+* detection -- closed form (:func:`detection`: the CA-CFAR's decision with
+  the points' summed field on the cell and its training cells as the mean,
+  ``budget.cfar_pd_fields``, over the points' carrier phases) against the
+  CA-CFAR itself run on noise maps of the ay map's shape with the person put
+  in (:func:`counted`, as ``table.cfar_check`` does it for one steady target).
 
 Row A has the closed form only: its map's cells are its report's, and the
-report with a list of targets is step 5.  Its training cells hold much of the
-person, so its line takes every draw of the phases with its own training
-cells; the quicker form (their mean over all phases) is right for row B,
-where the count agrees with it, and is what the sensitivity rows use.
+report with a list of targets is step 5.  Both rows go through one form, every
+draw of the phases with its own field (until the decision form they went
+through sums of two powers, and row B's and the sensitivity rows' through a
+quicker one of those; ``cairn/scene.md``).
 """
 from __future__ import annotations
 
@@ -151,12 +152,14 @@ class Grid:
     pad: int                # the CFAR's cells per range cell
     pulse: Callable         # along range: amplitude at so many range cells from the point, 1 at none
     nodes: tuple | None = None    # the pulse as a sum, where it is one: (f, w) with pulse(x) = sum w cos(2 pi f x)
+    turn_per_cell: float = 0.0    # rad a CFAR cell along range: the row's decision form against this map (:class:`Cells`)
 
 
 def grid_ay(s) -> Grid:
     """The ay rows' map (of ``s``: the bistatic rows hand in their own set-up)."""
+    n = s.field.zero_sidelobe_chips                 # ``budget.cfar_statistics``'s weights: the spectrum's middle is their sample n // 2
     return Grid("ay", s.wavelength_m, s.interval_s.value, B._window(s), s.chip_rate_hz.value, 1, lambda tau: B.pulse(tau, s.rolloff.value, s.range_window),
-                B.pulse_nodes(s.rolloff.value, s.range_window))
+                B.pulse_nodes(s.rolloff.value, s.range_window), 2.0 * math.pi * (n // 2) / n)
 
 
 def _samples_a() -> int:
@@ -176,17 +179,69 @@ def grid_a() -> Grid:
         x = np.asarray(x, dtype=float)
         return ((w[None, :] * np.cos(2.0 * np.pi * x.reshape(-1, 1) * k[None, :] / n)).sum(axis=1) / w.sum()).reshape(x.shape)
     return Grid("A", C0 / (g("radar.center_ghz") * 1e9), (g("radar.chirp_us") + g("radar.idle_us")) / 1e6, _window(g("radar.doppler_window"), int(g("radar.n_chirps"))),
-                C0 / (2.0 * g("radar.range_res_rect_m")), int(g("cfar.range_pad")), pulse, (k / n, w / w.sum()))
+                C0 / (2.0 * g("radar.range_res_rect_m")), int(g("cfar.range_pad")), pulse, (k / n, w / w.sum()),
+                2.0 * math.pi * ((n - 1) / 2.0) / (n * int(g("cfar.range_pad"))))      # the pulse is taken about the chirp's middle sample
 
 
 def cfar_a(pfa: float) -> tuple:
-    """Row A's CA-CFAR as its report implies it (``tests/test_table.py`` recomputes the report's figure this way)."""
+    """Row A's CA-CFAR as its report implies it (``tests/test_table.py`` recomputes the report's figure this way); with
+    the statistics, under ``form``, the decision itself on the same cells (``budget.cfar_statistics`` likewise)."""
     g = A.get
     pad = int(g("cfar.range_pad"))
     guard = int(round(g("cfar.guard_bins_range") * pad))
     train = int(g("cfar.window_half_range")) - guard
-    st = _cfarstats.cfar_statistics_2d(_window(g("radar.doppler_window"), int(g("radar.n_chirps"))), 1, _range_window(g("radar.range_window"), _samples_a(), 0), pad, guard, train, pfa)
-    return st, guard, train
+    args = (_window(g("radar.doppler_window"), int(g("radar.n_chirps"))), 1, _range_window(g("radar.range_window"), _samples_a(), 0), pad, guard, train, pfa)
+    return {**_cfarstats.cfar_statistics_2d(*args), "form": _cfarstats.cfar_form_2d(*args)}, guard, train
+
+
+def turned(grid: Grid, mask: np.ndarray) -> np.ndarray:
+    """(training cells,): what a field on a cell's training cells (in the mask's order) is multiplied by for the row's
+    decision form to read it (:class:`Cells`); the cell under test itself is not turned."""
+    return np.exp(-1j * grid.turn_per_cell * (np.nonzero(mask)[1] - mask.shape[1] // 2))
+
+
+class Cells:
+    """The cells a row's CA-CFAR reads about a cell under test, as its decision takes them (fmcw_radar's ``CfarForm``
+    under ``stats["form"]``): the cell first, then its training cells in the order of the mask.
+
+    The decision needs what stands on those cells as a complex field, in units of a cell's noise amplitude, and it
+    needs the field in the phases its own noise has from cell to cell.  Along Doppler this library's maps and the
+    form have one transform.  Along range they do not: the form takes a cell as the transform of its weights from
+    their first sample on, and this library's pulse is real -- taken about the middle of the chirp's samples on row
+    A, about the middle of the spectrum on the ay rows.  That is a turn of ``grid.turn_per_cell`` from one CFAR cell
+    to the next and nothing else; with it a point's field on row A's padded cells lies in the space the form's
+    noise spans (``CfarForm.outside``: 2e-6 of its norm; 0.15 without the turn), and a point on a cell gives back
+    the four numbers the statistics carry for a tone (``tests/test_body.py``)."""
+
+    def __init__(self, grid: Grid, stats: dict, guard: int, train: int):
+        self.form, self.half = stats["form"], guard + train
+        self.mask = _cfarstats.training_mask(guard, train)
+        self.alpha = float(stats["threshold_factor"])
+        self._turn = np.concatenate([[1.0], turned(grid, self.mask)])
+
+    def field(self, cell, training) -> np.ndarray:
+        """(..., 1 + training cells): the field in the cell under test and in its training cells (in the mask's order),
+        as the form reads it."""
+        return np.concatenate([np.asarray(cell)[..., None], np.asarray(training)], axis=-1) * self._turn
+
+    def patch(self, values, i: int, j: int, around: bool = False) -> np.ndarray:
+        """:meth:`field` of the cell (row ``i``, cell ``j``) of ``values`` (..., rows, cells), which hold its training
+        cells whole (``around``: the rows are all of the map's and go round, as the CA-CFAR takes them)."""
+        h = self.half
+        rows = (i + np.arange(-h, h + 1)) % values.shape[-2] if around else i + np.arange(-h, h + 1)
+        if not (around or h <= i < values.shape[-2] - h) or not h <= j < values.shape[-1] - h:
+            raise ValueError(f"cell ({i}, {j}): its training cells are not all among the cells looked at")
+        box = values[..., rows, :][..., j - h:j + h + 1]
+        return self.field(box[..., h, h], box[..., self.mask])
+
+    def coords(self, field) -> np.ndarray:
+        """The decision's four numbers of a field of :meth:`field` (``budget.cfar_pd_fields``)."""
+        return self.form.coords(field)
+
+    def over(self, field) -> np.ndarray:
+        """With no noise at all: is the cell over its threshold?"""
+        p = np.abs(np.asarray(field)) ** 2
+        return p[..., 0] > self.alpha * p[..., 1:].mean(axis=-1)
 
 
 def where(grid: Grid, p: Placed) -> tuple:
@@ -351,30 +406,26 @@ def _need(pd_of, pd: float) -> float | None:
     return 0.5 * (lo + hi)
 
 
-def _grouped(power: np.ndarray) -> np.ndarray:
-    """The drawn powers of a cell as fewer, equally likely ones: sorted, and averaged group by group."""
-    return np.sort(power).reshape(int(cfg("draw_groups")), -1).mean(axis=1)
-
-
-def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, at: int | None = None, per_draw: bool = False) -> dict:
+def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, turn: np.ndarray, pd: float, at: int | None = None) -> dict:
     """Detecting the person's strongest cell under the row's CA-CFAR, in closed form, in terms of the cell SNR one point
     of the whole RCS would have (the table's SNR).
 
-    The cell holds the points that reach it, each at its own carrier phase: over the drawn phases its steady power is
-    one number per draw.  The training cells hold the person's other parts (and every point's skirts): their mean
-    there, phases averaged, goes into the threshold (``budget.cfar_pd_cells``).  Both grow with the SNR as the target
-    does.  The one point is put through the same sums (its own skirts in its training cells are the report's
-    ``tone_leak``), so what is printed as its need is this function's and can be held against the table's: on row B
-    they agree; on row A the sums are the first-order form fmcw_radar's report had until 0.2.44 and ask 0.21 dB more
-    than the report does now (``cfarstats``'s docstring: the term that form drops).
+    The cell holds the points that reach it, each at its own carrier phase; its training cells hold the person's
+    other parts and every point's skirts, at the same phases.  For one draw of the phases that is a steady complex
+    field on the cell and its training cells, and the detection probability is the CFAR's decision with that field as
+    the mean (``budget.cfar_pd_fields``, :class:`Cells`); the draws are averaged.  The field grows with the SNR as the
+    target does.  The one point is put through the same form (its own skirts in its training cells are part of its
+    field), so what is printed as its need is this function's and can be held against the table's: row B's is the
+    table's, row A's its report's.
 
-    ``at``: the cell nearest that point instead of the strongest one (a point's own cell, whatever else is stronger).
-    ``per_draw``: every draw of ``turn`` is taken as it is -- its own cell power against its own training cells' mean,
-    which move together as the phases do -- instead of the cell's draws in groups against the training cells' mean
-    over all phases.  The grouped form is the quicker one and is right where the training cells hold little of the
-    person (row B); where they hold much (row A) it asks too much."""
+    (Until the decision form the probability was a function of two powers of the field -- the cell's, and the
+    training cells' mean added to the threshold -- and row B's line took the training cells' mean over all phases
+    against the cell's draws in groups.  A field has no such short cut: every draw is taken as it is, on both rows.)
+
+    ``at``: the cell nearest that point instead of the strongest one (a point's own cell, whatever else is stronger)."""
     a = around(grid, placed, guard + train)
-    mask = _cfarstats.training_mask(guard, train)
+    cells = Cells(grid, stats, guard, train)
+    mask = cells.mask
     unit = float(abs(a["one"][a["origin"]]) ** 2)
     mean = (np.abs(a["amps"]) ** 2).sum(axis=0) / unit
     h = guard + train
@@ -382,27 +433,24 @@ def detection(grid: Grid, stats: dict, guard: int, train: int, placed: list, tur
     i, j = (int(x) + h for x in np.unravel_index(int(np.argmax(inner)), inner.shape))
     if at is not None:
         i, j = (int(round(x)) + o for x, o in zip(a["offsets"][at], a["origin"]))
-    cell = np.abs(turn @ a["amps"][:, i, j]) ** 2 / unit
-    ring, nodes = _ring(mean, i, j, mask), _grouped(cell)
-    rings = ring
-    if per_draw:
-        nodes = cell
-        rings = np.array([_ring(np.abs(np.tensordot(row, a["amps"], axes=1)) ** 2 / unit, i, j, mask) for row in turn])
-    ring_one = _ring(np.abs(a["one"]) ** 2 / unit, *a["origin"], mask)
+    field = turn @ cells.patch(a["amps"], i, j) / math.sqrt(unit)                       # (draws, 1 + training cells)
+    cell, coords = np.abs(field[:, 0]) ** 2, cells.coords(field)
+    ring = _ring(mean, i, j, mask)
+    one = cells.patch(a["one"], *a["origin"]) / math.sqrt(unit)
+    ring_one, coords_one = float(np.mean(np.abs(one[1:]) ** 2)), cells.coords(one)
 
     def pd_person(snr_db):
-        x = undb(snr_db)
-        return float(B.cfar_pd_cells(x * nodes, stats, x * rings).mean())
+        return float(B.cfar_pd_fields(coords, stats, undb(snr_db)).mean())
 
     def pd_one(snr_db):
-        x = undb(snr_db)
-        return float(B.cfar_pd_cells(x, stats, x * ring_one)[0])
+        return float(B.cfar_pd_fields(coords_one, stats, undb(snr_db))[0])
     need_one, need = _need(pd_one, pd), _need(pd_person, pd)
     o = a["origin"]
     return {"strongest_from_torso": (i - o[0], j - o[1]), "mean_db": db(float(mean[i, j])), "swing": _swing(cell, 1.0), "ring_db": db(ring), "ring_one_db": db(ring_one),
             "need_one_db": need_one, "need_db": need, "more_db": None if need is None else need - need_one, "range_fraction": None if need is None else undb((need_one - need) / 4.0),
             "pd_at_one_points_need": pd_person(need_one), "threshold_up_db": None if need is None else db(1.0 + undb(need) * ring),
-            "threshold_up_one_db": db(1.0 + undb(need_one) * ring_one), "_work": {"around": a, "mean": mean, "cell": (i, j), "ring": ring, "unit": unit, "nodes": nodes, "rings": rings}}
+            "threshold_up_one_db": db(1.0 + undb(need_one) * ring_one),
+            "_work": {"around": a, "mean": mean, "cell": (i, j), "ring": ring, "unit": unit, "coords": coords, "coords_one": coords_one, "cells": cells}}
 
 
 def candidates(d: dict, half: int) -> list:
@@ -421,25 +469,24 @@ def candidates(d: dict, half: int) -> list:
 def any_cell_closed(d: dict, stats: dict, guard: int, train: int, turn: np.ndarray, snr_db: float) -> float:
     """The person detected in any of :func:`candidates`' cells: given the phases the cells' noise decides, each cell on
     its own (they are apart), so one less the product of the misses, averaged over the draws."""
-    a, mean, unit = d["_work"]["around"], d["_work"]["mean"], d["_work"]["unit"]
-    mask, x = _cfarstats.training_mask(guard, train), undb(snr_db)
+    a, unit, cells = d["_work"]["around"], d["_work"]["unit"], d["_work"]["cells"]
     miss = np.ones(turn.shape[0])
     for i, j in candidates(d, guard + train):
-        miss = miss * (1.0 - B.cfar_pd_cells(x * np.abs(turn @ a["amps"][:, i, j]) ** 2 / unit, stats, x * _ring(mean, i, j, mask)))
+        miss = miss * (1.0 - B.cfar_pd_fields(cells.coords(turn @ cells.patch(a["amps"], i, j) / math.sqrt(unit)), stats, undb(snr_db)))
     return float(1.0 - miss.mean())
 
 
-def fluctuating_point(stats: dict, ring_one: float, need_one: float, pd: float) -> dict:
+def fluctuating_point(stats: dict, coords_one: np.ndarray, need_one: float, pd: float) -> dict:
     """One point of the whole RCS whose RCS is log-normal about its mean (the entry's standard deviation in dB, the mean
-    held as the entry holds it): what a model that has the person as one fluctuating point asks.  Closed form only."""
+    held as the entry holds it): what a model that has the person as one fluctuating point asks -- the one point's
+    field (``coords_one``, :func:`detection`'s) at so many equally likely strengths.  Closed form only."""
     sigma = S.num(cfg("fluctuation"), "dB")
     n = int(cfg("draw_groups"))
     q = _norm.ppf((np.arange(n) + 0.5) / n)
     factor = undb(sigma.value * q - math.log(10.0) / 20.0 * sigma.value ** 2)
 
     def pd_of(snr_db):
-        x = undb(snr_db)
-        return float(B.cfar_pd_cells(x * factor, stats, x * ring_one).mean())
+        return float(B.cfar_pd_fields(factor[:, None] * coords_one[None, :], stats, undb(snr_db)).mean())
     need = _need(pd_of, pd)
     return {"sigma_db": sigma, "need_db": need, "more_db": need - need_one, "range_fraction": undb((need_one - need) / 4.0)}
 
@@ -561,27 +608,24 @@ def build(s, bench, pfa: Num, need: Num) -> dict:
     for name in INSTANTS:
         pts = points(name)
         placed, turn = place(g, pts, height), phases(len(pts))
-        d_b, d_a_grouped = _both(grids, placed, turn, pd)
-        d_a = detection(fm, st_a, guard_a, train_a, placed, turn, pd, per_draw=True)      # row A has no second road: the careful form
+        d_b, d_a = _both(grids, placed, turn, pd)
         run = counted(s, pfa.value, placed, d_b, [x for x in (d_b["need_one_db"], d_b["need_db"]) if x is not None])
-        work = d_b["_work"]
-        cell = _grouped(np.abs(turn @ work["around"]["amps"][(slice(None),) + work["cell"]]) ** 2 / work["unit"])
         for q in run["rows"]:
-            x = undb(q["snr_db"])
-            q["pd_closed"] = float(B.cfar_pd_cells(x * cell, st_b, x * work["ring"]).mean())
+            q["pd_closed"] = float(B.cfar_pd_fields(d_b["_work"]["coords"], st_b, undb(q["snr_db"])).mean())
             q["pd_any_closed"] = any_cell_closed(d_b, st_b, guard_b, train_b, turn, q["snr_db"])
         instants.append({"name": name, "points": [dataclasses.asdict(p) for p in pts],
                          "b": on_map(s, bench.sim, g, placed, turn), "c": on_map(sb, bench.sim_for(sb.field, "bistatic"), gb, place(gb, pts, height), turn),
                          "a_points": [{"name": p.name, "rows_from_torso": -r, "cells_from_torso": c / fm.pad} for p, (r, c) in zip(placed, _offsets(fm, placed))],
-                         "detect_b": _public(d_b), "detect_a": _public(d_a), "detect_a_grouped": _public(d_a_grouped), "counted": run})
+                         "detect_b": _public(d_b), "detect_a": _public(d_a), "counted": run})
+        if name == INSTANTS[0]:
+            lone = fluctuating_point(st_b, d_b["_work"]["coords_one"], d_b["need_one_db"], pd)
     first = instants[0]
-    lone = fluctuating_point(st_b, undb(first["detect_b"]["ring_one_db"]), first["detect_b"]["need_one_db"], pd)
     sens = []
     for label, model, h in [(f"subject {m}", m, height) for m in S.raw(f"{SHARES}#model")] + [(f"radar {x:g} m up", who["model"], float(x)) for x in cfg("radar_heights_m")]:
         pts = points(INSTANTS[0], model)
         placed = place(g, pts, h)
         if (model, h) == (who["model"], height):
-            d_b, d_a = first["detect_b"], first["detect_a_grouped"]
+            d_b, d_a = first["detect_b"], first["detect_a"]
         else:
             d_b, d_a = (_public(d) for d in _both(grids, placed, phases(len(pts)), pd))
         who_m = person(model)
@@ -647,11 +691,8 @@ def render(b: dict) -> list:
         w(f"  {'SNR':>12s} {'the strongest cell: counted':>28s} {'closed':>8s} {'diff':>8s} {'any of its ' + str(r['cells']) + ' cells: counted':>30s} {'closed':>8s} {'diff':>8s}")
         for q in r["rows"]:
             w(f"  {q['snr_db']:9.2f} dB {q['pd']:28.4f} {q['pd_closed']:8.4f} {q['pd'] - q['pd_closed']:+8.4f} {q['pd_any']:30.4f} {q['pd_any_closed']:8.4f} {q['pd_any'] - q['pd_any_closed']:+8.4f}")
-        q = it["detect_a_grouped"]
-        w(f"  row A's line takes every draw with its own training cells (they hold much of the person, and move with the cell); with their mean over all phases instead, as row B's line and the count's "
-          f"closed form have it: {_dbs(q['need_db'])} dB, {_dbs(q['more_db'], '+.2f')} dB, {_pct(q['range_fraction']).strip()}")
-    w(f"  the one point by the same sums needs {b['instants'][0]['detect_b']['need_one_db']:.2f} dB on row B (the table: {b['need_table_db']:.2f}) and {b['instants'][0]['detect_a']['need_one_db']:.2f} dB on row A (its report: {b['need_a_report_db']:.2f} -- "
-      "since fmcw_radar 0.2.44 the report's figure is the CFAR's decision itself; row A's sums here and in sections 9-12 are still the first-order form the report had before, which asks that much more of a lone target)")
+    w(f"  the one point by the same form needs {b['instants'][0]['detect_b']['need_one_db']:.2f} dB on row B (the table: {b['need_table_db']:.2f}) and {b['instants'][0]['detect_a']['need_one_db']:.2f} dB on row A (its report: {b['need_a_report_db']:.2f}); "
+      "both rows, here and in sections 9-12, go through the CFAR's decision itself with what stands on the cell and its training cells as a field (fmcw_radar's CfarForm), every draw of the phases with its own")
     w("  row A's range cells are finer and its CFAR's training cells start half a range cell from the cell under test: the person's own head and legs are in them (closed form only; the report on a list of targets is step 5)")
     f = b["fluctuating"]
     w(f"  one point fluctuating instead (log-normal, {f['sigma_db'].value:g} dB: {f['sigma_db'].ref}; row B, closed form only): Pd {b['pd']:g} needs {f['need_db']:.2f} dB, {f['more_db']:+.2f} dB, detected out to {_pct(f['range_fraction']).strip()}")
@@ -660,7 +701,7 @@ def render(b: dict) -> list:
     w(f"  on the zero row at the stance foot's lag ({z['lag_chips']:g} chips; row B, communication limit): the foot's cell {z['foot_cell_dbm']:.1f} dBm, a cell's noise {z['noise_cell_dbm']:.1f} dBm; the leakage's skirt there "
       + "; ".join(f"{q['closed_dbm']:.1f} dBm closed, {q['sim_dbm']:.1f} waveform (isolation {q['isolation_db']:g} dB)" for q in z["rows"]))
     w("  the leakage alone does not hide the feet at 5 m; whatever stands still in the room is on that row with them (step 3)")
-    w("  sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows -- row A's figures run high by what the line above shows):")
+    w("  sensitivity (mid-swing; closed form, as the lines above have it):")
     w(f"  {'':>16s} {'height':>7s} {'head / torso / legs':>21s} {'head beyond torso':>18s} {'row B: strongest cell':>22s} {'beats down to':>14s} {'threshold up':>13s} {'needs more':>11s} {'out to':>7s} "
       f"{'row A: strongest cell':>22s} {'beats down to':>14s} {'threshold up':>13s} {'needs more':>11s} {'out to':>7s}")
     for r in b["sensitivity"]:

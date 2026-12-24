@@ -92,8 +92,10 @@ Pins
   Every Pd-0.9 figure read through it moves: row A's report (12.24 -> 12.03 dB)
   and the ay rows' own need.  0.2.45 makes a very strong target's Pd exactly 1.
   The copy below is the new text, verbatim; the other six modules are the same
-  text as before.  This library's own ``budget.cfar_pd_on_a_steady_level`` /
-  ``cfar_pd_cells`` are still the first-order form (cairn/scene.md).  0.2.42,
+  text as before.  This library's own sums of example 04 sections 8-12 go
+  through the same ``CfarForm`` since 2026-12-24 (``budget.cfar_pd_fields``,
+  ``body.Cells``); ``budget.cfar_pd_on_a_steady_level`` is the first-order form
+  still, kept for example 01's sync study alone (cairn/scene.md).  0.2.42,
   fmcw_radar#58: every row of a report's ``targets`` gains ``cfar`` -- what the
   map's CA-CFAR makes of that target with the whole list on the map, at any
   carrier phase and at the phases the list's ranges give -- and

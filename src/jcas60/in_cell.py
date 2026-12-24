@@ -119,11 +119,11 @@ def _levels(q: dict, stats: dict, pd: float) -> dict:
 
 def _any(parts: list, stats: dict, pd: float) -> dict:
     """The places taken as one (the target anywhere in its cell): the need alone, the need among the other paths."""
-    cell, ring = np.concatenate([q["cell"] for q in parts]), np.concatenate([q["ring"] for q in parts])
-    own, own_ring = np.array([q["own"] for q in parts]), np.array([q["own_ring"] for q in parts])
-    alone, among = RS._level(own, own_ring, stats, pd), RS._level(cell, ring, stats, pd)
-    return {"alone_db": alone, "with_db": among, "more_db": None if among is None else among - alone, "limit": float(np.mean(cell > stats["threshold_factor"] * ring)),
-            "_work": {"cell": cell, "ring": ring, "own": own, "own_ring": own_ring}}
+    q = RS.pooled(parts)
+    own = np.concatenate([q["own_coords"] for q in parts])
+    limit = RS.over(q, stats)
+    alone, among = RS._level(own, 1.0, stats, pd), RS._level(q["coords"], limit, stats, pd)
+    return {"alone_db": alone, "with_db": among, "more_db": None if among is None else among - alone, "limit": limit, "_work": {"coords": q["coords"], "own_coords": own}}
 
 
 def sweep(grid: body.Grid, stats: dict, guard: int, train: int, pts: list, turn: dict, along: list, pd: float) -> dict:
@@ -131,12 +131,12 @@ def sweep(grid: body.Grid, stats: dict, guard: int, train: int, pts: list, turn:
     CFAR cells), under each of ``turn``'s carrier phases."""
     places, cells = [(a, b) for a in along for b in along], []
     read = {k: RS.fields(grid, guard, train, pts, [0], k, cells)[0] for k in places}
-    on = RS.sums(*RS.fields(grid, guard, train, pts[:1], [0], (0.0, 0.0))[0], 0, np.ones((1, 1), dtype=complex))
+    on = RS.sums(*RS.fields(grid, guard, train, pts[:1], [0], (0.0, 0.0))[0], 0, np.ones((1, 1), dtype=complex), stats)
     on_db = _levels(on, stats, pd)["alone_db"]
     out = {"along": along, "places": len(places), "on_a_cell_db": on_db, "grid_loss_db": [[-db(abs(read[(a, b)][0][0]) ** 2) for b in along] for a in along],
            "_cells": dict(zip(places, cells))}
     for label, t in turn.items():
-        parts = {k: RS.sums(f0, ftr, 0, t) for k, (f0, ftr) in read.items()}
+        parts = {k: RS.sums(f0, ftr, 0, t, stats) for k, (f0, ftr) in read.items()}
         f = {k: _levels(q, stats, pd) for k, q in parts.items()}
         got = [q["more_db"] for q in f.values() if q["more_db"] is not None]
         anywhere = _any(list(parts.values()), stats, pd)
@@ -158,9 +158,7 @@ def _public(node):
 def pd_closed(work: dict, stats: dict, level_db: float, alone: bool = False) -> float:
     """The detection probability with a point at rest on a cell reading ``level_db``: one place's sums, or the places'
     taken as one (``alone``: the other paths left out)."""
-    if alone:
-        return RS._pd(np.atleast_1d(work["own"]), np.atleast_1d(work["own_ring"]), stats, level_db)
-    return RS._pd(work["cell"], work["ring"], stats, level_db)
+    return RS._pd(work["own_coords" if alone else "coords"], stats, level_db)
 
 
 # ----------------------------------------------------------------------------- the second road
@@ -438,10 +436,10 @@ def render(b: dict) -> list:
               "(the lone target's own loss off its cell is in: row A's range cells are padded, row B's are not)")
     na, nb = (next(c["need"] for c in r["counted"] if c["label"] == "alone") for r in (ra, rb))
     w(f"    the lone target itself, anywhere in its cell: row B's count reaches Pd at {_pm(nb['counted_db'])} dB where its sums say {nb['closed_db']:.2f} ({nb['counted_db'] - nb['closed_db']:+.2f}); "
-      f"row A's at {_pm(na['counted_db'])} dB where its sums -- the first-order form its report had until fmcw_radar 0.2.44 -- say {na['closed_db']:.2f} ({na['counted_db'] - na['closed_db']:+.2f}): "
-      "row A's guard is half a range cell, the target's own main lobe lies in its training cells, and the noise it stands in there moves with the cell's own; the first-order form takes that leak as a steady rise of the threshold.  "
-      f"The report's form is now the CFAR's decision itself and has this term: on the same statistics of row A's map, for a target on a cell, it asks {b['forms']['report_db']:.2f} dB "
-      f"where the first-order form asks {b['forms']['first_order_db']:.2f} ({b['forms']['report_db'] - b['forms']['first_order_db']:+.2f})")
+      f"row A's at {_pm(na['counted_db'])} dB where its sums say {na['closed_db']:.2f} ({na['counted_db'] - na['closed_db']:+.2f}).  "
+      "Both rows' sums are the CFAR's decision itself, with the paths' summed field on the cell and its training cells as the mean (fmcw_radar's CfarForm).  Until that form they were a function of two powers of the field, "
+      f"which on row A -- a guard of half a range cell, the target's own main lobe in its training cells -- asks {b['forms']['first_order_db']:.2f} dB of a lone target on a cell where the decision asks {b['forms']['report_db']:.2f} "
+      f"({b['forms']['first_order_db'] - b['forms']['report_db']:+.2f}): the noise the target's leak stands in there moves with the cell's own, and two powers do not say so")
     w("  -- the wall's distance (the paths' phases turning together; what Pd " + f"{b['pd']:g}" + " needs more than the lone target, dB; 'counted': the level the count reaches Pd at over the lone target's, on the row's own noise maps) --")
     w("     aside   row B: on a cell   anywhere   over the places         never           counted   row A: on a cell   anywhere   over the places         never           counted   anywhere, A less than B: sums, counted")
     for e in b["by_aside"]:
