@@ -104,7 +104,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 7. every row on one LO (mmw60_trx's x10 LO: the table's), beside what each row stood on before: the TGad evaluation model for the ay rows, its own ADPLL for row A ==
   A   radar_60g_subarray_g36_x10lo.yaml SNR(cell) 43.05 dB; LO 0.273 rad rms; phase-noise floor of the map: mean -66.6 dBc, at the target -81.8 dBc   (pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze()))
-  A'  radar_60g_subarray_g36.yaml  SNR(cell) 43.05 dB; LO 0.319 rad rms; phase-noise floor of the map: mean -65.0 dBc, at the target -80.4 dBc   (vendored ADPLL analyze() at 15 GHz x4, the DCO alone above fref/2 (source: assumed))
+  A'  radar_60g_subarray_g36.yaml  SNR(cell) 43.05 dB; LO 0.319 rad rms; phase-noise floor of the map: mean -65.0 dBc, at the target -80.5 dBc   (vendored ADPLL analyze() at 15 GHz x4, the continuous-time output (source: assumed))
   A and A' are one radar: their inputs are equal and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)
   the ay rows (communication limit; floor rises at 40 dB of isolation for B, on the direct path for C):
                                           LO   L(1 MHz)  L(100 MHz)   B: residue   isolation for 1 dB   of all three    floor rise closed / sim   C, L-CEF: closed / sim   C, TRN field: closed / sim
