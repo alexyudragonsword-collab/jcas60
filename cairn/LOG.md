@@ -4,6 +4,14 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-24 · 补核对：fmcw_radar 0.2.46（PR #52，已合并）动了的数逐类指回它的改动——只动文档
+- **pin 的提交**：`2ccd851` 是 0.2.46 的合并提交；它的 main 现在在 `585b01d`，之后 2 个提交只动 `cairn/LOG.md`，本库拷的 8 个文件、`configs/`、`tools/`、`src/` 逐字相同（`git diff --stat`）。按本库的惯例 pin 留在 `2ccd851`。
+- **两个 pin 之间**（`d6ac375..2ccd851`）它自己的代码只动 `lo.py`、`engine/timedomain.py`、`chirp/engine.py`（文档串）、随包的 ADPLL 剖面与导出工具，加上 polar_tx / spec_sources 的 vendor 副本——全是 0.2.46 那一个 PR。13 份记录是同一台机器、同一个工具在两个 pin 上各录一遍，所以记录之间的每一处差都出自那个 PR。
+- **按键分类**（13 份记录里过相对 1e-9 的 1945 个数、14 个字符串，34 种键）：`phase_noise.*`、`floor[]`、`ghosts[]`、`cfar.snr_look_db`、每帧鬼目标、各目标行的 `snr_db`、`cell_others_dbc` / `training_others_dbc`、门限抬升、`pd_scene*`、各种 need / loss、快目标表的 `interference_dbc` / `margin_db`、数帧记录的 `snr_db` / `closed`、13 个 pin 字符串、`lo_source` 的文字——33 种都在 LO 谱下游。`pd_scene_limit` 在吊扇两张表各 1 个点动 1/4096（抽样里一次判决翻了）。
+- **指不回它点名的改动的 1 个**：自家 ADPLL 那份报告的 `phase_noise.parked.dither_bins` 0.0889214 → 0.0889791。它是 `pll.tdc_dither_rms_s() / t_res`，函数在 polar_tx 的副本里——出自 0.2.46 里的 polar_tx 重新 pin，它的 CHANGELOG 没有提，我没有读 polar_tx 里这个函数改了什么。本库不读、不印这个键。
+- **对照它报的**：每 look +0.009（量到 +0.0094）✓；鬼目标 0.416 → 0.418 ✓；示例 00 +0.12 → +0.11 ✓；“Pd 0.9 要 12.03 dB”、按 SNR 的距离逐位不动 ✓。**它对 A 行写“其余不动”，字面上不成立**：A 行报告的 `phase_noise.*` 与相噪底也动了——LO rms −0.05 %（它的默认配置 −0.04 %），相噪底 +0.1 / +0.5 / +5 m −0.245 / −0.059 / −0.0065 dB（它的默认配置 −0.20 / −0.07 / −0.005）。同一类量、同一个方向、同一个量级，A 行上的数它没报；没有超出它报的那一类。目标表（多目标）它的 CHANGELOG 没有提，本库量到的在上一条结果里。
+- **没验证的**：相噪底为什么是往下走（它说“近端的保持因子”），本库没有在它的库里拆开跑；`dither_bins` 那一个。
+
 ## 2026-12-24 · 结果：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——只换 pin，指纹 21396 个值逐位相同
 - **做了**（`feat/repin-mmw60-trx-0.4.0`）：7 个 vendored 文件换文件头，其中 2 个换正文（`survey.yaml` 91 → 93 条、`04_comparison_table.txt` 205 → 210 行）；pin 三处（CI、`tests/test_vendor.py`、`vendor/__init__.py`）；`vendor_check --strict` 22 verbatim。
 - **指纹前后对比**（跑出来的）：换 pin 后重录一遍，与库里的记录 `identical: 21396 values`，两个文件 `cmp` 逐字节相同。`tools/fingerprint.json` 没有改。
