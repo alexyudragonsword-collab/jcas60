@@ -4,6 +4,18 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-24 · 预期：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——写在换 pin、跑任何东西之前
+- **为什么**：用户定的。同日那条“顺带核的”里我写了“没有重新 pin”（本库读的东西没变）；pin 落后而 vendored 文件有改动，这次跟上。fmcw_radar 那一半已在同日的 PR #52 合并，顺序与这次任务写的相反，两个 pin 仍是分开的提交。
+- **开工前读到的**（`git diff 80cdf70..v0.4.0`，tag 是轻量 tag，指 `9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b`）：本库拷的 7 个文件变 2 个。`data/spec/survey.yaml` 91 → 93 条，多 `derived.decoder_cap_per_check` 与 `derived.ay_decoder_cap_per_check`，原有 91 条逐条相同（**更正**：上一条说“1 条改 note”是 tag 之后的提交 `fa892b6` 里的，不在 v0.4.0 里）。`examples/expected/04_comparison_table.txt` 205 → 210 行：版本号行、be 各行多 PER / line / verdict 三列、ay 两行的旁标与说明。另 5 个逐字相同。
+- **Q1（vendor）**：7 个文件头换 SHA，2 个正文换；`vendor_check --strict` 22 verbatim。
+- **Q2（正则）**：`regulatory.comm_rate_mbps` 的正则在 pin、tag、main 三处都只匹配第 33 行（MCS14，4620），那一行逐字相同；以 “ay_sc EDMG channel 2 @60.48 GHz” 开头的行 2 → 3 条（新的第 36 行后面是文字，`[\d.]+` 接不住）。这一条已经跑过（上游三处的文本上），不是预期。
+- **Q3（谁在读）**：`COMPARISON_TABLE` 只有 `comm_rate_mbps` 读；`SURVEY` 经 `sources.mmw60()` 合进表，代码只按键读 6 个键（三处逐条相同），没有按条数或遍历读它的地方；新的两个键与另两张表不撞名（撞名 `merge_tables` 会报错）。
+- **Q4（数）**：只换 pin，**指纹 21396 个值逐位相同**；示例 00–04 的输出逐字节不变；测试只需要改 `tests/test_vendor.py` 的 PINS。有一个值动就停下来报告，不改结论页。
+- **Q5（解码器上限）**：本库的文档、示例输出、代码里没有引用 mmw60_trx 的解码器上限（MCS21 / MCS18）。本库借的 4620 Mb/s 是那一行 “cal cap” 列的 MCS14（按 EDMG 发射 EVM 限值起算的上限，不是解码器上限那一列）；0.4.0 的示例 18 B 部分里 MCS14 无噪声 400 包丢 0，但**没有给它扫 PER 曲线**（只扫了 MCS18 / 16 / 15），所以“低于 MCS16、不受影响”是由 MCS15（同星座、码率更高，扫了、站得住 +3.09 dB）推出来的。
+- **Q6（等 mmw60_trx 的几条）**：“误差逐包独立”它量了（3000 包，相关系数 ±0.03 以内）、写进了自己的 `cairn/ay.md` 与 LOG，**条目的 note 里没有**；`ay/training.py` 仍拷不出去；L-STF 与 TRN 子字段没建。三条都原样留着。
+- **Q7（tag 之后）**：main `0ead9c7` 多 2 个提交，动的是 be 各行与 3 条本库不读的条目；不跟。
+- **Q8**：时间不变；CI 的 fingerprint 作业上一轮 48.1 min（上限 60）。
+
 ## 2026-12-24 · 结果：fmcw_radar 重新 pin 到 2ccd851（0.2.46）——表上只有 A 行两条路之差 +0.12 → +0.11 dB 动；Pd 0.9 的需要与距离逐位不变
 - **做了**（`feat/repin-fmcw-radar-0.2.46`；只换 pin）：pin 四处，8 个 vendored 文件（正文只有示例 00 的期望输出动 3 行），13 份记录重录；测试红一条（`test_table`：0.12 → 0.11）；示例 00 / 01 / 04 动 2 / 1 / 8 行，02 / 03 逐字节不变。
 - **A 行的报告**：每 look SNR（含相噪底）42.824908 → **42.834309 dB**（+0.0094）；每帧鬼目标 0.415962 → 0.418023；LO rms 0.273038 → 0.272903 rad；目标处相噪底 −81.752 → −81.812 dBc。`cfar.snr_pd90_db` 12.032926266245724、`snr_limited_range_m` 28.640082286717846 **逐位不变**。示例 00 末行 42.92 对 42.82 dB，差 **+0.11**（原 +0.12）。
