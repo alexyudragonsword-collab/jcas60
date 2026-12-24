@@ -42,8 +42,11 @@ Pins
   recomputes the derived entries).
   Every number about the outside world enters here (law 1).
 
-* ``mmw60/`` -- mmw60_trx @ ``80cdf70e3de39bab5f6981e6f465602f77a8af23`` (0.3.0 plus its unreleased
-  ``ay/preamble.py``, mmw60_trx#89, and the carrier-offset residual of mmw60_trx#97):
+* ``mmw60/`` -- mmw60_trx @ ``9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b`` (its tag v0.4.0; the
+  ``ay/preamble.py`` of mmw60_trx#89 and the carrier-offset residual of mmw60_trx#97 are in it.  Against the pin
+  before, 80cdf70: two of the seven files changed -- its table has two more entries, the PER checks of its decoder
+  caps, which nothing here reads, and its comparison table as printed has three more columns on the be rows and a mark
+  under the two ay rows; the row read here is the same line):
 
   - ``ay/golay.py`` (the Golay recursion; numpy only),
   - ``ay/preamble.py`` (the standard single-carrier training field: Gu512 /
@@ -55,7 +58,8 @@ Pins
     ``derived.ay_sc_cfo_residual_hz``, and the training field that estimate is
     made on, ``assumed.ay_preamble``),
   - ``examples/expected/04_comparison_table.txt`` (its comparison table as
-    printed: the ay_sc row's rate is read from it),
+    printed: the ay_sc row's rate is read from it, one line of the file --
+    ``regulatory.COMM_RATE_ROW``, which must match that line and no other),
   - ``data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml`` (its x10 LO's
     phase-noise profile: the one fmcw_radar's ``radar_60g_x10lo.yaml`` reads,
     and the LO of every row of the table, ``frontend.LO``),

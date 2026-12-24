@@ -4,6 +4,14 @@
 
 ## 未发布
 
+### mmw60_trx 重新 pin 到 `9453f75`（v0.4.0）：只换 pin，指纹逐位相同；读那一行的正则有了测试
+- **为什么**：mmw60_trx 12-23 发了 0.4.0 并打了 tag，本库 vendor 的 7 个文件里 2 个有改动；pin 落后。用户定的重新 pin（fmcw_radar 那一半在下一条，已先合并）。预期先单独提交。
+- **做了什么**：7 个文件换文件头，`data/spec/survey.yaml`（91 → 93 条：多两条解码器上限的 PER 复核，原有的逐字没变）与 `examples/expected/04_comparison_table.txt`（205 → 210 行）换正文；pin 三处；`vendor_check --strict` 22 verbatim。
+- **数**：不动。换 pin 后重录的指纹与库里的记录 21396 个值逐位相同、文件逐字节相同；示例 00–04 的输出不变。
+- **`regulatory.comm_rate_mbps`**：正则提成 `COMM_RATE_ROW`；匹配到的行不是恰好一条就报错（原来取第一条匹配的）。0.4.0 的表里以 “ay_sc EDMG channel 2 @60.48 GHz” 开头的行从 2 条变 3 条，正则仍只匹配原来那一行（MCS14，4620 Mb/s）。新测试钉住那一行的全文，并守着“表的文字只有这一处在读、它的表只被点名读 6 个键”。
+- **顺带记的**：0.4.0 给两条 ay 行的解码器上限加了“站不住”的旁标（按 PER 是 MCS16 / MCS17）；本库借的是另一列的 MCS14，不受影响（推出来的，MCS14 自己没有 PER 曲线——`cairn/comparison-table.md` 空口时间一节）。ROADMAP：等 mmw60_trx 的三条都还没做，原样留着；新记 ×10 本振时钟剖面待重导一条。
+- **fmcw_radar 0.2.46 的补核对**（只动文档，LOG 同日）：动了的 34 种键 33 种在 LO 谱下游，1 种（`parked.dither_bins`，本库不读）出自它那次 polar_tx 重新 pin；它对 A 行写的“其余不动”字面上不成立（相噪底也动了，与它默认配置报的同类量同向同量级）。
+
 ### fmcw_radar 重新 pin 到 `2ccd851`（0.2.46）：表上只有 A 行两条路之差 +0.12 → +0.11 dB 动；Pd 0.9 的需要与距离不动
 - **为什么**：2026-12-24 查三个上游的 main 有没有走到 pin 之后。spec_sources（`852c41c`）只动登记与文档；mmw60_trx（`0ead9c7`，0.4.0）动了本库 vendor 的两个文件，但本库读的 6 个键与 ay_sc 信道 2 那一行逐字没变——这两个都不重新 pin。fmcw_radar 当天合进了 0.2.46：LO 谱整条读环路的连续时间输出（去掉 fref/2 的拼接）；别家的噪声文件上出 chirp 时（A 行：mmw60_trx 的 ×10 本振），发生器的两个量化项从只补到 fref/2 改成补在文件的整条网格上。用户定的重新 pin。预期先单独提交（LOG 的 Q1–Q9）。
 - **做了什么（只换 pin）**：pin 四处；vendored 8 个文件里 7 个代码文件只换第 1 行的 SHA，`examples/expected/00_single_target_rd_map.txt` 正文动 3 行；`vendor_check --strict` 22 verbatim；13 份记录重录（1944 个值过相对 1e-9，没有新键、没有少键）。测试只红一条（`test_table`：两条路之差钉着 0.12），按量到的改成 0.11。示例 00 动 2 行、01 动 1 行、04 动 8 行，02 / 03 逐字节不变。

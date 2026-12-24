@@ -97,16 +97,31 @@ class AirTime:
     loss_upper_mbps: Num | None
 
 
-def comm_rate_mbps() -> Num:
-    """mmw60_trx's comparison table, the ay_sc row on channel 2: the rate at the cap its calibrated chain allows."""
+#: the one row of mmw60_trx's comparison table read here (its section 1b): the ay_sc row on channel 2, whose eighth and
+#: ninth columns are the cap on the calibrated chain and the rate at it.  Since mmw60_trx 0.4.0 the table has three
+#: lines that start with the row's name; the other two do not go on with three numbers and an MCS in the eighth column
+COMM_RATE_ROW = r"ay_sc EDMG channel 2 @60\.48 GHz\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+\S+\s+\S+\s+\S+\s+\S+\s+(MCS\d+)\s+(\d+)\s"
+
+
+def comm_rate_rows() -> list[str]:
+    """Every line of the vendored table that ``COMM_RATE_ROW`` matches: one, or the table is not the one read here."""
     import re
     from .vendor.mmw60 import COMPARISON_TABLE
-    for line in COMPARISON_TABLE.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"ay_sc EDMG channel 2 @60\.48 GHz\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+\S+\s+\S+\s+\S+\s+\S+\s+(MCS\d+)\s+(\d+)\s", line)
-        if m:
-            return Num(float(m.group(2)), "derived", f"mmw60_trx examples/expected/04_comparison_table.txt: ay_sc EDMG channel 2, calibrated cap {m.group(1)}",
-                       "Mb/s", "assumed")
-    raise ValueError("mmw60_trx's comparison table no longer has the ay_sc row in the form read here")
+    return [line for line in COMPARISON_TABLE.read_text(encoding="utf-8").splitlines() if re.match(COMM_RATE_ROW, line)]
+
+
+def comm_rate_mbps() -> Num:
+    """mmw60_trx's comparison table, the ay_sc row on channel 2: the rate at the cap its calibrated chain allows.
+    Exactly one line may match: none, or a second one, is refused rather than read."""
+    import re
+    rows = comm_rate_rows()
+    if not rows:
+        raise ValueError("mmw60_trx's comparison table no longer has the ay_sc row in the form read here")
+    if len(rows) > 1:
+        raise ValueError(f"mmw60_trx's comparison table has {len(rows)} lines in the form of the ay_sc row read here; one is expected")
+    m = re.match(COMM_RATE_ROW, rows[0])
+    return Num(float(m.group(2)), "derived", f"mmw60_trx examples/expected/04_comparison_table.txt: ay_sc EDMG channel 2, calibrated cap {m.group(1)}",
+               "Mb/s", "assumed")
 
 
 def exchange_seconds(s: Setup) -> Num:

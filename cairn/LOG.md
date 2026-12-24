@@ -4,6 +4,37 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-24 · 补核对：fmcw_radar 0.2.46（PR #52，已合并）动了的数逐类指回它的改动——只动文档
+- **pin 的提交**：`2ccd851` 是 0.2.46 的合并提交；它的 main 现在在 `585b01d`，之后 2 个提交只动 `cairn/LOG.md`，本库拷的 8 个文件、`configs/`、`tools/`、`src/` 逐字相同（`git diff --stat`）。按本库的惯例 pin 留在 `2ccd851`。
+- **两个 pin 之间**（`d6ac375..2ccd851`）它自己的代码只动 `lo.py`、`engine/timedomain.py`、`chirp/engine.py`（文档串）、随包的 ADPLL 剖面与导出工具，加上 polar_tx / spec_sources 的 vendor 副本——全是 0.2.46 那一个 PR。13 份记录是同一台机器、同一个工具在两个 pin 上各录一遍，所以记录之间的每一处差都出自那个 PR。
+- **按键分类**（13 份记录里过相对 1e-9 的 1945 个数、14 个字符串，34 种键）：`phase_noise.*`、`floor[]`、`ghosts[]`、`cfar.snr_look_db`、每帧鬼目标、各目标行的 `snr_db`、`cell_others_dbc` / `training_others_dbc`、门限抬升、`pd_scene*`、各种 need / loss、快目标表的 `interference_dbc` / `margin_db`、数帧记录的 `snr_db` / `closed`、13 个 pin 字符串、`lo_source` 的文字——33 种都在 LO 谱下游。`pd_scene_limit` 在吊扇两张表各 1 个点动 1/4096（抽样里一次判决翻了）。
+- **指不回它点名的改动的 1 个**：自家 ADPLL 那份报告的 `phase_noise.parked.dither_bins` 0.0889214 → 0.0889791。它是 `pll.tdc_dither_rms_s() / t_res`，函数在 polar_tx 的副本里——出自 0.2.46 里的 polar_tx 重新 pin，它的 CHANGELOG 没有提，我没有读 polar_tx 里这个函数改了什么。本库不读、不印这个键。
+- **对照它报的**：每 look +0.009（量到 +0.0094）✓；鬼目标 0.416 → 0.418 ✓；示例 00 +0.12 → +0.11 ✓；“Pd 0.9 要 12.03 dB”、按 SNR 的距离逐位不动 ✓。**它对 A 行写“其余不动”，字面上不成立**：A 行报告的 `phase_noise.*` 与相噪底也动了——LO rms −0.05 %（它的默认配置 −0.04 %），相噪底 +0.1 / +0.5 / +5 m −0.245 / −0.059 / −0.0065 dB（它的默认配置 −0.20 / −0.07 / −0.005）。同一类量、同一个方向、同一个量级，A 行上的数它没报；没有超出它报的那一类。目标表（多目标）它的 CHANGELOG 没有提，本库量到的在上一条结果里。
+- **没验证的**：相噪底为什么是往下走（它说“近端的保持因子”），本库没有在它的库里拆开跑；`dither_bins` 那一个。
+
+## 2026-12-24 · 结果：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——只换 pin，指纹 21396 个值逐位相同
+- **做了**（`feat/repin-mmw60-trx-0.4.0`）：7 个 vendored 文件换文件头，其中 2 个换正文（`survey.yaml` 91 → 93 条、`04_comparison_table.txt` 205 → 210 行）；pin 三处（CI、`tests/test_vendor.py`、`vendor/__init__.py`）；`vendor_check --strict` 22 verbatim。
+- **指纹前后对比**（跑出来的）：换 pin 后重录一遍，与库里的记录 `identical: 21396 values`，两个文件 `cmp` 逐字节相同。`tools/fingerprint.json` 没有改。
+- **正则**（跑出来的）：`comm_rate_mbps` 的正则在旧 pin、v0.4.0、main 三处的表上都只匹配一行（MCS14，4620），那一行三处逐字相同；以行名开头的行 2 → 3 条。代码改了一处：正则提成 `regulatory.COMM_RATE_ROW`，匹配到的行不是恰好一条就报错（原来取第一条）。新测试 `test_the_one_row_read_from_mmw60_trxs_table_is_that_row_and_no_other`：钉住那一行的全文、另两条同名开头的行不匹配、两条 / 零条都报错、`COMPARISON_TABLE` 只有 `regulatory.py` 读、它的表只被点名读 6 个键。
+- **解码器上限**（读出来的）：本库的文档、示例输出、代码里没有引用（grep MCS21 / MCS18 / 8085 / 6565 / decoder cap / 解码器上限，零处）。借的 4620 Mb/s 是 “cal cap” 列的 MCS14，不是加了旁标的那一列；“不受影响”是推出来的——MCS14 没有扫 PER 曲线，有的是无噪声 400 包丢 0 与 MCS15（同星座、更快）站得住 +3.09 dB。写进了 `comparison-table.md` 空口时间那一节。
+- **等 mmw60_trx 的几条**（读出来的）：“误差逐包独立”它量了、写在自己的 `cairn/ay.md` 与 LOG，条目的 note 没有——留着；`ay/training.py` 仍拷不出去、L-STF 与 TRN 子字段没建（它的 ROADMAP 第 80、81 行）——留着。新记一条：×10 本振的时钟剖面是 pll_simulator@`d67043e` 的旧导出，它重导后本库“各行同一个本振”的数会动。
+- **tag 之后**：main `0ead9c7` 的 2 个提交动的是 be 各行与 3 条本库不读的条目；那一行、6 个键逐字没变（跑出来的）。没有跟。
+- **预期对账**：Q1–Q7 ✓。Q8：这台机器这一轮慢（指纹录一遍 1844 s、示例 1806 s、整套测试 3053 s，上一轮 1440 / 1333 / 2370 s），代码没有变慢的理由，看 CI。整套 250 条全过（多的 1 条是新测试）；五个示例与期望逐行相同。
+- **break-check**：六处各自红、逐字节恢复——表里加第二条同形的行（新测试红、`vendor_check --strict` DRIFT 1）；那一行改成 MCS15 5005；读取函数不再拒第二条；`table.py` 也去读表的文字；`tests/test_vendor.py` 的 pin 换回 `80cdf70`。
+- **下一步**：PR，等用户定合并。
+
+## 2026-12-24 · 预期：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——写在换 pin、跑任何东西之前
+- **为什么**：用户定的。同日那条“顺带核的”里我写了“没有重新 pin”（本库读的东西没变）；pin 落后而 vendored 文件有改动，这次跟上。fmcw_radar 那一半已在同日的 PR #52 合并，顺序与这次任务写的相反，两个 pin 仍是分开的提交。
+- **开工前读到的**（`git diff 80cdf70..v0.4.0`，tag 是轻量 tag，指 `9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b`）：本库拷的 7 个文件变 2 个。`data/spec/survey.yaml` 91 → 93 条，多 `derived.decoder_cap_per_check` 与 `derived.ay_decoder_cap_per_check`，原有 91 条逐条相同（**更正**：上一条说“1 条改 note”是 tag 之后的提交 `fa892b6` 里的，不在 v0.4.0 里）。`examples/expected/04_comparison_table.txt` 205 → 210 行：版本号行、be 各行多 PER / line / verdict 三列、ay 两行的旁标与说明。另 5 个逐字相同。
+- **Q1（vendor）**：7 个文件头换 SHA，2 个正文换；`vendor_check --strict` 22 verbatim。
+- **Q2（正则）**：`regulatory.comm_rate_mbps` 的正则在 pin、tag、main 三处都只匹配第 33 行（MCS14，4620），那一行逐字相同；以 “ay_sc EDMG channel 2 @60.48 GHz” 开头的行 2 → 3 条（新的第 36 行后面是文字，`[\d.]+` 接不住）。这一条已经跑过（上游三处的文本上），不是预期。
+- **Q3（谁在读）**：`COMPARISON_TABLE` 只有 `comm_rate_mbps` 读；`SURVEY` 经 `sources.mmw60()` 合进表，代码只按键读 6 个键（三处逐条相同），没有按条数或遍历读它的地方；新的两个键与另两张表不撞名（撞名 `merge_tables` 会报错）。
+- **Q4（数）**：只换 pin，**指纹 21396 个值逐位相同**；示例 00–04 的输出逐字节不变；测试只需要改 `tests/test_vendor.py` 的 PINS。有一个值动就停下来报告，不改结论页。
+- **Q5（解码器上限）**：本库的文档、示例输出、代码里没有引用 mmw60_trx 的解码器上限（MCS21 / MCS18）。本库借的 4620 Mb/s 是那一行 “cal cap” 列的 MCS14（按 EDMG 发射 EVM 限值起算的上限，不是解码器上限那一列）；0.4.0 的示例 18 B 部分里 MCS14 无噪声 400 包丢 0，但**没有给它扫 PER 曲线**（只扫了 MCS18 / 16 / 15），所以“低于 MCS16、不受影响”是由 MCS15（同星座、码率更高，扫了、站得住 +3.09 dB）推出来的。
+- **Q6（等 mmw60_trx 的几条）**：“误差逐包独立”它量了（3000 包，相关系数 ±0.03 以内）、写进了自己的 `cairn/ay.md` 与 LOG，**条目的 note 里没有**；`ay/training.py` 仍拷不出去；L-STF 与 TRN 子字段没建。三条都原样留着。
+- **Q7（tag 之后）**：main `0ead9c7` 多 2 个提交，动的是 be 各行与 3 条本库不读的条目；不跟。
+- **Q8**：时间不变；CI 的 fingerprint 作业上一轮 48.1 min（上限 60）。
+
 ## 2026-12-24 · 结果：fmcw_radar 重新 pin 到 2ccd851（0.2.46）——表上只有 A 行两条路之差 +0.12 → +0.11 dB 动；Pd 0.9 的需要与距离逐位不变
 - **做了**（`feat/repin-fmcw-radar-0.2.46`；只换 pin）：pin 四处，8 个 vendored 文件（正文只有示例 00 的期望输出动 3 行），13 份记录重录；测试红一条（`test_table`：0.12 → 0.11）；示例 00 / 01 / 04 动 2 / 1 / 8 行，02 / 03 逐字节不变。
 - **A 行的报告**：每 look SNR（含相噪底）42.824908 → **42.834309 dB**（+0.0094）；每帧鬼目标 0.415962 → 0.418023；LO rms 0.273038 → 0.272903 rad；目标处相噪底 −81.752 → −81.812 dBc。`cfar.snr_pd90_db` 12.032926266245724、`snr_limited_range_m` 28.640082286717846 **逐位不变**。示例 00 末行 42.92 对 42.82 dB，差 **+0.11**（原 +0.12）。
