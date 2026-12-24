@@ -73,7 +73,12 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``d6ac375d932f42b7ea3ef9d69bb1b3675a71b262`` (0.2.45;
+* ``fmcw_radar/`` -- fmcw_radar @ ``2ccd85189ae1254c8c59c8f6c5fd5025b4765921`` (0.2.46:
+  its LO spectrum is the loop's continuous-time output at every offset, and on
+  a foreign noise file -- row A's case, mmw60_trx's x10 LO -- the chirp
+  generator's two quantisation terms are added over the file's whole grid, not
+  up to half the reference rate; none of the seven modules copied here changes,
+  the reports and its example 00 do.  0.2.45,
   jcas60#49: since 0.2.44 the CA-CFAR's detection probability is the decision
   form itself -- ``processing/cfarstats.py`` gains ``CfarForm`` and
   ``cfar_form_2d``, ``cfar_statistics_2d`` returns nine ``form_*`` keys beside the
