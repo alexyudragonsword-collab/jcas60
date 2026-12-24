@@ -25,6 +25,11 @@ def _flat(grid):
     return [x for line in grid for x in line]
 
 
+def _numbers(stats: dict) -> dict:
+    """A row's CFAR statistics without the decision form made beside them (an object, made anew each time)."""
+    return {k: v for k, v in stats.items() if k != "form"}
+
+
 # ----------------------------------------------------------------------------- one reading for both rows
 def test_on_a_cell_the_sums_give_back_section_9s_figures_for_both_rows(ctx):
     """The grid not slid, the phases turning together: section 9's closed form (another function: the target's cell
@@ -35,7 +40,7 @@ def test_on_a_cell_the_sums_give_back_section_9s_figures_for_both_rows(ctx):
             there = nine[d_m][row]["target"]["more_db"]
             assert e[row]["on_a_cell_db"] == pytest.approx(there, abs=0.02), (d_m, row)
     assert ctx["row"]["B"][IC.TOGETHER]["on_a_cell"]["more_db"] == pytest.approx(8.76, abs=0.01)
-    assert ctx["row"]["A"][IC.TOGETHER]["on_a_cell"]["more_db"] == pytest.approx(4.47, abs=0.01)
+    assert ctx["row"]["A"][IC.TOGETHER]["on_a_cell"]["more_db"] == pytest.approx(4.68, abs=0.01)       # 4.47 by the first-order sums
 
 
 def test_row_a_over_its_cell_is_section_11s_table(ctx):
@@ -53,8 +58,12 @@ def test_both_rows_are_read_by_the_same_function_on_their_own_maps(ctx):
     s, pfa = ctx["s"], T.row_a()["pfa"].value
     (nb, gb, stb, guard_b, train_b, _), (na, ga, sta, guard_a, train_a, as_map) = IC.maps(s, pfa)
     assert (nb, na) == ("B", "A") and gb.name != ga.name
-    assert stb == B.cfar_statistics(s, pfa) and (guard_b, train_b) == (int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]))
-    assert (sta, guard_a, train_a) == body.cfar_a(pfa)
+    assert _numbers(stb) == _numbers(B.cfar_statistics(s, pfa)) and (guard_b, train_b) == (int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]))
+    again, guard, train = body.cfar_a(pfa)
+    assert _numbers(sta) == _numbers(again) and (guard_a, train_a) == (guard, train)
+    for st in (stb, sta):                                                       # each row's decision form is made of its own statistics' arguments
+        assert st["form"].alpha == st["threshold_factor"] and st["form"].rank == st["form_rank"]
+    assert (gb.turn_per_cell, ga.turn_per_cell) == (pytest.approx(math.pi), pytest.approx(math.pi * 999 / 4000))
     pts = IC.wall_paths(s, ctx["b"]["aside_m"])
     assert [p.name for p in pts] == [multipath.NAMES[i] for i in IC.ORDER] and pts[0].name == multipath.NAMES[multipath.DIRECT]
     moved = as_map(pts)
@@ -80,18 +89,19 @@ def test_row_b_is_reached_everywhere_and_its_figure_moves_with_the_place(ctx):
 
 
 def test_anywhere_in_its_cell_the_wider_band_buys_under_a_db_beside_the_wall(ctx):
-    """The figure this section is for.  On a cell row A needs 4.3 dB less than row B; the places taken as one, the
-    two rows are within half a dB, and which needs less turns with how finely the cell is stepped."""
+    """The figure this section is for.  On a cell row A needs 4.1 dB less than row B; the places taken as one, the
+    two rows are within half a dB, and which needs less turns with how finely the cell is stepped.  (By the
+    first-order sums this section went through before: 4.29 dB on a cell, -0.14 / +0.46 at 16 / 64 places.)"""
     rb, ra = ctx["row"]["B"], ctx["row"]["A"]
-    assert rb[IC.TOGETHER]["on_a_cell"]["more_db"] - ra[IC.TOGETHER]["on_a_cell"]["more_db"] == pytest.approx(4.29, abs=0.03)
+    assert rb[IC.TOGETHER]["on_a_cell"]["more_db"] - ra[IC.TOGETHER]["on_a_cell"]["more_db"] == pytest.approx(4.07, abs=0.03)
     coarse = rb[IC.TOGETHER]["any"]["more_db"] - ra[IC.TOGETHER]["any"]["more_db"]
     fine = rb["finer"]["any"]["more_db"] - ra["finer"]["any"]["more_db"]
-    assert coarse == pytest.approx(-0.14, abs=0.03) and fine == pytest.approx(0.46, abs=0.03)
-    assert rb[IC.TOGETHER]["any"]["more_db"] == pytest.approx(5.80, abs=0.03) and ra[IC.TOGETHER]["any"]["more_db"] == pytest.approx(5.94, abs=0.03)
+    assert coarse == pytest.approx(-0.36, abs=0.03) and fine == pytest.approx(0.24, abs=0.03)
+    assert rb[IC.TOGETHER]["any"]["more_db"] == pytest.approx(5.80, abs=0.03) and ra[IC.TOGETHER]["any"]["more_db"] == pytest.approx(6.15, abs=0.03)
     assert (rb["finer"]["places"], rb["places"]) == (int(IC.cfg("finer_steps")) ** 2, len(rb["along"]) ** 2)
-    # against the table's criterion (the lone target on a cell) row A keeps 0.7-1.2 dB: the lone target's own loss off its cell
-    assert rb[IC.TOGETHER]["total_db"] - ra[IC.TOGETHER]["total_db"] == pytest.approx(0.73, abs=0.03)
-    assert rb["finer"]["total_db"] - ra["finer"]["total_db"] == pytest.approx(1.23, abs=0.03)
+    # against the table's criterion (the lone target on a cell) row A keeps 0.5-1.0 dB: the lone target's own loss off its cell
+    assert rb[IC.TOGETHER]["total_db"] - ra[IC.TOGETHER]["total_db"] == pytest.approx(0.52, abs=0.03)
+    assert rb["finer"]["total_db"] - ra["finer"]["total_db"] == pytest.approx(1.01, abs=0.03)
     assert rb[IC.TOGETHER]["total_db"] == pytest.approx(rb[IC.TOGETHER]["straddle_db"] + rb[IC.TOGETHER]["any"]["more_db"], abs=1e-9)
 
 
@@ -100,7 +110,7 @@ def test_each_phase_its_own_row_a_is_far_worse_off_than_row_b(ctx):
     paths in the training cells at most places, row B's do not."""
     rb, ra = ctx["row"]["B"][IC.OWN], ctx["row"]["A"][IC.OWN]
     assert rb["never"] == 0 and ra["never"] == 7
-    assert rb["any"]["more_db"] == pytest.approx(3.28, abs=0.05) and ra["any"]["more_db"] == pytest.approx(15.50, abs=0.1)
+    assert rb["any"]["more_db"] == pytest.approx(3.28, abs=0.05) and ra["any"]["more_db"] == pytest.approx(15.75, abs=0.1)
     assert ra["any"]["limit"] < 0.92 < 0.999 < rb["any"]["limit"]
     assert min(_flat(rb["more_db"])) < 0.0                                      # a straddling target the image helps over the threshold
 
@@ -116,9 +126,10 @@ def test_a_lone_target_off_its_cell_costs_row_b_more_than_row_a(ctx):
 
 
 def test_the_walls_distance(ctx):
-    """Where the band is worth something: the wall 0.3 m aside (1.8 dB); from 0.75 m on neither row pays 1.2 dB."""
+    """Where the band is worth something: the wall 0.3 m aside (1.6 dB; 1.79 by the first-order sums); from 0.75 m on
+    neither row pays 1.2 dB."""
     e = ctx["aside"]
-    assert e[0.3]["b"]["any_db"] - e[0.3]["a"]["any_db"] == pytest.approx(1.79, abs=0.05) and min(e[0.3]["b"]["any_db"], e[0.3]["a"]["any_db"]) > 11.0
+    assert e[0.3]["b"]["any_db"] - e[0.3]["a"]["any_db"] == pytest.approx(1.62, abs=0.05) and min(e[0.3]["b"]["any_db"], e[0.3]["a"]["any_db"]) > 11.0
     assert e[0.75]["b"]["any_db"] == pytest.approx(1.17, abs=0.05) and e[0.75]["b"]["span_db"][1] > 7.0 > 1.1 > e[0.75]["a"]["span_db"][1]
     for d_m in (1.0, 1.5, 3.0):
         assert max(e[d_m]["b"]["any_db"], e[d_m]["a"]["any_db"]) < 0.2 and e[d_m]["b"]["never"] == e[d_m]["a"]["never"] == 0
@@ -181,29 +192,29 @@ def test_law4_row_a_has_its_second_road_and_the_two_are_within_half_a_db(ctx):
     assert len(never) == 1 and runs[1]["rows"][-1]["counted"][never[0]] < s.pd.value - 0.03
 
 
-def test_law4_row_as_lone_target_counts_above_its_reports_closed_form(ctx):
-    """What the second road found on row A: at the level the closed form gives for Pd 0.9 the count has 0.92, at every
-    place of the cell alike -- Pd 0.9 is reached 0.2 dB lower.  Row B's count sits on its sums.  The closed form is this
-    library's sums: the first-order form, which was the report's too until fmcw_radar 0.2.44 (hence the test's name).
-    The report's form since is the CFAR's decision itself, and on the same statistics asks 0.21 dB less: what the
-    count found."""
+def test_law4_row_as_lone_target_counts_on_its_sums_now_that_they_are_the_decision(ctx):
+    """What the second road found on row A while its sums were the first-order form (the report's too, until
+    fmcw_radar 0.2.44): at the level they gave for Pd 0.9 the count had 0.919, at every place of the cell alike, and
+    reached Pd 0.9 0.20 dB lower.  The sums are the CFAR's decision itself now, as the report's form is, and ask
+    0.21 dB less on the same statistics: the count is on them (0.9026 at their level, 1.2 sigma; 0.02 dB), as row
+    B's always was."""
     a, b = (next(c for c in ctx["row"][r]["counted"] if c["label"] == "alone") for r in ("A", "B"))
     qa, qb = a["rows"][0], b["rows"][0]
-    assert qa["any_closed"] == pytest.approx(0.9, abs=1e-6) and qa["any_counted"] - qa["any_closed"] == pytest.approx(0.019, abs=0.007)
-    assert qa["any_counted"] - qa["any_closed"] > 5.0 * qa["any_sigma"] and abs(qb["any_counted"] - qb["any_closed"]) < 2.0 * qb["any_sigma"]
-    assert np.mean(np.array(qa["counted"]) > np.array(qa["closed"])) > 0.9                  # not one place's doing
-    assert a["need"]["counted_db"] - a["need"]["closed_db"] == pytest.approx(-0.19, abs=0.06)
+    assert qa["any_closed"] == pytest.approx(0.9, abs=1e-6) and qa["any_counted"] - qa["any_closed"] == pytest.approx(0.0026, abs=0.001)
+    assert abs(qa["any_counted"] - qa["any_closed"]) < 2.0 * qa["any_sigma"] and abs(qb["any_counted"] - qb["any_closed"]) < 2.0 * qb["any_sigma"]
+    assert 0.3 < np.mean(np.array(qa["counted"]) > np.array(qa["closed"])) < 0.7            # as many places over as under (it was every place over)
+    assert a["need"]["counted_db"] - a["need"]["closed_db"] == pytest.approx(-0.02, abs=0.03)
     fa = ctx["row"]["A"]["finer"]
-    assert fa["counted_alone"]["counted_db"] - fa["any"]["alone_db"] == pytest.approx(-0.19, abs=0.06)
-    forms = ctx["b"]["forms"]
+    assert fa["counted_alone"]["counted_db"] - fa["any"]["alone_db"] == pytest.approx(-0.01, abs=0.03)
+    forms = ctx["b"]["forms"]                                                               # the two forms on a cell, kept in the section: what the sums asked before
     assert forms["report_db"] == A.get("cfar.snr_pd90_db") and forms["report_db"] - forms["first_order_db"] == pytest.approx(-0.21, abs=0.01)
-    assert abs((a["need"]["counted_db"] - a["need"]["closed_db"]) - (forms["report_db"] - forms["first_order_db"])) < 0.06
+    assert ctx["row"]["A"][IC.TOGETHER]["on_a_cell"]["alone_db"] - forms["report_db"] == pytest.approx(0.02, abs=0.01)      # the target's walk in the frame, as the map has it
 
 
 def _plain_tone(guard: int, train: int, maps: int, first_order: bool = False) -> tuple:
     """Nothing of this library's maps: a tone on a cell in the chirps' samples, through row A's two transforms and the
     CA-CFAR, at the SNR a closed form says Pd 0.9 needs -- fmcw_radar's (the CFAR's decision itself since 0.2.44), or
-    with ``first_order`` the form it replaced, which this library's sums still are.  -> (counted Pd, trials, the tone's
+    with ``first_order`` the form it replaced, which this library's sums were too.  -> (counted Pd, trials, the tone's
     share in the training cells' mean, the SNR)."""
     from scipy.optimize import brentq
 
@@ -232,8 +243,8 @@ def _plain_tone(guard: int, train: int, maps: int, first_order: bool = False) ->
 
 def test_law4_why_row_as_count_is_above_the_closed_form_the_main_lobe_in_the_training_cells():
     """The cause, on a road that has nothing of this library's maps in it.  With row A's guard (half a range cell) the
-    tone's own main lobe lies in the training cells.  The first-order form -- this library's sums, and fmcw_radar's
-    closed form until 0.2.44 -- takes that as a steady rise of the threshold: at the SNR it says Pd 0.9 needs the count
+    tone's own main lobe lies in the training cells.  The first-order form -- fmcw_radar's closed form until 0.2.44,
+    and this library's sums until they took the decision's form too -- takes that as a steady rise of the threshold: at the SNR it says Pd 0.9 needs the count
     is 0.018 over.  fmcw_radar's form since is the CFAR's decision itself, which has the beat of the training cells'
     noise against the tone's skirt there: it asks 0.21 dB less and the count is on 0.9 (0.898).  With the guard two
     range cells wide the main lobe is out of the training cells, and the count is on 0.9."""
@@ -250,7 +261,10 @@ def test_law4_why_row_as_count_is_above_the_closed_form_the_main_lobe_in_the_tra
 def test_law4_the_noise_and_the_points_go_through_one_transform(ctx):
     """Row A's noise maps are taken about the chirp's middle, as its pulse is.  Taken about the first sample instead
     (the same powers, the neighbouring cells' noise hanging together in other phases than the target's skirt has) the
-    lone target counts 0.015 under the sums instead of 0.019 over them: the mistake this count was first made with."""
+    lone target counts 0.038 under the sums (ten sigma) where it is on them (-0.003): the mistake this count was first
+    made with.  The sums are the CFAR's decision itself, which reads the field's phases from cell to cell: a count on
+    another transform than the points' is told apart at once.  (By the first-order sums it was 0.015 under against
+    0.019 over.)"""
     s, pfa = ctx["s"], T.row_a()["pfa"].value
     _, grid, stats, guard, train, as_map = IC.maps(s, pfa)[1]
     pts = as_map(IC.wall_paths(s, ctx["b"]["aside_m"]))[:1]
@@ -260,24 +274,24 @@ def test_law4_the_noise_and_the_points_go_through_one_transform(ctx):
     for middle in (about, None):
         q = IC.second_road(grid, stats, guard, train, pfa, (w, n_fft, 20, middle), pts, sw, IC.at_the_need(sw, 1, alone=True)[:1], s.pd.value, (9,))[0]["rows"][0]
         got.append(q["any_counted"] - q["any_closed"])
-    assert got[0] == pytest.approx(0.02, abs=0.01) and got[1] == pytest.approx(-0.015, abs=0.01)
+    assert got[0] == pytest.approx(0.0, abs=0.01) and got[1] == pytest.approx(-0.038, abs=0.01)
 
 
 def test_law4_every_wall_distance_is_counted_on_both_rows(ctx):
     """The table by wall distance had the count on row B at 0.5 m only.  Now each entry is counted at the level its
     sums give: what the wall costs by the count is within 0.6 dB of the sums on both rows (row B within 3 sigma), and
-    the figure the conclusion page has for 0.3 m -- row A 1.8 dB less -- is there on both roads."""
+    the figure for 0.3 m -- row A 1.6 dB less by the sums, 1.8 by the count -- is there on both roads."""
     e = ctx["aside"]
     for d_m, entry in e.items():
         for row in ("b", "a"):
             c = entry[row]["counted"]
             assert c is not None and c["trials"] > 2000, (d_m, row)
             assert abs(c["more_db"] - entry[row]["any_db"]) < 0.6, (d_m, row)
-            if row == "b":                                                     # row B's count sits on its sums; row A's is 0.46 dB over them at 0.5 m and at 0.3 m
+            if row == "b":                                                     # row B's count sits on its sums; row A's is 0.28 dB over them at 0.5 m and 0.32 at 0.3 m (this seed: the tool's are on them)
                 assert abs(c["more_db"] - entry[row]["any_db"]) < max(3.0 * c["more_sigma_db"], 0.15), d_m
     near = e[0.3]
     assert near["b"]["counted"]["more_db"] - near["a"]["counted"]["more_db"] == pytest.approx(1.84, abs=0.9)
-    assert near["b"]["any_db"] - near["a"]["any_db"] == pytest.approx(1.79, abs=0.05)
+    assert near["b"]["any_db"] - near["a"]["any_db"] == pytest.approx(1.62, abs=0.05)
     assert e[ctx["b"]["aside_m"]]["a"]["counted"] == ctx["row"]["A"]["counted_more"][IC.TOGETHER]
 
 
@@ -328,14 +342,14 @@ def test_the_steps_tool_gives_the_sections_own_figures_at_the_sections_steps(ctx
         assert (r["more_db"], r["alone_db"], r["never"], r["span_db"], r["straddle_db"]) == (q["any"]["more_db"], q["any"]["alone_db"], q["never"], q["span_db"], q["straddle_db"])
         c, m = r["counted"], ctx["row"][r["row"]]["counted_more"][IC.TOGETHER]
         assert c["inside"] and c["trials_a_place"][0] > 1000
-        assert abs(c["more_db"] - r["more_db"]) < 2.0 * c["more_sigma_db"]       # another seed's count is on the sums (5.74 on 5.80, 6.01 on 5.94) ...
+        assert abs(c["more_db"] - r["more_db"]) < 2.0 * c["more_sigma_db"]       # another seed's count is on the sums (5.75 on 5.79, 6.03 on 6.15) ...
         assert abs(c["pd_at_the_sums_level"] - ctx["b"]["pd"]) < 0.003
         assert c["more_db"] == c["with_db"] - c["alone_db"]                      # the count's cost is against the count's own lone target, not the sums'
         assert c["more_db"] < m["more_db"] + 0.5 * m["more_sigma_db"]            # ... and the section's own seed is the high one of the two on both rows
-    high = ctx["row"]["A"]["counted_more"][IC.TOGETHER]                         # row A's +6.40 +-0.09 in the section: its seed, ten others give 6.11 (one seed's spread 0.07)
+    high = ctx["row"]["A"]["counted_more"][IC.TOGETHER]                         # row A's +6.43 +-0.09 in the section: its seed, the tool's two give 6.03 and 6.15
     assert high["more_db"] - got[1]["counted"]["more_db"] > 3.0 * math.hypot(high["more_sigma_db"], got[1]["counted"]["more_sigma_db"])
-    lone = [r["alone_db"] - r["counted"]["alone_db"] for r in got]              # row A's lone target counts 0.1-0.3 dB below its sums (the report's first-order form, conclusion 8); row B's is on them
-    assert abs(lone[0]) < 0.05 and 0.1 < lone[1] < 0.3
+    lone = [r["alone_db"] - r["counted"]["alone_db"] for r in got]              # both rows' lone target counts on its sums (row A's counted 0.1-0.3 dB below them while they were the first-order form)
+    assert abs(lone[0]) < 0.05 and abs(lone[1]) < 0.05
     other = tool.figures(ctx["b"]["aside_m"], len(ctx["row"]["B"]["along"]), count=True, tag=101)
     assert other[1]["more_db"] == got[1]["more_db"] and other[1]["counted"]["more_db"] != got[1]["counted"]["more_db"]   # the tag moves the count and nothing else
     assert abs(other[1]["counted"]["more_db"] - got[1]["counted"]["more_db"]) < 0.3 and high["more_db"] > other[1]["counted"]["more_db"] + 0.2

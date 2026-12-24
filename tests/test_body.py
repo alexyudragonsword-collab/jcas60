@@ -12,6 +12,7 @@ from jcas60 import fmcw_row as A
 from jcas60 import sources as S
 from jcas60 import table as T
 from jcas60.physconst import C0, undb
+from jcas60.vendor.fmcw_radar.processing import cfarstats as _cfarstats
 
 
 @pytest.fixture(scope="module")
@@ -128,24 +129,67 @@ def test_the_strongest_cell_against_one_point(ctx):
 
 
 # ----------------------------------------------------------------------------- detection: two roads (law 4)
-def test_cfar_pd_cells_is_the_steady_level_formula_with_the_cell_given(ctx):
-    st = B.cfar_statistics(ctx["s"], ctx["pfa"].value)
-    for snr_db, ring in ((8.0, 0.0), (12.0, 0.3), (17.0, 1.0)):
-        x = undb(snr_db)
-        assert B.cfar_pd_cells(x, st, st["tone_leak"] * x + ring)[0] == pytest.approx(B.cfar_pd_on_a_steady_level(snr_db, st, 0.0, ring), abs=1e-12)
-    assert B.cfar_pd_cells([0.0], st, 0.0)[0] == pytest.approx(st["pfa_cell"], rel=0.02)
+def _tone(st: dict) -> np.ndarray:
+    return np.array([st["form_tone_cell"], st["form_tone_k1"], st["form_tone_k2"], st["form_tone_k3"]])
 
 
-def test_the_one_point_by_the_same_sums_needs_what_the_table_says(ctx):
-    """The person's detection is measured against one point put through the same sums; that point's need is the
-    table's on row B.  On row A (its own skirts in its training cells being the report's tone leak) it is what the
-    report asked until fmcw_radar 0.2.44, 12.24 dB: the sums are that first-order form still, and the report's figure
-    -- the CFAR's decision itself since -- is 12.03, 0.21 dB less.  What the person costs is taken over this point by
-    the same sums, so the form's own offset is on both sides of that difference."""
+def _point_on_a_cell(grid, s) -> body.Placed:
+    """A point at rest on a cell of the row's map (range: a whole number of CFAR cells; Doppler: row zero)."""
+    cell = round(B.geometry(s, "monostatic").delay_s * grid.cells_per_s * grid.pad)
+    return body.Placed("point", cell / grid.pad / grid.cells_per_s, 0.0, 1.0)
+
+
+def test_cfar_pd_fields_is_the_vendored_decision_with_the_field_given(ctx):
+    """``budget.cfar_pd_fields`` is fmcw_radar's ``CfarForm.pd``: handed the four numbers the statistics carry for a
+    tone on a cell it is ``cfar_pd`` to the bit, on either row's map; every echo raised together is ``scale``."""
+    st_a, _, _ = body.cfar_a(ctx["pfa"].value)
+    for st in (B.cfar_statistics(ctx["s"], ctx["pfa"].value), st_a):
+        for snr_db in (8.0, 12.0, 17.0):
+            assert B.cfar_pd_fields(undb(snr_db) * _tone(st), st)[0] == float(_cfarstats.cfar_pd(snr_db, st)[0])
+            assert B.cfar_pd_fields(_tone(st), st, undb(snr_db))[0] == pytest.approx(float(_cfarstats.cfar_pd(snr_db, st)[0]), abs=1e-13)
+        assert st["form"].alpha == st["threshold_factor"] and st["form"].n_looks == 1          # made of the statistics' own arguments
+
+
+def test_a_point_on_a_cell_is_read_by_the_form_as_the_statistics_tone(ctx):
+    """What :class:`body.Cells` hands the decision form is this library's own map: a point at rest on a cell gives the
+    four numbers fmcw_radar's statistics carry for a tone there (row A, the same window and padding: to 1e-4; row B,
+    whose statistics read the tone off the noise's weights and not the signal's: its cell to 1e-5, the rest of the
+    same size), and on row A's padded cells its field lies in the space the map's noise spans.  Without the turn from
+    cell to cell along range it does not -- 0.15 of its norm outside -- and the numbers are others."""
+    s = ctx["s"]
+    st_a, guard, train = body.cfar_a(ctx["pfa"].value)
+    rows = (("B", body.grid_ay(s), B.cfar_statistics(s, ctx["pfa"].value), int(s.sim["cfar_guard"]), int(s.sim["cfar_train"])), ("A", body.grid_a(), st_a, guard, train))
+    for name, grid, st, gd, tr in rows:
+        cells, h = body.Cells(grid, st, gd, tr), gd + tr
+        p = _point_on_a_cell(grid, s)
+        r0, c0 = body.where(grid, p)
+        amp = body.responses(grid, [p], r0 + np.arange(-h, h + 1), c0 + np.arange(-h, h + 1) / grid.pad)[0]
+        field = cells.patch(amp, h, h)
+        assert abs(field[0]) == pytest.approx(1.0, abs=1e-12) and field.shape == (1 + int(st["n_train"]),)
+        got = cells.coords(field)
+        if name == "A":
+            assert got == pytest.approx(_tone(st), rel=1e-4)                                # 6.1e-5 at most: the map's pulse against the window's own transform
+            assert st["form"].outside(field) < 1e-5 and st["form"].rank < field.size       # padded: fewer directions than cells
+            plain = np.concatenate([[amp[h, h]], amp[cells.mask]])                          # the same values, not turned
+            assert st["form"].outside(plain) > 0.1 and st["form"].coords(plain)[1] > 10.0 * got[1]
+            assert grid.turn_per_cell == pytest.approx(math.pi * 999 / 4000)               # about the middle of the chirp's 1000 samples, 4 cells a range cell
+        else:
+            assert got[0] == pytest.approx(_tone(st)[0], rel=1e-5) and got[1:] == pytest.approx(_tone(st)[1:], rel=0.2)
+            assert st["form"].rank == field.size and grid.turn_per_cell == pytest.approx(math.pi)       # the spectrum's middle is the weights' middle sample
+        assert bool(cells.over(field)) and not bool(cells.over(np.ones(field.size)))        # no noise: a point is over its threshold, a flat field is not
+    with pytest.raises(ValueError, match="training cells are not all among the cells"):
+        cells.patch(amp, 0, h)
+    assert cells.patch(np.roll(amp, 3, axis=0), (h + 3) % amp.shape[0], h, around=True)[0] == field[0]
+
+
+def test_the_one_point_by_the_same_form_needs_what_the_table_says(ctx):
+    """The person's detection is measured against one point put through the same form; that point's need is the
+    table's on row B and the report's on row A (12.03 dB: the CFAR's decision itself; the first-order sums this
+    section went through before asked 12.24 of it)."""
     d = ctx["b"]["instants"][0]
     assert d["detect_b"]["need_one_db"] == pytest.approx(ctx["need"].value, abs=1e-3)
-    assert d["detect_a"]["need_one_db"] == pytest.approx(12.24, abs=5e-3)                      # the report's own figure until 0.2.44 (12.239994), held to 2e-3 then
-    assert d["detect_a"]["need_one_db"] - A.get("cfar.snr_pd90_db") == pytest.approx(0.21, abs=0.01)
+    assert d["detect_a"]["need_one_db"] == pytest.approx(A.get("cfar.snr_pd90_db"), abs=2e-3)
+    assert d["detect_a"]["need_one_db"] == pytest.approx(12.03, abs=5e-3)
     assert ctx["b"]["need_a_report_db"] == A.get("cfar.snr_pd90_db")
     st_a, guard, train = body.cfar_a(ctx["pfa"].value)
     assert (guard, train) == (2, 8) and undb(d["detect_a"]["ring_one_db"]) == pytest.approx(st_a["tone_leak"], rel=0.01)
@@ -183,24 +227,23 @@ def test_the_sensitivity_rows_of_the_tables_own_case_are_the_case(ctx):
     b = ctx["b"]
     for label in (f"subject {b['model']}", f"radar {b['radar_height_m']:g} m up"):
         r = next(x for x in b["sensitivity"] if x["label"] == label)
-        assert r["b"] is b["instants"][0]["detect_b"] and r["a"] is b["instants"][0]["detect_a_grouped"]
+        assert r["b"] is b["instants"][0]["detect_b"] and r["a"] is b["instants"][0]["detect_a"]
     assert len(b["sensitivity"]) == 9
 
 
-def test_row_as_line_takes_every_draw_with_its_own_training_cells(ctx):
-    """Row A has no second road, so its line is the careful closed form: every draw of the phases against its own
-    training cells.  The quicker form -- their mean over all phases -- asks 0.2 to 0.6 dB more on row A, where the
-    training cells hold much of the person; on row B, where they hold little, the two are the same to 0.1 dB (and the
-    count agrees with the quicker one)."""
+def test_every_draw_is_taken_with_its_own_field_on_both_rows(ctx):
+    """One form for both rows: every draw of the phases is a field on the cell and its training cells, and the
+    probability is the decision's at that field.  Row A's line does not move when the draws are handed over in
+    another order, and the two rows' work holds one set of four numbers a draw."""
     s, b = ctx["s"], ctx["b"]
-    for it in b["instants"]:
-        assert 0.2 < it["detect_a_grouped"]["need_db"] - it["detect_a"]["need_db"] < 0.6
-        assert it["detect_a_grouped"]["mean_db"] == it["detect_a"]["mean_db"] and it["detect_a_grouped"]["need_one_db"] == it["detect_a"]["need_one_db"]
     g = B.geometry(s, "monostatic")
     pts = body.points(body.INSTANTS[0])
     placed, turn = body.place(g, pts, b["radar_height_m"]), body.phases(len(pts))
-    careful = body.detection(body.grid_ay(s), B.cfar_statistics(s, ctx["pfa"].value), int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), placed, turn, s.pd.value, per_draw=True)
-    assert careful["need_db"] == pytest.approx(b["instants"][0]["detect_b"]["need_db"], abs=0.1)
+    st_a, guard, train = body.cfar_a(ctx["pfa"].value)
+    d = body.detection(body.grid_a(), st_a, guard, train, placed, turn[::-1], s.pd.value)
+    assert d["_work"]["coords"].shape == (turn.shape[0], 4) and d["_work"]["coords_one"].shape == (4,)
+    assert d["need_db"] == pytest.approx(b["instants"][0]["detect_a"]["need_db"], abs=1e-9)
+    assert "detect_a_grouped" not in b["instants"][0]
 
 
 def test_a_fluctuating_point_asks_about_as_much(ctx):
@@ -226,6 +269,6 @@ def test_the_whole_rcs_at_measured_values(ctx):
 def test_section_8_says_what_has_one_road(ctx):
     text = "\n".join(body.render(ctx["b"]))
     assert "A (4 GHz), closed only" in text and "closed form only; the report on a list of targets is step 5" in text
-    assert "row B, closed form only" in text and "sensitivity (mid-swing; closed form, the training cells' mean over all phases on both rows" in text
-    assert text.count("row A's line takes every draw with its own training cells") == len(body.INSTANTS)
+    assert "row B, closed form only" in text and "sensitivity (mid-swing; closed form, as the lines above have it)" in text
+    assert "go through the CFAR's decision itself with what stands on the cell and its training cells as a field" in text
     assert "every point here is steady" in text

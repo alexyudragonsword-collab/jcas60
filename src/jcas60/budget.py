@@ -287,9 +287,12 @@ def cfar_statistics(s: Setup, pfa: float) -> dict:
     alone leaves them independent of one another; the range window does not, and ``range_cells`` hands the vendored
     function the weights whose transform is their correlation.  (It reads a target's leak into its training cells
     off the same weights, sqrt(RC) W where the signal's are RC W: past the guard both are under the window's
-    sidelobes; ``table.cfar_check`` draws the target with its own.)  Guard and training cells are ``jcas60.sim``'s."""
-    return _cfarstats.cfar_statistics_2d(_window(s), 1, range_cells(s.rolloff.value, s.range_window, s.field.zero_sidelobe_chips)[0], 1,
-                                         int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), pfa)
+    sidelobes; ``table.cfar_check`` draws the target with its own.)  Guard and training cells are ``jcas60.sim``'s.
+
+    ``form``: the same CA-CFAR's decision itself on the same cells (fmcw_radar's ``CfarForm``, made of the same
+    arguments), for what stands on the map beside the noise (``cfar_pd_fields``)."""
+    args = (_window(s), 1, range_cells(s.rolloff.value, s.range_window, s.field.zero_sidelobe_chips)[0], 1, int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), pfa)
+    return {**_cfarstats.cfar_statistics_2d(*args), "form": _cfarstats.cfar_form_2d(*args)}
 
 
 def cfar_snr_required(s: Setup, pfa: Num) -> Num:
@@ -314,7 +317,9 @@ def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ri
     is now the CFAR's decision itself (``CfarForm``), which also has the beat of the training cells' noise against the
     target's leak there.  On the ay rows' map (no padding: ``cut_correlation`` and ``tone_leak`` are under 1e-5) the two
     are the same to 1e-5; on row A's (a guard of half a range cell) this form reads 0.900 where ``cfar_pd`` reads 0.921 and asks
-    0.21 dB more for the table's Pd (cairn/scene.md)."""
+    0.21 dB more for the table's Pd.  It is kept for the one study that knows the training cells' steady level only as
+    a mean power (``studies.sync_cfar``, on the ay rows' map); what stands on a map as a field goes through
+    ``cfar_pd_fields`` (sections 8-12 of example 04, both rows)."""
     alpha, c, c_w, shape = stats["threshold_factor"], stats["cut_correlation"], stats["tone_leak"], stats["n_train_eff"]
     n = 400
     g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)        # equal-probability nodes
@@ -325,18 +330,14 @@ def cfar_pd_on_a_steady_level(snr_db: float, stats: dict, level: float = 0.0, ri
     return float(_ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean())
 
 
-def cfar_pd_cells(cell, stats: dict, ring=0.0, n: int = 400) -> np.ndarray:
-    """``cfar_pd_on_a_steady_level`` for cells whose steady power is given outright (one value each, over a cell's
-    noise), under a threshold whose training cells hold ``ring`` on the mean beside their noise -- everything steady
-    there, the target's own skirts included: nothing is added to it here.  The same tail of the same non-central
-    chi-square, averaged over the training cells' Gamma (at ``n`` equally likely values of it); one probability per
-    cell."""
-    alpha, c, shape = stats["threshold_factor"], stats["cut_correlation"], stats["n_train_eff"]
-    g = _gamma.ppf((np.arange(n) + 0.5) / n, a=shape, scale=1.0 / shape)
-    cell = np.atleast_1d(np.asarray(cell, dtype=float))
-    ring = np.broadcast_to(np.asarray(ring, dtype=float), cell.shape)
-    rhs = (alpha * (ring[:, None] + (1.0 - c) * g[None, :]) + cell[:, None] * alpha * c / (1.0 - alpha * c)) / (1.0 - alpha * c)
-    return _ncx2_sf(2.0 * rhs, 2, np.maximum(2.0 * cell[:, None] / (1.0 - alpha * c) ** 2, 1e-9)).mean(axis=1)
+def cfar_pd_fields(coords, stats: dict, scale: float = 1.0) -> np.ndarray:
+    """The detection probability of a cell under the CA-CFAR ``stats`` describes, with something steady standing on the
+    cell and on its training cells: the CFAR's decision itself (fmcw_radar's ``CfarForm.pd``), not a function of two
+    powers.  ``coords``: the four numbers of the steady complex field on those cells that the decision needs
+    (``CfarForm.coords``; :class:`jcas60.body.Cells` makes them from a map's cells), one set a row -- a carrier phase
+    set, a place; they are quadratic in the field, so ``scale`` is every echo's power raised together, the noise
+    staying.  One probability a row."""
+    return stats["form"].pd(scale * np.atleast_2d(np.asarray(coords, dtype=float)))
 
 
 def pd_at(snr_db: float, pfa: float) -> float:

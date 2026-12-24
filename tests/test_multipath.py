@@ -11,7 +11,7 @@ from jcas60 import budget as B
 from jcas60 import multipath as M
 from jcas60 import sources as S
 from jcas60 import table as T
-from jcas60.physconst import C0, db
+from jcas60.physconst import C0, db, undb
 
 
 @pytest.fixture(scope="module")
@@ -104,18 +104,23 @@ def test_law4_the_cfar_run_on_noise_agrees_with_the_closed_form(ctx):
                 assert abs(q["pd"] - q["pd_closed"]) < 3.0 * sigma + 0.002
 
 
-def test_every_step_of_the_phase_needs_its_own_training_cells(ctx):
-    """With the image in the training cells, cell and threshold move together as the phase turns.  On row A near the
-    wall their mean over the phases instead (the quicker form of step 2) never reaches Pd 0.9; on row B, whose
-    training cells hold nothing of the image there, the two forms are one."""
+def test_every_step_of_the_phase_is_a_field_of_its_own(ctx):
+    """With the image in the cell or its training cells, cell and threshold move together as the phase turns: the
+    probability is the decision's at every step's own field, averaged after.  Averaging the steps' numbers first and
+    deciding once would ask 8.66 dB on row B where the steps ask 20.57, and 13.87 on row A where they ask 16.71 --
+    what the wall costs is its fades, and they are in the steps."""
     s, pfa = ctx["s"], ctx["pfa"]
     placed, turn = _near(s)
-    (gb, stb, guard_b, train_b), (ga, sta, guard_a, train_a) = M._grids(s, pfa)
     near = ctx["b"]["cases"][1]
     assert near["b"]["target"]["threshold_up_db"] < 0.01 < 4.0 < near["a"]["target"]["threshold_up_db"]
-    assert body.detection(gb, stb, guard_b, train_b, placed, turn, s.pd.value, at=M.DIRECT)["need_db"] == pytest.approx(near["b"]["target"]["need_db"], abs=0.01)
-    assert body.detection(ga, sta, guard_a, train_a, placed, turn, s.pd.value, at=M.DIRECT)["need_db"] is None
-    assert near["a"]["target"]["need_db"] == pytest.approx(16.70, abs=0.05)
+    for row, (grid, stats, guard, train), once in zip("ba", M._grids(s, pfa), (8.66, 13.87)):
+        d = body.detection(grid, stats, guard, train, placed, turn, s.pd.value, at=M.DIRECT)
+        assert d["need_db"] == pytest.approx(near[row]["target"]["need_db"], abs=1e-9)
+        coords = d["_work"]["coords"]
+        assert coords.shape == (turn.shape[0], 4)
+        mean = coords.mean(axis=0, keepdims=True)
+        assert B.cfar_pd_fields(mean, stats, undb(once - 0.05))[0] < s.pd.value < B.cfar_pd_fields(mean, stats, undb(once + 0.05))[0]
+        assert d["need_db"] - once > 2.5
 
 
 def test_the_one_phase_is_stepped_evenly_not_drawn(ctx):
@@ -161,8 +166,8 @@ def test_what_4_ghz_buys_near_a_wall(ctx):
     point would be."""
     a, b = (ctx["b"]["cases"][1][k] for k in ("a", "b"))
     assert a["cells"][0] == pytest.approx(1.32, abs=0.01) and a["target"]["swing"]["low_db"] > -5.0
-    assert a["target"]["threshold_up_db"] > 4.0 and a["target"]["more_db"] == pytest.approx(4.46, abs=0.05)
-    assert a["image"]["more_db"] == pytest.approx(-1.24, abs=0.05) and a["strongest"]["strongest_from_torso"] != (0, 0)
+    assert a["target"]["threshold_up_db"] > 4.0 and a["target"]["more_db"] == pytest.approx(4.68, abs=0.05)       # 4.46 by the first-order sums this went through before
+    assert a["image"]["more_db"] == pytest.approx(-1.07, abs=0.05) and a["strongest"]["strongest_from_torso"] != (0, 0)   # -1.24 then
     assert b["target"]["more_db"] - a["target"]["more_db"] > 4.0
     closest = ctx["b"]["by_aside"][0]                                                                       # 0.3 m: row A is fading too
     assert closest["aside_m"] == 0.3 and closest["b"]["image"] is None and closest["b"]["target"]["more_db"] > 13.0 and closest["a"]["target"]["more_db"] > 11.0

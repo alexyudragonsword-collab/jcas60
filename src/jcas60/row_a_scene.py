@@ -225,7 +225,7 @@ def with_the_coupling(s) -> dict:
     person = []
     for name in (str(cfg("body_instant")),):                                            # the instant the table is of; a detection takes 13 s
         placed = body.place(g, body.points(name), float(body.cfg("radar_height_m")))
-        person.append({"instant": name, "rows": [pick(body.detection(grid, stats, guard, train, [f(p) for p in placed], body.phases(len(placed)), pd, per_draw=True)) for _, f in both]})
+        person.append({"instant": name, "rows": [pick(body.detection(grid, stats, guard, train, [f(p) for p in placed], body.phases(len(placed)), pd)) for _, f in both]})
     near = float(multipath.cfg("near_aside_m"))
     paths = multipath.paths(g, s.velocity_mps.value, multipath.Layout(near, near, g.r_tx_m), multipath.wall(), *multipath.exponents())
     wall = {"aside_m": near, "rows": [pick(multipath.on_grid(grid, stats, guard, train, [f(p) for p in paths], multipath.turns(), pd, image=False)["target"]) for _, f in both],
@@ -236,7 +236,7 @@ def with_the_coupling(s) -> dict:
     fan = []
     for _, f in both:
         win = clutter.window(grid, guard, train, f(clutter.target(g, s.velocity_mps.value)), rm, f_)
-        d, one = clutter.draws(win, clutter.Blades(win, g, rm, f_, ex, f), clutter.angles(f_), offsets, 0), clutter.alone(win, stats, pd)
+        d, one = clutter.draws(win, stats, clutter.Blades(win, g, rm, f_, ex, f), clutter.angles(f_), offsets, 0), clutter.alone(win, stats, pd)
         fan.append([{k: q[k] for k in ("offset_db", "more_db", "pd_here")} for q in (clutter.beside(d, o, stats, pd, one, snr) for o in offsets)])
     return {"labels": [label for label, _ in both], "person": person, "wall": wall, "fan": [{"offset_db": a["offset_db"], "rows": [{"more_db": q["more_db"], "pd_here": q["pd_here"]} for q in (a, b)]} for a, b in zip(*fan)],
             "fan_rcs_dbsm": s.rcs_dbsm.value + clutter.fan(s).over_target_db}
@@ -384,13 +384,16 @@ def as_reported(grid: body.Grid, pts: list) -> list:
 def fields(grid: body.Grid, guard: int, train: int, pts: list, which, slide: tuple | None = None, where: list | None = None) -> list:
     """For every point of ``which``: (sources,) and (sources, training cells) complex -- every point's response in that
     point's cell and in its training cells, in the amplitude the point has standing on a cell.  The cell is the
-    strongest of the point's own response on the map's cells (the padding in): the report's rule.
+    strongest of the point's own response on the map's cells (the padding in): the report's rule.  The training
+    cells' values are turned as the row's decision form reads them (:func:`jcas60.body.turned`: their powers are
+    what they were).
 
     ``slide`` (Doppler rows, padded range cells): the grid slid until the first point's place is that far from a cell
     (None: the grid as it is).  ``where``: a list that is handed every point's cell, as (rows, padded cells) from the
     cell the first point's place is counted from."""
     m, pad, h = grid.window.size, grid.pad, guard + train
     mask = _cfarstats.training_mask(guard, train)
+    turned = body.turned(grid, mask)
     at = [body.where(grid, p) for p in pts]
     row0, k0 = (0.0, 0.0) if slide is None else ((at[0][0] - slide[0]) % 1.0, (at[0][1] * pad - slide[1]) % 1.0)
     lo, hi = int(math.floor(min(c for _, c in at) * pad)) - h - 2, int(math.ceil(max(c for _, c in at) * pad)) + h + 2
@@ -403,59 +406,63 @@ def fields(grid: body.Grid, guard: int, train: int, pts: list, which, slide: tup
         if not h <= c < cells.size - h:
             raise ValueError(f"point {i}: its strongest cell is at the edge of the cells looked at")
         patch = amp[:, (r + np.arange(-h, h + 1)) % m][:, :, c - h:c + h + 1] / math.sqrt(pts[i].weight)
-        out.append((patch[:, h, h], patch[:, mask]))
+        out.append((patch[:, h, h], patch[:, mask] * turned[None, :]))
         if where is not None:
             base = (0.0, 0.0) if slide is None else slide                               # the cell the first point is that far from (none: the one nearest it)
             where.append(((r - int(round(at[0][0] - base[0] - row0)) + m // 2) % m - m // 2, c - (int(round(at[0][1] * pad - base[1] - k0)) - lo)))
     return out
 
 
-def sums(f0: np.ndarray, ftr: np.ndarray, i: int, turn: np.ndarray) -> dict:
+def sums(f0: np.ndarray, ftr: np.ndarray, i: int, turn: np.ndarray, stats: dict) -> dict:
     """Point ``i`` among the others at the carrier phases ``turn`` (draws, points): its own cell and its own skirts'
     mean in the training cells; the others' power sums in both; and, draw by draw, the summed field's power in the
-    cell and its mean over the training cells.  All against the point standing on a cell."""
-    return {"own": float(abs(f0[i]) ** 2), "own_ring": float(np.mean(np.abs(ftr[i]) ** 2)),
+    cell, its mean over the training cells, and the four numbers of that field the CA-CFAR's decision needs
+    (``stats["form"]``; ``own_coords``: the point's own field alone).  All against the point standing on a cell."""
+    form = stats["form"]
+    total = turn @ np.column_stack([f0, ftr])                                            # (draws, 1 + training cells)
+    return {"own": float(abs(f0[i]) ** 2), "own_ring": float(np.mean(np.abs(ftr[i]) ** 2)), "own_coords": form.coords(np.concatenate([f0[i:i + 1], ftr[i]])[None, :]),
             "others_cell": float(np.sum(np.abs(np.delete(f0, i)) ** 2)), "others_ring": float(np.sum(np.mean(np.abs(np.delete(ftr, i, axis=0)) ** 2, axis=1))),
-            "cell": np.abs(turn @ f0) ** 2, "ring": np.mean(np.abs(turn @ ftr) ** 2, axis=1)}
+            "cell": np.abs(total[:, 0]) ** 2, "ring": np.mean(np.abs(total[:, 1:]) ** 2, axis=1), "coords": form.coords(total)}
 
 
 def pooled(parts: list) -> dict:
     """Several sets of draws of the same point taken as one (the fan over its angles)."""
-    return {**parts[0], "cell": np.concatenate([q["cell"] for q in parts]), "ring": np.concatenate([q["ring"] for q in parts]),
+    return {**parts[0], **{k: np.concatenate([q[k] for q in parts]) for k in ("cell", "ring", "coords")},
             "others_cell": float(np.mean([q["others_cell"] for q in parts])), "others_ring": float(np.mean([q["others_ring"] for q in parts]))}
 
 
-def _pd(cell: np.ndarray, ring: np.ndarray, stats: dict, level_db: float) -> float:
-    """``budget.cfar_pd_cells`` over the draws, every echo that far over the noise (the training cells' Gamma at as many
-    values as section 10's sums take)."""
-    x = undb(level_db)
-    return float(B.cfar_pd_cells(x * cell, stats, x * ring, int(clutter.cfg("threshold_nodes"))).mean())
+def over(q: dict, stats: dict) -> float:
+    """The ceiling no SNR lifts: the share of the draws at which, with no noise at all, the cell is over its threshold."""
+    return float(np.mean(q["cell"] > stats["threshold_factor"] * q["ring"]))
 
 
-def _level(cell: np.ndarray, ring: np.ndarray, stats: dict, pd: float) -> float | None:
+def _pd(coords: np.ndarray, stats: dict, level_db: float) -> float:
+    """The CA-CFAR's decision over the draws (``budget.cfar_pd_fields``), every echo that far over the noise."""
+    return float(B.cfar_pd_fields(coords, stats, undb(level_db)).mean())
+
+
+def _level(coords: np.ndarray, ceiling: float, stats: dict, pd: float) -> float | None:
     """How far over the noise [dB] a point standing on a cell has to be for ``pd``, every echo rising with it; None when
-    no level gets there (with the noise gone a draw's cell is over its threshold or it is not).  The search climbs in
-    steps from below, as the report's does: the first level that gets there."""
-    if float(np.mean(cell > stats["threshold_factor"] * ring)) < pd:
+    no level gets there (``ceiling``, :func:`over`: with the noise gone a draw's cell is over its threshold or it is
+    not).  The search climbs in steps from below, as the report's does: the first level that gets there."""
+    if ceiling < pd:
         return None
     lo = -20.0
     for hi in (20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0):
-        if _pd(cell, ring, stats, hi) >= pd:
+        if _pd(coords, stats, hi) >= pd:
             break
         lo = hi
     else:
         return None
     for _ in range(30):
         mid = 0.5 * (lo + hi)
-        lo, hi = (mid, hi) if _pd(cell, ring, stats, mid) < pd else (lo, mid)
+        lo, hi = (mid, hi) if _pd(coords, stats, mid) < pd else (lo, mid)
     return 0.5 * (lo + hi)
 
 
 def pd_at(q: dict, stats: dict, snr_db: float, alone: bool = False) -> float:
     """The detection probability with the point's own cell reading ``snr_db`` alone (``alone``: the others left out)."""
-    if alone:
-        return _pd(np.array([q["own"]]), np.array([q["own_ring"]]), stats, snr_db - db(q["own"]))
-    return _pd(q["cell"], q["ring"], stats, snr_db - db(q["own"]))
+    return _pd(q["own_coords"] if alone else q["coords"], stats, snr_db - db(q["own"]))
 
 
 def figures(q: dict, stats: dict, pd: float, needs: bool = True) -> dict:
@@ -463,10 +470,10 @@ def figures(q: dict, stats: dict, pd: float, needs: bool = True) -> dict:
     and among the others; the difference; the ceiling no SNR lifts; the three parts against its standing peak."""
     out = {"grid_loss_db": -db(q["own"]), "own_ring_dbc": db(q["own_ring"]),
            "others_cell_dbc": db(q["others_cell"]) if q["others_cell"] > 0.0 else None, "others_ring_dbc": db(q["others_ring"]) if q["others_ring"] > 0.0 else None,
-           "limit": float(np.mean(q["cell"] > stats["threshold_factor"] * q["ring"])), "alone_db": None, "scene_db": None, "more_db": None}
+           "limit": over(q, stats), "alone_db": None, "scene_db": None, "more_db": None}
     if needs:
-        alone = _level(np.array([q["own"]]), np.array([q["own_ring"]]), stats, pd)
-        scene = _level(q["cell"], q["ring"], stats, pd)
+        alone = _level(q["own_coords"], 1.0, stats, pd)
+        scene = _level(q["coords"], out["limit"], stats, pd)
         out.update(alone_db=alone + db(q["own"]), scene_db=None if scene is None else scene + db(q["own"]), more_db=None if scene is None else scene - alone)
     return out
 
@@ -488,13 +495,13 @@ def cfar_scene(s, name: str, stats: dict, guard: int, train: int) -> dict:
     out = []
     for i, ((f0, ftr), q) in enumerate(zip(fields(grid, guard, train, pts, range(n)), rep)):
         c = q["cfar"]
-        x = sums(f0, ftr, i, any_phase(n, i, int(c["phase_draws"])))
+        x = sums(f0, ftr, i, any_phase(n, i, int(c["phase_draws"])), stats)
         row = {"name": raw[i].name, **figures(x, stats, pd, needs=i == 0), "report": {k: c[k] for k in CFAR}, "grid_loss_report_db": q["grid_loss_db"], "masked_report": bool(q["masked"])}
         if i == 0:
             row["pd_at_reports_alone"] = pd_at(x, stats, c["snr_pd90_alone_db"], alone=True)
             row["pd_at_reports_scene"] = None if c["snr_pd90_scene_db"] is None else pd_at(x, stats, c["snr_pd90_scene_db"])
             row["pd_table"] = pd_at(x, stats, c["snr_db"])
-            more = sums(f0, ftr, i, any_phase(n, i, longer))                            # the same sequence, carried on
+            more = sums(f0, ftr, i, any_phase(n, i, longer), stats)                            # the same sequence, carried on
             row["limit_more_sets"] = figures(more, stats, pd, needs=False)["limit"]
             row["pd_table_more_sets"] = pd_at(more, stats, c["snr_db"])
         out.append(row)
@@ -533,8 +540,8 @@ def ledger_person(s, stats: dict, guard: int, train: int, section: list, c: dict
     return [_step("section 8's figure: over one point of the whole RCS on a cell", more_db=section[0]["more_db"]),
             _step(f"over the torso alone on a cell, which holds {-w:.2f} dB less than the whole RCS", more_db=section[0]["more_db"] + w),
             _step("with the coupling term (the section's closed form run again)", more_db=section[1]["more_db"] + w),
-            _step("this section's sums on that basis: every point of one velocity, the torso on a cell, the section's phase draws", figures(sums(f0, ftr, 0, own), stats, pd)),
-            _step(f"the report's {c['draws']} phase sets in the place of the section's {own.shape[0]} random draws", figures(sums(f0, ftr, 0, any_phase(n, 0, c["draws"])), stats, pd)),
+            _step("this section's sums on that basis: every point of one velocity, the torso on a cell, the section's phase draws", figures(sums(f0, ftr, 0, own, stats), stats, pd)),
+            _step(f"the report's {c['draws']} phase sets in the place of the section's {own.shape[0]} random draws", figures(sums(f0, ftr, 0, any_phase(n, 0, c["draws"]), stats), stats, pd)),
             _step(f"the grid as it is: the torso {off[0]:+.2f} rows and {off[1]:+.2f} padded cells from a cell, read at its strongest cell", first),
             _step("the report", more_db=first["report"]["scene_loss_db"], limit=first["report"]["pd_scene_limit"])]
 
@@ -550,8 +557,8 @@ def ledger_wall(s, stats: dict, guard: int, train: int, section: list, c: dict) 
     first, off = c["points"][0], c["off_a_cell"]
     return [_step("section 9's figure: the target on a cell, the three paths' phases turning together (one phase, taken 1, 0 and 2 times)", more_db=section[0]["more_db"] + db(raw[0].weight)),
             _step("with the coupling term (the section's closed form run again)", more_db=section[1]["more_db"] + db(raw[0].weight)),
-            _step("this section's sums on that basis: the target on a cell, the section's turning phases", figures(sums(f0, ftr, 0, locked), stats, pd)),
-            _step(f"each path's phase its own (the report's {c['draws']} sets): a list of targets does not say the image's phase follows the target's", figures(sums(f0, ftr, 0, any_phase(n, 0, c["draws"])), stats, pd)),
+            _step("this section's sums on that basis: the target on a cell, the section's turning phases", figures(sums(f0, ftr, 0, locked, stats), stats, pd)),
+            _step(f"each path's phase its own (the report's {c['draws']} sets): a list of targets does not say the image's phase follows the target's", figures(sums(f0, ftr, 0, any_phase(n, 0, c["draws"]), stats), stats, pd)),
             _step(f"the grid as it is: the target {off[0]:+.2f} rows and {off[1]:+.2f} padded cells from a cell, read at its strongest cell", first),
             _step("the report", more_db=first["report"]["scene_loss_db"], limit=first["report"]["pd_scene_limit"])]
 
@@ -575,15 +582,15 @@ def ledger_fan(s, stats: dict, guard: int, train: int, section: list, lists: dic
     out = []
     for name, o in (("fan", 0.0), *stronger().items()):
         up = math.sqrt(undb(o))
-        over = [sums(np.concatenate([f0[:1], up * f0[1:]]), np.concatenate([ftr[:1], up * ftr[1:]]), 0, turn) for f0, ftr in parts]
+        each = [sums(np.concatenate([f0[:1], up * f0[1:]]), np.concatenate([ftr[:1], up * ftr[1:]]), 0, turn, stats) for f0, ftr in parts]
         sec = next(q for q in section if q["offset_db"] == o)["rows"]
         c = lists[name]
         first = c["points"][0]
         out.append({"name": name, "offset_db": o, "angles": len(every), "steps": [
             _step("section 10's figure: the target on a cell, the blades turning within the frame, every angle of a turn, its own random phase draws", more_db=sec[0]["more_db"], pd=sec[0]["pd_here"]),
             _step("with the coupling term (the section's closed form run again)", more_db=sec[1]["more_db"], pd=sec[1]["pd_here"]),
-            _step(f"this section's sums: every angle a list of points of one velocity each, {draws} of the report's phase sets at each", figures(pooled(over), stats, pd), pd=pd_at(pooled(over), stats, snr)),
-            _step(f"the one angle the list is of ({at * step:g} deg)", figures(over[at], stats, pd), pd=pd_at(over[at], stats, snr)),
+            _step(f"this section's sums: every angle a list of points of one velocity each, {draws} of the report's phase sets at each", figures(pooled(each), stats, pd), pd=pd_at(pooled(each), stats, snr)),
+            _step(f"the one angle the list is of ({at * step:g} deg)", figures(each[at], stats, pd), pd=pd_at(each[at], stats, snr)),
             _step(f"the grid as it is: the target {c['off_a_cell'][0]:+.2f} rows and {c['off_a_cell'][1]:+.2f} padded cells from a cell, read at its strongest cell", first, pd=first["pd_table"]),
             _step("the report", more_db=first["report"]["scene_loss_db"], pd=first["report"]["pd_scene"], limit=first["report"]["pd_scene_limit"])]})
     return out
@@ -598,7 +605,7 @@ def across(s, name: str, stats: dict, guard: int, train: int, turns: dict) -> di
     out = {"name": name, "slides": slides, "places": len(slides) ** 2}
     grids = {(a, b): fields(grid, guard, train, pts, [0], (a, b))[0] for a in slides for b in slides}
     for label, turn in turns.items():
-        f = {k: figures(sums(f0, ftr, 0, turn), stats, pd) for k, (f0, ftr) in grids.items()}
+        f = {k: figures(sums(f0, ftr, 0, turn, stats), stats, pd) for k, (f0, ftr) in grids.items()}
         got = [q["more_db"] for q in f.values() if q["more_db"] is not None]
         out[label] = {"more_db": [[f[(a, b)]["more_db"] for b in slides] for a in slides], "limit": [[f[(a, b)]["limit"] for b in slides] for a in slides],
                       "span_db": [min(got, default=None), max(got, default=None)], "never": len(f) - len(got), "limit_min": min(q["limit"] for q in f.values()),
@@ -749,8 +756,8 @@ def _render_cfar(b: dict) -> list:
     for c in k["counted"]:
         for q in c["runs"]:
             w(f"    {c['name']:>6s} {'alone' if q['alone'] else 'among the others':>18s} {q['snr_db']:18.2f} dB {q['detections']:5d} / {q['trials']:d} {q['closed']:16.4f} {q['sigmas']:+7.2f} {q['here']:20.4f} {q['sigmas_here']:+7.2f}")
-    w("    (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, and are the first-order form of the detection probability that fmcw_radar's own closed form was "
-      "until 0.2.44: on the lone target they stand where its closed form stood then; a sigma is the spread of such a count about the figure beside it)")
+    w("    (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, on this library's map, through the same form of the detection probability -- the CFAR's decision itself; "
+      "a sigma is the spread of such a count about the figure beside it)")
     return L
 
 
@@ -844,9 +851,8 @@ def render(b: dict, row_b: dict | None = None) -> list:
         w(f"    in the first target's own row the rest of the list moves {', '.join(q['moved_in_first_row']) or 'nothing'}; its Pd reads {q['pd_first'][0]:.4f} and {q['pd_first'][1]:.4f}")
     w("  the report's 'masked' reads the largest value within half a bin: a warning that a stronger point is within a bin or two, not what is left at the target's place, and not a detection")
     first = b["cfar"]["lists"][0]["points"][0]
-    w(f"  the two roads no longer share one form of the detection probability: the report's (since fmcw_radar 0.2.44) is the CFAR's decision itself, this library's sums are still the first-order form the report had before -- "
-      f"the first list's lone target, where the list has it, needs {first['report']['snr_pd90_alone_db']:.2f} dB by the report and {first['alone_db']:.2f} dB here ({first['alone_db'] - first['report']['snr_pd90_alone_db']:+.2f}); "
-      "what a scene costs over the lone target differs by less (the table above)")
+    w(f"  the report and this library's sums share one form of the detection probability, the CFAR's decision itself (fmcw_radar's CfarForm; the fields are each side's own map's) -- "
+      f"the first list's lone target, where the list has it, needs {first['report']['snr_pd90_alone_db']:.2f} dB by the report and {first['alone_db']:.2f} dB here ({first['alone_db'] - first['report']['snr_pd90_alone_db']:+.2f})")
     w("  two roads now for row A's CA-CFAR with a list on the map: the report's closed form and this library's sums on its own map, read the same way; and fmcw_radar's count of frames beside both. "
       "Sections 8-10's own figures for row A are as they were (the target on a cell; 'closed only' there): the ledgers above are how they reach the report's")
     w("  not done: fmcw_radar's time engine on a list (its frame with the LO's phase noise, the leakage and the ADC in; the count above is white noise on the summed frames); the figures at the phases a list gives; "

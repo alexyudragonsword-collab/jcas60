@@ -172,40 +172,57 @@ def test_blades_share_the_fans_echo_whatever_their_number(ctx):
 
 # ----------------------------------------------------------------------------- the cells' sums
 def test_the_training_cells_are_the_cfars(ctx):
-    """``rings`` is the mean the CA-CFAR divides by, and ``body``'s mask."""
-    guard, train = 2, 8
-    power = np.random.default_rng(1).exponential(size=(64, 90))
-    got = K.rings(power, guard, train)
+    """What :class:`body.Cells` gathers about a cell is what the CA-CFAR divides by: the mean of its powers is the
+    CFAR's own threshold over its factor, the Doppler rows going round."""
+    s = ctx["s"]
+    _, _, _, _, _, win, stats, _ = _row_b(s, ctx["pfa"])
+    guard, train = win.guard, win.train
+    assert (guard, train) == (2, 8)
+    cells = body.Cells(win.grid, stats, guard, train)
+    rng = np.random.default_rng(1)
+    field = rng.standard_normal((64, 90)) + 1j * rng.standard_normal((64, 90))
+    power = np.abs(field) ** 2
     thr = _cfar.ca_cfar_2d(power, guard, train, 1e-4)[0] / _cfar.threshold_factor(416, 1e-4, 1)
-    assert np.allclose(got[:, 20:70], thr[:, 20:70], rtol=1e-11)
     mask = _cfarstats.training_mask(guard, train)
-    assert mask.sum() == 416 and got[30, 40] == pytest.approx(body._ring(power, 30, 40, mask), rel=1e-11)
-    assert got[0, 40] == pytest.approx(np.roll(power, 20, axis=0)[10:31, 30:51][mask].mean(), rel=1e-11)      # the Doppler rows go round
+    assert mask.sum() == 416 and cells.mask is not mask and np.array_equal(cells.mask, mask)
+    for i, j in ((30, 40), (0, 40), (63, 25)):
+        got = cells.patch(field, i, j, around=True)
+        assert abs(got[0]) ** 2 == pytest.approx(power[i, j], rel=1e-12)
+        assert np.mean(np.abs(got[1:]) ** 2) == pytest.approx(thr[i, j], rel=1e-11)
+    assert np.mean(np.abs(cells.patch(field, 30, 40)[1:]) ** 2) == pytest.approx(body._ring(power, 30, 40, mask), rel=1e-11)
+    with pytest.raises(ValueError):
+        cells.patch(field, 0, 40)                                                           # not going round: its rows are not all there
 
 
 def test_the_target_alone_is_the_tables(ctx):
-    """With no fan the sums give what the table asks on row B.  On row A they give what the report asked until
-    fmcw_radar 0.2.44 (12.24 dB: the first-order form of the detection probability, which these sums still are); the
-    report's figure is the CFAR's decision itself since and asks 0.21 dB less."""
+    """With no fan the form gives what the table asks on row B and what the report asks on row A (12.03 dB; the
+    first-order sums this section went through before asked 12.24)."""
     b = ctx["b"]
     assert b["b"]["alone"]["need_db"] == pytest.approx(b["need_table_db"], abs=0.005)
-    assert b["a"]["alone"]["need_db"] == pytest.approx(12.24, abs=0.005)                       # held against the report's figure itself until 0.2.44
-    assert b["a"]["alone"]["need_db"] - A.get("cfar.snr_pd90_db") == pytest.approx(0.21, abs=0.01)
+    assert b["a"]["alone"]["need_db"] == pytest.approx(A.get("cfar.snr_pd90_db"), abs=0.005)
+    assert b["a"]["alone"]["need_db"] == pytest.approx(12.03, abs=0.01)
     s = ctx["s"]
     _, _, _, _, _, win, _, _ = _row_b(s, ctx["pfa"])
     assert np.unravel_index(int(np.argmax(np.abs(win.one))), win.one.shape) == (win.i0, win.j0) and 0.998 < win.unit < 1.0      # on its cell; it walks 0.15 cell in the frame
 
 
-def test_fewer_values_of_the_threshold_are_enough(ctx):
-    """The section averages over 32 values of the threshold's Gamma where ``budget`` takes 400: the same to 1e-3."""
+def test_every_draw_carries_its_cell_its_training_mean_and_the_forms_numbers(ctx):
+    """``draws`` hands on, draw by draw, the target's cell, its training cells' mean and the decision's four numbers
+    of the field they are powers of; with the fan weak enough they are the lone target's."""
     s = ctx["s"]
     _, _, f, _, _, win, stats, blades = _row_b(s, ctx["pfa"])
-    d = K.draws(win, blades, K.angles(f, 5), [0.0, 20.0], 0)
-    assert int(K.cfg("threshold_nodes")) == 32
+    d = K.draws(win, stats, blades, K.angles(f, 5), [-200.0, 0.0, 20.0], 0)
+    n = len(K.angles(f, 5)) * int(K.cfg("phase_draws"))
     for o in (0.0, 20.0):
-        cell, ring = d["target"][o]
-        x = undb(ctx["b"]["b"]["alone"]["need_db"])
-        assert K._pd(cell, ring, stats, ctx["b"]["b"]["alone"]["need_db"]) == pytest.approx(float(B.cfar_pd_cells(x * cell, stats, x * ring).mean()), abs=1e-3)
+        cell, ring, coords = d["target"][o]
+        assert cell.shape == ring.shape == (n,) and coords.shape == (n, 4)
+        assert np.allclose(coords[:, 0], cell, rtol=0.05)                                   # row B: a cell's own direction is nearly the cell
+    cell, ring, coords = d["target"][-200.0]
+    lone = K.alone(win, stats, s.pd.value)
+    assert K._pd(coords, stats, lone["need_db"]) == pytest.approx(s.pd.value, abs=1e-9) and np.ptp(cell) < 1e-9
+    seen_cell, seen_ring, seen_coords = d["seen"]
+    assert seen_cell.shape == seen_ring.shape == seen_coords.shape[:2] and seen_coords.shape[2] == 4 and seen_cell.shape[1] == f.blades * f.points
+    assert "threshold_nodes" not in S.raw("jcas60.clutter")                                 # the old sums' count of threshold values went with them
 
 
 # ----------------------------------------------------------------------------- two roads
