@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: alexyudragonsword-collab/mmw60_trx
-          ref: 80cdf70e3de39bab5f6981e6f465602f77a8af23
+          ref: 9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b
           path: _siblings/mmw60_trx
       - name: Checkout fmcw_radar (pinned)
         uses: actions/checkout@v4

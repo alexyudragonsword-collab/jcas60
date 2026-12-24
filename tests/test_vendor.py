@@ -9,7 +9,7 @@ import pytest
 import vendor_check as V
 
 REPO = Path(__file__).resolve().parent.parent
-PINS = {"spec_sources": "f25d122f574332bd410bf0d0b186353ac6929227", "mmw60_trx": "80cdf70e3de39bab5f6981e6f465602f77a8af23",
+PINS = {"spec_sources": "f25d122f574332bd410bf0d0b186353ac6929227", "mmw60_trx": "9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b",
         "fmcw_radar": "2ccd85189ae1254c8c59c8f6c5fd5025b4765921"}
 
 
@@ -82,6 +82,41 @@ def test_only_what_is_read_is_vendored():
     text = "\n".join(p.read_text(encoding="utf-8") for p in used)
     for mod in ("processing.detection", "processing.windows", "processing import cfar", "processing import rd", "link import compliance", "link.compression import", "ay import preamble", "arraytx import beam", "arraytx import geometry", "processing import cfarstats"):
         assert mod in text, mod
+
+
+def test_the_one_row_read_from_mmw60_trxs_table_is_that_row_and_no_other(tmp_path, monkeypatch):
+    """mmw60_trx's comparison table is vendored whole, as printed, and one row of it is read.  Since 0.4.0 the table has
+    three lines that start with the row's name (0.3.0: two): the row, its mark for the decoder cap's PER check, and the
+    row of the energy table.  One line may match, and it is this one; a second, or another, is refused."""
+    from jcas60 import regulatory as R
+    from jcas60 import sources as S
+    import jcas60.vendor.mmw60 as M
+    row = "ay_sc EDMG channel 2 @60.48 GHz                  5.28    1.760    290.9  2.42/6.88       -8.14    -24.35       —   MCS14   4620     189    MCS16   5390"
+    lines = M.COMPARISON_TABLE.read_text(encoding="utf-8").splitlines()
+    assert R.comm_rate_rows() == [row]
+    assert len([ln for ln in lines if ln.startswith("ay_sc EDMG channel 2 @60.48 GHz")]) == 3    # the other two start alike and are not read
+    assert not re.match(R.COMM_RATE_ROW, next(ln for ln in lines if ln.startswith("ay_sc EDMG channel 2 @60.48 GHz") and "decoder cap" in ln))
+    rate = R.comm_rate_mbps()
+    assert rate.value == 4620.0 and rate.ref.endswith("calibrated cap MCS14")
+    # a second line of the row's form, or none, is an error, not a reading
+    two = tmp_path / "two.txt"
+    two.write_text("\n".join(lines + [row.replace("MCS14   4620", "MCS15   5005")]) + "\n", encoding="utf-8")
+    monkeypatch.setattr(M, "COMPARISON_TABLE", two)
+    with pytest.raises(ValueError, match="2 lines"):
+        R.comm_rate_mbps()
+    none = tmp_path / "none.txt"
+    none.write_text("\n".join(ln for ln in lines if ln != row) + "\n", encoding="utf-8")
+    monkeypatch.setattr(M, "COMPARISON_TABLE", none)
+    with pytest.raises(ValueError, match="no longer has"):
+        R.comm_rate_mbps()
+    # nothing else reads the table's text, and its own table of numbers is read by these keys only (never walked):
+    # what a new pin changes elsewhere in the two files cannot reach a number of this library
+    own = {p.name: p.read_text(encoding="utf-8") for p in (REPO / "src/jcas60").glob("*.py")}
+    assert [n for n, text in own.items() if "COMPARISON_TABLE" in text] == ["regulatory.py"]
+    assert [n for n, text in own.items() if re.search(r"\bSURVEY\b|\bmmw60\(\)", text)] == ["sources.py"]
+    named = sorted(k for k in S.mmw60() if re.search(re.escape(k) + r"(?![\w.])", "\n".join(own.values())))
+    assert named == ["assumed.ay_preamble", "assumed.ay_sc_pulse", "assumed.converter_backoff_db", "assumed.converter_bits_per_octave",
+                     "assumed.converter_enob_ref", "derived.ay_sc_cfo_residual_hz"]
 
 
 # ----------------------------------------------------------------------------- acceptance of spec_sources#80 and fmcw_radar#55

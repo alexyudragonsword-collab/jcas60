@@ -4,6 +4,17 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-24 · 结果：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——只换 pin，指纹 21396 个值逐位相同
+- **做了**（`feat/repin-mmw60-trx-0.4.0`）：7 个 vendored 文件换文件头，其中 2 个换正文（`survey.yaml` 91 → 93 条、`04_comparison_table.txt` 205 → 210 行）；pin 三处（CI、`tests/test_vendor.py`、`vendor/__init__.py`）；`vendor_check --strict` 22 verbatim。
+- **指纹前后对比**（跑出来的）：换 pin 后重录一遍，与库里的记录 `identical: 21396 values`，两个文件 `cmp` 逐字节相同。`tools/fingerprint.json` 没有改。
+- **正则**（跑出来的）：`comm_rate_mbps` 的正则在旧 pin、v0.4.0、main 三处的表上都只匹配一行（MCS14，4620），那一行三处逐字相同；以行名开头的行 2 → 3 条。代码改了一处：正则提成 `regulatory.COMM_RATE_ROW`，匹配到的行不是恰好一条就报错（原来取第一条）。新测试 `test_the_one_row_read_from_mmw60_trxs_table_is_that_row_and_no_other`：钉住那一行的全文、另两条同名开头的行不匹配、两条 / 零条都报错、`COMPARISON_TABLE` 只有 `regulatory.py` 读、它的表只被点名读 6 个键。
+- **解码器上限**（读出来的）：本库的文档、示例输出、代码里没有引用（grep MCS21 / MCS18 / 8085 / 6565 / decoder cap / 解码器上限，零处）。借的 4620 Mb/s 是 “cal cap” 列的 MCS14，不是加了旁标的那一列；“不受影响”是推出来的——MCS14 没有扫 PER 曲线，有的是无噪声 400 包丢 0 与 MCS15（同星座、更快）站得住 +3.09 dB。写进了 `comparison-table.md` 空口时间那一节。
+- **等 mmw60_trx 的几条**（读出来的）：“误差逐包独立”它量了、写在自己的 `cairn/ay.md` 与 LOG，条目的 note 没有——留着；`ay/training.py` 仍拷不出去、L-STF 与 TRN 子字段没建（它的 ROADMAP 第 80、81 行）——留着。新记一条：×10 本振的时钟剖面是 pll_simulator@`d67043e` 的旧导出，它重导后本库“各行同一个本振”的数会动。
+- **tag 之后**：main `0ead9c7` 的 2 个提交动的是 be 各行与 3 条本库不读的条目；那一行、6 个键逐字没变（跑出来的）。没有跟。
+- **预期对账**：Q1–Q7 ✓。Q8：这台机器这一轮慢（指纹录一遍 1844 s、示例 1806 s、整套测试 3053 s，上一轮 1440 / 1333 / 2370 s），代码没有变慢的理由，看 CI。整套 250 条全过（多的 1 条是新测试）；五个示例与期望逐行相同。
+- **break-check**：六处各自红、逐字节恢复——表里加第二条同形的行（新测试红、`vendor_check --strict` DRIFT 1）；那一行改成 MCS15 5005；读取函数不再拒第二条；`table.py` 也去读表的文字；`tests/test_vendor.py` 的 pin 换回 `80cdf70`。
+- **下一步**：PR，等用户定合并。
+
 ## 2026-12-24 · 预期：mmw60_trx 重新 pin 到 9453f75（v0.4.0）——写在换 pin、跑任何东西之前
 - **为什么**：用户定的。同日那条“顺带核的”里我写了“没有重新 pin”（本库读的东西没变）；pin 落后而 vendored 文件有改动，这次跟上。fmcw_radar 那一半已在同日的 PR #52 合并，顺序与这次任务写的相反，两个 pin 仍是分开的提交。
 - **开工前读到的**（`git diff 80cdf70..v0.4.0`，tag 是轻量 tag，指 `9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b`）：本库拷的 7 个文件变 2 个。`data/spec/survey.yaml` 91 → 93 条，多 `derived.decoder_cap_per_check` 与 `derived.ay_decoder_cap_per_check`，原有 91 条逐条相同（**更正**：上一条说“1 条改 note”是 tag 之后的提交 `fa892b6` 里的，不在 v0.4.0 里）。`examples/expected/04_comparison_table.txt` 205 → 210 行：版本号行、be 各行多 PER / line / verdict 三列、ay 两行的旁标与说明。另 5 个逐字相同。

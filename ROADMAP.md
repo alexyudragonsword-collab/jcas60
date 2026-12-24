@@ -8,7 +8,7 @@
 
 ## 报回上游（本库不改别的库；要它们做的在那个库开 issue，对方合并后本库重新 pin、验收、关 issue）
 
-2026-12-12 逐条核过：三个 pin 都还是各库 `src/` 的现状（spec_sources 的 main 在 `7340e8e` 之后只动了登记、测试夹具与文档；mmw60_trx 的 main 在 `80cdf70` 之后只多两条文档提交；fmcw_radar 的 main 就是 `0ff6a11`）；那天本库开出去的 issue 全部已验收并关闭；2026-12-19 为里程碑 2 新开了两条（spec_sources#80、fmcw_radar#55），当天都答了，本库重新 pin 到 `f25d122` 与 `8ab2283`、验收过（LOG 2026-12-19）；它们没查到、没做的记在下面各库的第一条。同日第 5 步又开一条（fmcw_radar#58，未答）。2026-12-22：fmcw_radar 的 #57 合并了（0.2.41），本库重新 pin 到 `efa5da5`（LOG 同日）。其余各条都还成立。**2026-12-24 又核了一遍**：四个库之间没有开着的 issue；spec_sources 的 main `852c41c` 在 pin 之后只动登记与文档；mmw60_trx 的 main `0ead9c7`（0.4.0）动了本库 vendor 的两个文件（`data/spec/survey.yaml` 多 2 条、1 条改 note；`examples/expected/04_comparison_table.txt` 加了 PER 复核的列），但本库读的 6 个键与 ay_sc 信道 2 那一行（MCS14、4620 Mb/s）逐字没变，没有重新 pin；fmcw_radar 的 main 走到 0.2.46，重新 pin 了。
+2026-12-12 逐条核过：三个 pin 都还是各库 `src/` 的现状（spec_sources 的 main 在 `7340e8e` 之后只动了登记、测试夹具与文档；mmw60_trx 的 main 在 `80cdf70` 之后只多两条文档提交；fmcw_radar 的 main 就是 `0ff6a11`）；那天本库开出去的 issue 全部已验收并关闭；2026-12-19 为里程碑 2 新开了两条（spec_sources#80、fmcw_radar#55），当天都答了，本库重新 pin 到 `f25d122` 与 `8ab2283`、验收过（LOG 2026-12-19）；它们没查到、没做的记在下面各库的第一条。同日第 5 步又开一条（fmcw_radar#58，未答）。2026-12-22：fmcw_radar 的 #57 合并了（0.2.41），本库重新 pin 到 `efa5da5`（LOG 同日）。其余各条都还成立。**2026-12-24 又核了一遍**：四个库之间没有开着的 issue；spec_sources 的 main `852c41c` 在 pin 之后只动登记与文档；mmw60_trx 的 main `0ead9c7`（0.4.0）动了本库 vendor 的两个文件（`data/spec/survey.yaml` 多 2 条、1 条改 note；`examples/expected/04_comparison_table.txt` 加了 PER 复核的列），但本库读的 6 个键与 ay_sc 信道 2 那一行（MCS14、4620 Mb/s）逐字没变，没有重新 pin；fmcw_radar 的 main 走到 0.2.46，重新 pin 了。**同日更正**：mmw60_trx 也重新 pin 了，到它的 tag v0.4.0（`9453f75`；main 上 tag 之后的 2 个提交动的是 be 各行与本库不读的 3 条，没有跟）；上面“1 条改 note”是 tag 之后的提交里的，v0.4.0 里原有 91 条逐字没变。
 
 ### spec_sources —— pin 在 `f25d122`；#54、#57、#59、#66、#80 已答复
 - **#80 没查到的**（公开材料里没有；2026-12-19 答复，20 条已 vendor，本库用到哪条写在里程碑 2 各步）：**人体**——手臂单独的 RCS（三段里垂着的手臂算在躯干里）、手与前臂的速度、躯干速度在一个步态周期里的起伏、57–71 GHz 的实测（找到的都是 24 / 28 / 77 GHz）、起伏对应 Swerling 哪一类（出处给的都是对数正态）；随方位的变化只在图里（KIT 论文 Fig. 4.6、JRC 报告附录 D），它没有读图，要的话在 #80 或新 issue 里说，它按“读图值”补。**墙**——粗糙表面的附加损耗（P.2040 只有光滑面）、有限厚度的板的谐振（条目是半空间）、墙 / 金属柜 / 墙角相对人体的实测电平；它给的“光滑大墙垂直照射的等效 RCS = π·R²·|Γ|²”是它按镜像法推的，**不是条目**，本库用的话记成本地的 assumed。**会动的杂波**——扇叶的 RCS、叶片数、实际转速的统计（条目是美国法规的叶尖速度上限，不是典型值；**扇叶的 RCS 现在是承重的**：示例 04 §10 取 −10 dBsm 时目标多要 0.15 dB，取 +10 dBsm 时目标在 5 m 处 Pd 只有 0.514）；窗帘、百叶窗、室内植物的回波电平与速度展宽（只有室外树木的 Billingsley 模型，原始报告 MIT LL TR-997 它没读到，取自一篇开放获取论文的转述）。以后谁读到，在 spec_sources 开新 issue。
@@ -18,11 +18,12 @@
 - **法规没有定论，留着两种读法**（#54 已答复）：五问里四问“原文没有”，**KDB 没有查到**。ay 每行两个版本、雷达读法的空口占比“下界 … 50 %”的区间都留着。以后谁读到 KDB 或 FCC 对 WLAN sensing 的说法，在 spec_sources 开新 issue。
 - **它自己记着、下次改到那两个文件时才补的两处 note**（它的 CHANGELOG #73、#77 两节）：`antenna60.bgt60tr13c_aip` 的半功率宽度与 3.5 dBi 的单元增益对不上，原文没有解释；`dmg.golay_sequences` 的 note 里一个数。它改了之后本库重新 pin，只动 note，数不该动——前一条同时是结论页“定不下来的”第 3 条里等用户定的那一处。
 
-### mmw60_trx —— pin 在 `80cdf70`；mmw60_trx#89、#97 已验收
+### mmw60_trx —— pin 在 `9453f75`（v0.4.0，2026-12-24 重新 pin：只换 pin，指纹逐位相同，LOG 同日）；mmw60_trx#89、#97 已验收
 - 以后做 OFDM 感知时要 `ay/training.py` 本身：它记在自己的 ROADMAP（里程碑 3“按需”），到时在 #89 或新 issue 里说，照 `preamble.py` 的分法拆。
 - L-STF 与 TRN 的组成它也没有公开出处（只有码片数）；有了、经 spec_sources 进来之后它再加，本库再 vendor。
-- mmw60_trx 在 #97 的答复里说“误差逐包独立”会在下次动条目时写进 note（现在只在那条评论里，本库把它当假设写在 `jcas60.studies` 的 note）。它写进去之后本库重新 pin，note 改成引条目。
+- mmw60_trx 在 #97 的答复里说“误差逐包独立”会在下次动条目时写进 note（现在只在那条评论里，本库把它当假设写在 `jcas60.studies` 的 note）。它写进去之后本库重新 pin，note 改成引条目。**2026-12-24 核过 v0.4.0：还没有**——`derived.ay_sc_cfo_residual_hz` 整条逐字没变；它量了（各 3000 包，15 / 20 dB 上隔 1 / 2 / 8 包的相关系数都在 ±0.03 以内）并写进了它自己的 `cairn/ay.md` §9h 与 LOG（提交 `de5c651`），那两处本库不 vendor。原样留着。
 - mmw60_trx#97 给的 `derived.ay_sc_cfo_residual_hz` 是它的接收机在它自己的训练场（128 码片 × 16，`assumed.ay_preamble`）上的一步估计，不是标准的 L-STF，后面也没有更细的一步。L-STF 的组成有了公开出处、它换了训练场或加了第二步之后，条目会动，本库重新 pin 后示例 01 §8、§15 的两行跟着动（读法在结论页第 3 节）。
+- **×10 本振的时钟剖面是旧的导出**（`data/clock_profiles/pllsim_wu19_x10_60p48g_floor150.yaml`，本库“各行同一个本振”的那个文件，`frontend.LO`）：它在 `80cdf70`、v0.4.0、main `0ead9c7` 三处逐字相同；按 mmw60_trx 的 CHANGELOG 是 2026-11-11 用 pll_simulator@`d67043e` 的 CLI 导出的，文件头写着“f_in/2 以上只有底噪（a model）”。pll_simulator 之后改过采样环路的谱（pll_simulator#94：`analyze()` 的谱改成输出的连续时间相位——按 fmcw_radar 0.2.46 的 CHANGELOG，它经 polar_tx 跟上的就是这一处，并把自己的 fref/2 拼接去掉了），mmw60_trx 还没有重导。**它重导之后**本库重新 pin：对照表各行的相噪底、示例 01 §9“各行同一个本振”、A 行的报告（fmcw_radar 读同一个文件）都会动，按 numbers-move 记。动多少没有量过；pll_simulator 现在的谱本库没有读过（用户 2026-12-24 说的，不在本会话的仓库范围内）。
 - 条目带相噪的两组用的是它预设的零极点模型本振（−93 dBc/Hz），不是本库表上的 ×10 本振文件。本库要“表上的本振下这个估计偏多少”得自己建（里程碑 1“按需”C 行那一条的 ⑦），不是它的事；建的时候若要它的估计器原样（`rx.cfo_hat_hz` 那一段），在那边开新 issue 请它把那一段拆成能单独 vendor 的文件。
 
 ### fmcw_radar —— pin 在 `2ccd851`（0.2.46，2026-12-24 重新 pin：只换 pin，表上只有两条路之差 +0.12 → +0.11 dB 动，LOG 同日）；#42、#44、#50、#53、#55、#58 已验收；它开在本库的 jcas60#49（告知）由它关
