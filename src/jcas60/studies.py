@@ -1246,8 +1246,11 @@ def render(t: dict | None = None) -> str:
         r = lo["row_a"][k]
         w(f"  {label:32s} SNR(cell) {r['snr_cell_db']:.2f} dB; LO {r['lo_rms_rad']:.3f} rad rms; phase-noise floor of the map: mean {r['pn_mean_cell_dbc']:.1f} dBc, "
           f"at the target {r['pn_local_cell_dbc']:.1f} dBc   ({r['lo_source']})")
-    w(f"  A and A' are one radar: their inputs are {'equal' if lo['row_a']['inputs_equal'] else 'NOT EQUAL'} and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation, "
-      "which is why it is only a little quieter than A' (in band the generator, not the file, sets A's floor)")
+    ra, rb = lo["row_a"]["table"], lo["row_a"]["adpll"]
+    w(f"  A and A' are one radar: their inputs are {'equal' if lo['row_a']['inputs_equal'] else 'NOT EQUAL'} and the LO is the one config field that differs; A's LO is the file plus its chirp generator's quantisation. "
+      f"In rms it is only a little quieter than A' ({ra['lo_rms_rad']:.3f} against {rb['lo_rms_rad']:.3f} rad); the map's phase-noise floor per cell is "
+      f"{rb['pn_mean_cell_dbc'] - ra['pn_mean_cell_dbc']:.1f} dB lower on average and {rb['pn_local_cell_dbc'] - ra['pn_local_cell_dbc']:.1f} dB lower at the target")
+    w("  (fmcw_radar's reading since its 0.2.47: a cell's floor counts only the part of the LO's noise that changes from chirp to chirp; what repeats on every ramp is a pattern in the target's own Doppler row, not floor)")
     w(f"  the ay rows (communication limit; floor rises at {lo['isolation_db']:g} dB of isolation for B, on the direct path for C):")
     w(f"{'LO':>44s} {'L(1 MHz)':>10s} {'L(100 MHz)':>11s} {'B: residue':>12s} {'isolation for 1 dB':>20s} {'of all three':>14s} {'floor rise closed / sim':>26s} "
       f"{'C, L-CEF: closed / sim':>24s} {'C, TRN field: closed / sim':>28s}")

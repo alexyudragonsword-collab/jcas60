@@ -217,6 +217,10 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     # against -65.0 / -80.5: 1.6 dB apart on the map's mean, 8.8 dB now)
     assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-75.18, abs=0.05), pytest.approx(-89.39, abs=0.05))
     assert (own["pn_mean_cell_dbc"], own["pn_local_cell_dbc"]) == (pytest.approx(-66.41, abs=0.05), pytest.approx(-81.83, abs=0.05))
+    # ... and the example says both: "only a little quieter" is the rms, the map's floor is 8-9 dB apart
+    said = [line for line in studies.render(st).splitlines() if line.startswith("  A and A' are one radar")]
+    assert len(said) == 1 and "only a little quieter than A' (0.273 against 0.319 rad)" in said[0]
+    assert "8.8 dB lower on average and 7.6 dB lower at the target" in said[0]
     x10, model = lo["rows"]
     assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
     assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.71, abs=0.05), pytest.approx(-93.0, abs=0.05))       # -98.52 until mmw60_trx 4a52a1b (the profile re-exported)
