@@ -4,6 +4,16 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-25 · 预期：指纹记录把 BLAS 线程数记进 `_environment`（ROADMAP“没有做的”第 12 条；用户定的做法：只记、不固定，不动数）——写在改任何东西、跑任何东西之前
+- **要做的**：`tools/fingerprint.py::environment()` 末尾加线程数；入库记录的 `_environment` 跟着加（值一个不动）。线程数不同 → 两份记录按“不同环境”比（标量 1e-6、数组哈希不比，照现有的话说出来）。不加依赖。
+- **Q1 线程数怎么读**：按规则算——`OPENBLAS_NUM_THREADS`、`GOTO_NUM_THREADS`、`OMP_NUM_THREADS` 里第一个设了的，否则进程可用的 CPU 数。预期与 threadpoolctl（只装在临时目录里对一次，不进依赖）读到的 numpy、scipy 两份 OpenBLAS 的线程数一致：不设 4、`OMP=1` 是 1、`OPENBLAS=2 OMP=1` 是 2。**没有把握的一处**：`taskset` 限到 2 个核而不设变量时，估它读 2（OpenBLAS 按亲和性数核），六成。
+- **Q2 敏感的是不是线程数**：`table.cfar.pfa_cell_closed` 已知 1 线程 …3047、不设（4）…38。预期显式设 4 与不设逐位相同；2、3 线程各是哪个值没有把握（可能是第三个值）。
+- **Q3 改完后** `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python tools/fingerprint.py check`：说“不同环境”，0 个值不同（那 157 个相对差 ≤ 1.2e-11，远小于 1e-6），退出 0。现在是 157 个不同、退出 1。
+- **Q4 不设线程数重录**：与入库的逐位相同（21363 个值，0 个动），只有 `_environment` 多了线程数；不需要 numbers-move。**CI 的 fingerprint 作业在这一个 PR 上会变松**：base 用旧工具、head 用新工具，两边 `_environment` 字面不同 → 按 1e-6 比、不比哈希；所以逐位不变由本地证明（整套测试里“入库记录 = 这棵树的指纹”那一条，环境相同、逐位比）。
+- **Q5 规则错了会怎样**（MKL、Accelerate，或 OpenBLAS 另有上限）：两次线程数其实不同而字面相同 → 逐位比、平白报“数动了”，就是现在的样子；不会把真动了的数放过去。
+- **Q6 不做的**：OpenBLAS 按 CPU 型号选内核（Haswell / SkylakeX / Zen）也可能动末位，`_environment` 只有 `x86_64`；没有量过，记进 ROADMAP。
+- **Q7 测试与时间**：测试 254 → 257 上下，全过；`check` 一遍约 21 min，整套约 35 min。
+
 ## 2026-12-25 · 重新 pin 合并了（jcas60#57，main `f79c5ac`）；fmcw_radar#74 回报并关，mmw60_trx#108 验收并关
 - **合并前**：CI 14 项全绿（head `0957077`）；本地最后一遍整套 254 个全过（2080 s，含指纹测试）；`upstream_report.py check --strict` 在 CI 的 vendor-drift 作业里过（本地那一遍只留了末 4 行，都是“与记录相同”）。
 - **fmcw_radar#74**：回报了它说没有量的六张目标表（“多要的”2.01 / 15.94 / 0.82 不动、12 个帧数不变、快目标表 45 m/s −80.12 → −86.85 dB、30 m/s −83.86 → −85.59 dB 且不再是相噪）；`scene_cfar` 单独调用对报告的差（6.6e-7 / 9.8e-9 / 4.4e-9 dB，`fan20` 0.018 dB）也写在里面，注明不在那条要的范围内、是否改由它定。关了。
