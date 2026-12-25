@@ -238,10 +238,11 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
         # seeds, the same mean on 2 and 3 TRN units (sd 0.10 / 0.12, 2026-12-07) -- but one frame scatters past it:
         # the table's seed reads 0.426 on 3 units, the highest of the eight (0.085 on 2).  Law 4's line is 1 dB
         assert abs(trn["rise_sim_db"] - trn["rise_closed_db"]) < 0.3, trn
-    # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.94 / 1.27 dB on the model
-    # (0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
+    # row C's floor rise from the direct path's phase noise: 0.20 / 0.32 dB on the table's LO, 0.94 / 1.27 dB on the model
+    # (0.21 / 0.33 until the x10 LO's profile was re-exported, mmw60_trx 4a52a1b: 0.2 dB lower between 1 and 10 MHz, where
+    # this residue is made; 0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
     lcef, trn = x10["bistatic"]
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.21, abs=0.006), pytest.approx(0.33, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.205, abs=0.004), pytest.approx(0.317, abs=0.004))
     # one window of the table's TRN field is four blocks of 256 chips: twice the L-CEF's, and the residue is 1.5 dB more
     lcef, trn = model["bistatic"]
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
