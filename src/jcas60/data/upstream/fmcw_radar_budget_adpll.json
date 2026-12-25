@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36.yaml",
   "repo": "fmcw_radar",
-  "sha": "2ccd85189ae1254c8c59c8f6c5fd5025b4765921"
+  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1"
  },
  "report": {
   "angle": {},
@@ -197,79 +197,79 @@
    "form_tone_k1": 0.01687611261153278,
    "form_tone_k2": 0.0029605738390758906,
    "form_tone_k3": 0.0008147629788911957,
-   "ghost_detections_per_frame": 0.1351570693419026,
+   "ghost_detections_per_frame": 0.13576690409248143,
    "ghosts": [
     {
-     "floor_dbc": -42.76542659596441,
+     "floor_dbc": -42.77332378285297,
      "in_view": true,
      "level_dbc": -37.2708083398627,
      "level_map_dbc": -37.2708083398627,
      "noise_shift_db": 0.0,
      "offset_m": 2.8105542937499997,
-     "pd": 0.0623197988426984,
-     "pn_floor_dbc": -64.92428900921028,
+     "pd": 0.06260028678480044,
+     "pn_floor_dbc": -66.41878527396581,
      "range_m": 7.81055429375,
-     "snr_db": 5.494618256101717
+     "snr_db": 5.502515442990273
     },
     {
-     "floor_dbc": -42.79068247320522,
+     "floor_dbc": -42.79124787016733,
      "in_view": false,
      "level_dbc": -37.444495720180136,
      "level_map_dbc": -37.444495720180136,
      "noise_shift_db": 0.0,
      "offset_m": -10.305365743749999,
-     "pd": 0.05727302567746791,
-     "pn_floor_dbc": -78.22553340267186,
+     "pd": 0.05729145954573769,
+     "pn_floor_dbc": -79.74062688713113,
      "range_m": -5.305365743749999,
-     "snr_db": 5.346186753025087
+     "snr_db": 5.346752149987196
     },
     {
-     "floor_dbc": -42.76542659596441,
+     "floor_dbc": -42.77332378285297,
      "in_view": true,
      "level_dbc": -37.47025992368633,
      "level_map_dbc": -37.47025992368633,
      "noise_shift_db": 0.0,
      "offset_m": -2.8105542937499997,
-     "pd": 0.05563363168926963,
-     "pn_floor_dbc": -64.92428900921028,
+     "pd": 0.05588430005052361,
+     "pn_floor_dbc": -66.41878527396581,
      "range_m": 2.1894457062500003,
-     "snr_db": 5.295166672278086
+     "snr_db": 5.303063859166642
     },
     {
-     "floor_dbc": -42.76263788114438,
+     "floor_dbc": -42.7710020126832,
      "in_view": true,
      "level_dbc": -39.55805449197088,
      "level_map_dbc": -39.55805449197088,
      "noise_shift_db": 0.0,
      "offset_m": 8.43166288125,
-     "pd": 0.017203638809934585,
-     "pn_floor_dbc": -64.4883263216129,
+     "pd": 0.017282317257157395,
+     "pn_floor_dbc": -65.91192086854119,
      "range_m": 13.43166288125,
-     "snr_db": 3.2045833891735
+     "snr_db": 3.2129475207123193
     },
     {
-     "floor_dbc": -42.75928443757543,
+     "floor_dbc": -42.768721283941396,
      "in_view": false,
      "level_dbc": -39.728617983848785,
      "level_map_dbc": -39.728617983848785,
      "noise_shift_db": 0.0,
      "offset_m": -14.052771468749999,
-     "pd": 0.015651945690086485,
-     "pn_floor_dbc": -64.01584019347905,
+     "pd": 0.01573215451251737,
+     "pn_floor_dbc": -65.46547768273156,
      "range_m": -9.052771468749999,
-     "snr_db": 3.0306664537266457
+     "snr_db": 3.0401033000926105
     },
     {
-     "floor_dbc": -42.78194855639819,
+     "floor_dbc": -42.78518254296756,
      "in_view": false,
      "level_dbc": -39.7311999141821,
      "level_map_dbc": -39.7311999141821,
      "noise_shift_db": 0.0,
      "offset_m": -8.43166288125,
-     "pd": 0.015823167419393436,
-     "pn_floor_dbc": -69.17495226129168,
+     "pd": 0.0158509288651194,
+     "pn_floor_dbc": -70.75158357793052,
      "range_m": -3.4316628812500003,
-     "snr_db": 3.0507486422160923
+     "snr_db": 3.0539826287854623
     }
    ],
    "ghosts_vouched": true,
@@ -286,7 +286,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 42.79192515904935,
+   "snr_look_db": 42.79212464938634,
    "snr_pd90_db": 12.032926266245724,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -796,53 +796,54 @@
    "width_rayleigh_m": 0.06105272762834488
   },
   "phase_noise": {
+   "cell_pattern_db": -1.5907457906615754,
    "floor": [
     {
      "map_shift_db": 0.0,
      "offset_m": 0.1,
      "per_bin_dbc": -68.64988223090867,
-     "per_cell_dbc": -84.95076938019074,
-     "per_cell_map_dbc": -84.95076938019074
+     "per_cell_dbc": -85.47392119873285,
+     "per_cell_map_dbc": -85.47392119873285
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.25,
      "per_bin_dbc": -67.29913555351456,
-     "per_cell_dbc": -83.60002270279662,
-     "per_cell_map_dbc": -83.60002270279662
+     "per_cell_dbc": -84.51680274658503,
+     "per_cell_map_dbc": -84.51680274658503
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.5,
      "per_bin_dbc": -64.1514115219093,
-     "per_cell_dbc": -80.45229867119136,
-     "per_cell_map_dbc": -80.45229867119136
+     "per_cell_dbc": -81.94333157642632,
+     "per_cell_map_dbc": -81.94333157642632
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 1.0,
      "per_bin_dbc": -58.380342294392904,
-     "per_cell_dbc": -74.68122944367497,
-     "per_cell_map_dbc": -74.68122944367497
+     "per_cell_dbc": -76.47500997359806,
+     "per_cell_map_dbc": -76.47500997359806
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 2.0,
      "per_bin_dbc": -50.89688951187269,
-     "per_cell_dbc": -67.19777666115475,
-     "per_cell_map_dbc": -67.19777666115475
+     "per_cell_dbc": -68.89633952259032,
+     "per_cell_map_dbc": -68.89633952259032
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 5.0,
      "per_bin_dbc": -47.74791681976298,
-     "per_cell_dbc": -64.04880396904504,
-     "per_cell_map_dbc": -64.04880396904504
+     "per_cell_dbc": -65.61680322604944,
+     "per_cell_map_dbc": -65.61680322604944
     }
    ],
    "lo_rms_rad": 0.319323996354401,
-   "local_cell_dbc": -80.50163231698433,
-   "mean_cell_dbc": -64.95841209209244,
+   "local_cell_dbc": -81.83154204764483,
+   "mean_cell_dbc": -66.41464494539963,
    "notes": [
     "TDC dead zone: integer-N (FCW 150) with 0.09 TDC bins of RMS dither at its input, under 0.5.  The loop parks inside one bin and cannot see the DCO drift there, so tdc_quant's white t_res^2/12 is not supported: simulate() can read up to ~20 dB more below the loop bandwidth (measured +16.9 dB at 0.08 bin, but +0.3 dB for the stock loop at 0.20 bin -- the size depends on the loop, so compare with simulate()).  A frequency ramp moves the TDC across bins but does not dither it: under 0.5 bin the quantization error then repeats with the ramp, which simulate() notes.  Not applicable in fractional-N.  TDC jitter of ~0.5 bin or more dithers the TDC, and so does TDCConfig.dither_lsb (subtractive, adds no noise): its RMS counts in the figure above, 0.29 bin per LSB, so 2 LSB or more clears this note.  1 LSB is not enough when a DCO period is not a whole number of codes (measured +2.4..+2.9 dB at 5.46 codes per period, 3 LSB within 0.8 dB)."
    ],
@@ -855,6 +856,14 @@
     "idle_fraction": 0.0,
     "idle_s": 0.0,
     "known": true
+   },
+   "pattern": {
+    "chirps": 63,
+    "measured": true,
+    "noise": true,
+    "raw": 0.4498978867875763,
+    "share": 0.4498978867875763,
+    "stderr": 0.013216804625804416
    },
    "residual_rms_rad": 0.08385482873858667
   },
@@ -924,10 +933,10 @@
      "phase_draws": 1,
      "scene_loss_db": 0.0,
      "scene_loss_geometric_db": 0.0,
-     "snr_db": 42.79192515904937,
-     "snr_pd90_alone_db": 12.047287437843291,
-     "snr_pd90_scene_db": 12.047287437843291,
-     "snr_pd90_scene_geometric_db": 12.047287437843291,
+     "snr_db": 42.792126410448475,
+     "snr_pd90_alone_db": 12.047287437843288,
+     "snr_pd90_scene_db": 12.047287437843288,
+     "snr_pd90_scene_geometric_db": 12.047287437843288,
      "snr_pd90_scene_se_db": null,
      "threshold_rise_db": 0.0,
      "training_others_dbc": null,

@@ -209,12 +209,21 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     a, own = lo["row_a"]["table"], lo["row_a"]["adpll"]
     assert lo["row_a"]["inputs_equal"] and "x10" in a["lo_source"] and "ADPLL" in own["lo_source"]
     assert a["snr_cell_db"] == pytest.approx(own["snr_cell_db"], abs=0.01)         # row A is thermal-noise limited at 5 m: its LO does not show
-    # the file is quieter than its ADPLL, but not by much: in band the chirp generator's quantisation is the floor
+    # the file is quieter than its ADPLL, but not by much in rms: in band the chirp generator's quantisation is the floor
     assert own["lo_rms_rad"] == pytest.approx(0.319, abs=0.001) and a["lo_rms_rad"] == pytest.approx(0.273, abs=0.001)
-    assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-66.6, abs=0.05), pytest.approx(-81.8, abs=0.05))
+    # a cell of the map is another matter since fmcw_radar 0.2.47: it counts only the part of the LO's noise that changes
+    # from chirp to chirp (the quantisation that repeats on every ramp is a pattern in the target's row), and of row A's
+    # LO that part is small -- -75.2 / -89.4 dBc where its own ADPLL has -66.4 / -81.8 (until then -66.6 / -81.8
+    # against -65.0 / -80.5: 1.6 dB apart on the map's mean, 8.8 dB now)
+    assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-75.18, abs=0.05), pytest.approx(-89.39, abs=0.05))
+    assert (own["pn_mean_cell_dbc"], own["pn_local_cell_dbc"]) == (pytest.approx(-66.41, abs=0.05), pytest.approx(-81.83, abs=0.05))
+    # ... and the example says both: "only a little quieter" is the rms, the map's floor is 8-9 dB apart
+    said = [line for line in studies.render(st).splitlines() if line.startswith("  A and A' are one radar")]
+    assert len(said) == 1 and "only a little quieter than A' (0.273 against 0.319 rad)" in said[0]
+    assert "8.8 dB lower on average and 7.6 dB lower at the target" in said[0]
     x10, model = lo["rows"]
     assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
-    assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.5, abs=0.05), pytest.approx(-93.0, abs=0.05))
+    assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.71, abs=0.05), pytest.approx(-93.0, abs=0.05))       # -98.52 until mmw60_trx 4a52a1b (the profile re-exported)
     assert model["need_pn_db"] == pytest.approx(41.2, abs=0.06) and x10["need_pn_db"] == pytest.approx(37.2, abs=0.06)       # 0.2 dB under the 40 dB setting's, with the NF
     # at the 36 dB gain setting the ADC binds row B on the table's LO, 39.68 dB, and 40 dB is enough by 0.32 dB; on the
     # model the phase noise binds, 41.20 dB, 1.20 dB short.  (At the 40 dB setting compression bound on both LOs, 41.90
@@ -233,10 +242,11 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
         # seeds, the same mean on 2 and 3 TRN units (sd 0.10 / 0.12, 2026-12-07) -- but one frame scatters past it:
         # the table's seed reads 0.426 on 3 units, the highest of the eight (0.085 on 2).  Law 4's line is 1 dB
         assert abs(trn["rise_sim_db"] - trn["rise_closed_db"]) < 0.3, trn
-    # row C's floor rise from the direct path's phase noise: 0.21 / 0.33 dB on the table's LO, 0.94 / 1.27 dB on the model
-    # (0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
+    # row C's floor rise from the direct path's phase noise: 0.20 / 0.32 dB on the table's LO, 0.94 / 1.27 dB on the model
+    # (0.21 / 0.33 until the x10 LO's profile was re-exported, mmw60_trx 4a52a1b: 0.2 dB lower between 1 and 10 MHz, where
+    # this residue is made; 0.22 / 0.34 and 0.98 / 1.32 at the 40 dB gain setting: the same residue over 0.2 dB more noise)
     lcef, trn = x10["bistatic"]
-    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.21, abs=0.006), pytest.approx(0.33, abs=0.006))
+    assert (lcef["rise_closed_db"], trn["rise_closed_db"]) == (pytest.approx(0.205, abs=0.004), pytest.approx(0.317, abs=0.004))
     # one window of the table's TRN field is four blocks of 256 chips: twice the L-CEF's, and the residue is 1.5 dB more
     lcef, trn = model["bistatic"]
     assert trn["reference_s"] == pytest.approx(2 * lcef["reference_s"]) and trn["residual_dbc"] - lcef["residual_dbc"] == pytest.approx(1.5, abs=0.1)
@@ -253,7 +263,7 @@ def test_the_tables_lo_is_the_vendored_profile_and_the_model_is_the_row_beside()
     from jcas60 import config, frontend
     fe = config.setup().fe
     assert fe.pn_profile is not None and fe is frontend.shared()                   # law 2: the table's one instance
-    assert float(fe.pn_dbchz(1e6)) == pytest.approx(-98.5, abs=0.1) and float(fe.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
+    assert float(fe.pn_dbchz(1e6)) == pytest.approx(-98.71, abs=0.05) and float(fe.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
     assert float(fe.pn_dbchz(1.0)) == float(fe.pn_dbchz(100.0)) and np.all(np.diff(fe.pn_profile[0]) > 0)      # held flat below the file's first offset
     m = frontend.with_model_lo(fe)
     assert m.pn_profile is None and m.pn_basis is fe.pn_psd0_dbchz and float(m.pn_dbchz(1e6)) == pytest.approx(-93.0, abs=0.05)

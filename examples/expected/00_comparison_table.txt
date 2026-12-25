@@ -13,7 +13,7 @@ tags: [spec] the source's own text, [survey] not verified, [assumed] this librar
   PA back-off                            one rule for every row: max(0, TX power + antenna gain - the row's EIRP limit); row A's report has 8 [assumed] dB, the rule gives 8 dB
   TX-RX isolation [dB]                       20 [derived]   antenna arrays without EBG (low end) (isolation.tx_rx_tue2018_no_ebg_min_db)
   TX-RX isolation [dB]                          40 [spec]   antenna arrays with EBG (isolation.tx_rx_tue2018#with_ebg_db)
-  LO phase noise                         one file for every row: mmw60_trx's x10 LO, pllsim_wu19_x10_60p48g_floor150.yaml (-98.5 [assumed] dBc/Hz at 1 MHz; jcas60.lo_phase_noise); row A's report names the same file
+  LO phase noise                         one file for every row: mmw60_trx's x10 LO, pllsim_wu19_x10_60p48g_floor150.yaml (-98.7 [assumed] dBc/Hz at 1 MHz; jcas60.lo_phase_noise); row A's report names the same file
                                          what the rows still do not share: row A's chirp comes out of a modulated synthesiser (15 GHz x 4), and its report lays over the file "plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())" -- LO 0.273 rad rms as it reports; the ay rows' fixed LO has no such term
 
 == 1. resolution and ambiguity ==
@@ -51,7 +51,7 @@ C  ay TRN field, bistatic                   radar limit 20.00 [derived/assumed] 
 
 == 3. the two roads (law 4): closed form against waveform simulation ==
 row                                               limit    closed, on the grid             simulation   difference   straddle                    read at   CA-CFAR  static path in the simulation
-A  FMCW (fmcw_radar, x10 LO)                radar limit                      —                      —      +0.11 dB                                                  fmcw_radar's own two engines (time - statistical) on row A's config, from its example 00 as printed (radar_60g_subarray_g36_x10lo.yaml; on its default config, the 3.5 dBi element at 40 dB on its own ADPLL, +0.07 dB)
+A  FMCW (fmcw_radar, x10 LO)                radar limit                      —                      —      +0.09 dB                                                  fmcw_radar's own two engines (time - statistical) on row A's config, from its example 00 as printed (radar_60g_subarray_g36_x10lo.yaml; on its default config, the 3.5 dBi element at 40 dB on its own ADPLL, +0.06 dB)
 B  ay L-CEF, monostatic             communication limit               29.05 dB               29.11 dB      +0.06 dB    0.54 dB         5.007 m, +2.00 m/s  detected  leakage at -28.0 dBm
 B  ay L-CEF, monostatic                     radar limit               27.05 dB               27.12 dB      +0.07 dB    0.54 dB         5.007 m, +2.00 m/s  detected  leakage at -30.0 dBm
 C  ay L-CEF, bistatic               communication limit               28.88 dB               29.04 dB      +0.15 dB    0.71 dB         5.003 m, +1.97 m/s  detected  direct path at -50.1 dBm
@@ -138,8 +138,8 @@ C  ay L-CEF, bistatic              3520 [derived/assumed] MS/s    2 (I and Q)   
                  -18        -2.84          -2.87       -15.48          -15.48               -0.5            -13.2            -30.3
       with another knee the 1 dB criterion moves (communication limit): p = 1: 33.0 dB; p = 2: 39.2 dB; p = 3: 40.9 dB
   the TRN rows pay the same three: the leakage (or the direct path) is at the same level whatever field is sensed on; the receiver is on for 26.2 us of TRN field a packet instead of 0.73 us of L-CEF
-  C, communication limit: direct path -50.1 dBm [derived/assumed], 20.1 dB under the in-band P1dB; ENOB needed 5.36; independent LOs, every packet turned back by the direct path's phase: residue -32.2 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.21 dB / simulated 0.19 dB (SNR -0.40 dB); compression at that level (closed form): SNR -0.000 dB, image bound -77.7 dBc
-  C, radar limit: direct path -52.1 dBm [derived/assumed], 22.1 dB under the in-band P1dB; ENOB needed 5.03; independent LOs, every packet turned back by the direct path's phase: residue -32.2 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.13 dB / simulated 0.13 dB (SNR -0.39 dB); compression at that level (closed form): SNR -0.000 dB, image bound -84.1 dBc
+  C, communication limit: direct path -50.1 dBm [derived/assumed], 20.1 dB under the in-band P1dB; ENOB needed 5.36; independent LOs, every packet turned back by the direct path's phase: residue -32.3 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.20 dB / simulated 0.19 dB (SNR -0.40 dB); compression at that level (closed form): SNR -0.000 dB, image bound -77.7 dBc
+  C, radar limit: direct path -52.1 dBm [derived/assumed], 22.1 dB under the in-band P1dB; ENOB needed 5.03; independent LOs, every packet turned back by the direct path's phase: residue -32.3 dBc (the phase noise less its mean over one correlation window), floor rise closed 0.13 dB / simulated 0.12 dB (SNR -0.39 dB); compression at that level (closed form): SNR -0.000 dB, image bound -84.1 dBc
      C pays elsewhere: the two devices share no clock, so every packet's phase is taken from the direct path (simulated) and its timing and carrier offset from the preamble (not simulated)
 
 == 6. air time: 30 sensing frames a second, against a link at 4620 [derived/assumed] Mb/s (mmw60_trx's comparison table, ay_sc on channel 2) ==
@@ -364,7 +364,7 @@ C  ay TRN field, bistatic                   radar limit        7.36 % ... 50 % [
   jcas60.doppler_window                                                                 [assumed]
   jcas60.leakage_delay_s                                                          1e-10 [assumed]
   jcas60.lo_phase_noise#profile                                                         [assumed]
-  jcas60.lo_phase_noise#profile: L(f) at 1e+06 Hz                               -98.519 [assumed]
+  jcas60.lo_phase_noise#profile: L(f) at 1e+06 Hz                              -98.7085 [assumed]
   jcas60.lo_phase_noise#quoted_at_hz                                              1e+06 [assumed]
   jcas60.packet_overhead#sifs_per_packet                                              1 [assumed]
   jcas60.range_window                                                                   [assumed]
@@ -408,7 +408,7 @@ C  ay TRN field, bistatic                   radar limit        7.36 % ... 50 % [
   tgad_em.pn_params#f_pole_hz                                                     1e+06 [spec]
   tgad_em.pn_params#f_zero_hz                                                     1e+08 [spec]
   tgad_em.pn_params#psd0_dbchz                                                      -90 [spec]
-  row A: fmcw_radar@2ccd851 `python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
+  row A: fmcw_radar@cd5dac2 `python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --json <out>` (src/jcas60/data/upstream/fmcw_radar_budget.json)
 
 == 11. the ay sensing frame against spec_sources' 802.11bf entries, item by item (law 7; the entries are from the task groups' public documents) ==
   B     who transmits and who receives         fits                     here: one device transmits the packet and correlates its own echo

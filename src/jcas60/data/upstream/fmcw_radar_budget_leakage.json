@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo_leakage.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo_leakage.yaml",
   "repo": "fmcw_radar",
-  "sha": "2ccd85189ae1254c8c59c8f6c5fd5025b4765921"
+  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1"
  },
  "report": {
   "angle": {},
@@ -227,79 +227,79 @@
    "form_tone_k1": 0.01687611261153278,
    "form_tone_k2": 0.0029605738390758906,
    "form_tone_k3": 0.0008147629788911957,
-   "ghost_detections_per_frame": 0.4099696776111816,
+   "ghost_detections_per_frame": 0.4136380213456897,
    "ghosts": [
     {
-     "floor_dbc": -42.79675672121792,
+     "floor_dbc": -42.79803985882126,
      "in_view": false,
      "level_dbc": -34.072575267682005,
      "level_map_dbc": -34.07211261885188,
      "noise_shift_db": 0.0004431373011533118,
      "offset_m": -10.305365743749999,
-     "pd": 0.34323405339858043,
-     "pn_floor_dbc": -79.36098189663731,
+     "pd": 0.34343212767316694,
+     "pn_floor_dbc": -87.26157824643218,
      "range_m": -5.305365743749999,
-     "snr_db": 8.724644102366035
+     "snr_db": 8.72592723996938
     },
     {
-     "floor_dbc": -42.77773946897503,
+     "floor_dbc": -42.79433600079073,
      "in_view": true,
      "level_dbc": -35.18795936921869,
      "level_map_dbc": -35.18613558234269,
      "noise_shift_db": 0.0017468829101280217,
      "offset_m": 2.8105542937499997,
-     "pd": 0.19777619333425822,
-     "pn_floor_dbc": -66.45309873294231,
+     "pd": 0.19948289600296948,
+     "pn_floor_dbc": -75.09868460898056,
      "range_m": 7.81055429375,
-     "snr_db": 7.591603886632335
+     "snr_db": 7.608200418448035
     },
     {
-     "floor_dbc": -42.834321055287184,
+     "floor_dbc": -42.85072799214773,
      "in_view": true,
      "level_dbc": -35.474895114357196,
      "level_map_dbc": -35.5319309405048,
      "noise_shift_db": -0.05461511149564206,
      "offset_m": -2.8105542937499997,
-     "pd": 0.16993936552645122,
-     "pn_floor_dbc": -66.5609495753104,
+     "pd": 0.17142424158095484,
+     "pn_floor_dbc": -75.20634132650812,
      "range_m": 2.1894457062500003,
-     "snr_db": 7.3023901147823835
+     "snr_db": 7.318797051642932
     },
     {
-     "floor_dbc": -42.773877805641945,
+     "floor_dbc": -42.793618159723906,
      "in_view": true,
      "level_dbc": -37.9641397016512,
      "level_map_dbc": -37.96210351207518,
      "noise_shift_db": 0.0019503311962696898,
      "offset_m": 4.68425715625,
-     "pd": 0.04225411875047213,
-     "pn_floor_dbc": -65.67402898515846,
+     "pd": 0.04273088376176539,
+     "pn_floor_dbc": -74.30175294987133,
      "range_m": 9.68425715625,
-     "snr_db": 4.811774293566764
+     "snr_db": 4.831514647648724
     },
     {
-     "floor_dbc": -42.77476069375577,
+     "floor_dbc": -42.793673187903124,
      "in_view": false,
      "level_dbc": -37.965441264486294,
      "level_map_dbc": -37.96334509024338,
      "noise_shift_db": 0.0020077871222453697,
      "offset_m": -15.9358428455625,
-     "pd": 0.04224550591505322,
-     "pn_floor_dbc": -65.86129288001422,
+     "pd": 0.04270207270496215,
+     "pn_floor_dbc": -74.46386997008972,
      "range_m": -10.9358428455625,
-     "snr_db": 4.811415603512394
+     "snr_db": 4.830328097659745
     },
     {
-     "floor_dbc": -42.78327204150077,
+     "floor_dbc": -42.795201564498946,
      "in_view": false,
      "level_dbc": -38.36148222417893,
      "level_map_dbc": -38.35980609593866,
      "noise_shift_db": 0.0016054494732154296,
      "offset_m": -12.179068606249999,
-     "pd": 0.03390401632901097,
-     "pn_floor_dbc": -67.93562087065266,
+     "pd": 0.034133471565132224,
+     "pn_floor_dbc": -76.54618140188518,
      "range_m": -7.179068606249999,
-     "snr_db": 4.423465945562114
+     "snr_db": 4.435395468560287
     }
    ],
    "ghosts_vouched": true,
@@ -316,7 +316,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 42.798157955998796,
+   "snr_look_db": 42.79863839155232,
    "snr_pd90_db": 12.032926266245724,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -971,53 +971,54 @@
    "width_rayleigh_m": 0.06105272762834488
   },
   "phase_noise": {
+   "cell_pattern_db": -8.740262806195329,
    "floor": [
     {
      "map_shift_db": 0.0001668907549744452,
      "offset_m": 0.1,
-     "per_bin_dbc": -71.68733946230435,
-     "per_cell_dbc": -87.98822661158641,
-     "per_cell_map_dbc": -87.98805972083144
+     "per_bin_dbc": -71.69087308859997,
+     "per_cell_dbc": -94.266320786626,
+     "per_cell_map_dbc": -94.26615389587103
     },
     {
      "map_shift_db": 0.00038855280001953143,
      "offset_m": 0.25,
-     "per_bin_dbc": -69.44134500165583,
-     "per_cell_dbc": -85.7422321509379,
-     "per_cell_map_dbc": -85.74184359813788
+     "per_bin_dbc": -69.4455827557904,
+     "per_cell_dbc": -92.67427562673666,
+     "per_cell_map_dbc": -92.67388707393664
     },
     {
      "map_shift_db": 0.0006947099269406008,
      "offset_m": 0.5,
-     "per_bin_dbc": -65.40322546596519,
-     "per_cell_dbc": -81.70411261524725,
-     "per_cell_map_dbc": -81.70341790532031
+     "per_bin_dbc": -65.40765724483994,
+     "per_cell_dbc": -89.39434071120358,
+     "per_cell_map_dbc": -89.39364600127664
     },
     {
      "map_shift_db": 0.001134755240422119,
      "offset_m": 1.0,
-     "per_bin_dbc": -59.40553973765968,
-     "per_cell_dbc": -75.70642688694174,
-     "per_cell_map_dbc": -75.70529213170131
+     "per_bin_dbc": -59.40898770478672,
+     "per_cell_dbc": -84.02039339924235,
+     "per_cell_map_dbc": -84.01925864400192
     },
     {
      "map_shift_db": 0.0016212866441199197,
      "offset_m": 2.0,
-     "per_bin_dbc": -52.2618080769209,
-     "per_cell_dbc": -68.56269522620296,
-     "per_cell_map_dbc": -68.56107393955884
+     "per_bin_dbc": -52.263541217851355,
+     "per_cell_dbc": -77.28357304895478,
+     "per_cell_map_dbc": -77.28195176231065
     },
     {
      "map_shift_db": 0.0020549533244172535,
      "offset_m": 5.0,
-     "per_bin_dbc": -49.413393458167725,
-     "per_cell_dbc": -65.71428060744978,
-     "per_cell_map_dbc": -65.71222565412536
+     "per_bin_dbc": -49.41506348113349,
+     "per_cell_dbc": -74.46864535660417,
+     "per_cell_map_dbc": -74.46659040327975
     }
    ],
-   "lo_rms_rad": 0.27290347547313154,
-   "local_cell_dbc": -81.81270923695038,
-   "mean_cell_dbc": -66.92749753913371,
+   "lo_rms_rad": 0.27283472072583476,
+   "local_cell_dbc": -89.38635322738442,
+   "mean_cell_dbc": -75.5349740302398,
    "notes": [
     "The noise is a file's, the chirp is this library's two-point ADPLL's: the generator's TDC and DCO quantisation is added to the file's profile (the cycle-accurate chirp curve carries it, the file does not)."
    ],
@@ -1031,7 +1032,15 @@
     "idle_s": 0.0,
     "known": false
    },
-   "residual_rms_rad": 0.06949004882067643
+   "pattern": {
+    "chirps": 63,
+    "measured": true,
+    "noise": false,
+    "raw": 0.8747312747925988,
+    "share": 0.8747312747925988,
+    "stderr": 0.00921910458479655
+   },
+   "residual_rms_rad": 0.06947513508828779
   },
   "radar": {
    "adc_bits": 12,
@@ -1047,7 +1056,7 @@
    "lo_fref_mhz": 100.0,
    "lo_loop_bw_mhz": 1.0,
    "lo_mult": 4,
-   "lo_source": "pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())",
+   "lo_source": "pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit 2699caa1f82a x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())",
    "max_range_m": 14.9896229,
    "max_velocity_mps": 12.491352416666667,
    "n_chirps": 64,
@@ -1099,10 +1108,10 @@
      "phase_draws": 1,
      "scene_loss_db": 0.0,
      "scene_loss_geometric_db": 0.0,
-     "snr_db": 42.798157955998796,
-     "snr_pd90_alone_db": 12.047287437843291,
-     "snr_pd90_scene_db": 12.047287437843291,
-     "snr_pd90_scene_geometric_db": 12.047287437843291,
+     "snr_db": 42.79863901128368,
+     "snr_pd90_alone_db": 12.047287437843288,
+     "snr_pd90_scene_db": 12.047287437843288,
+     "snr_pd90_scene_geometric_db": 12.047287437843288,
      "snr_pd90_scene_se_db": null,
      "threshold_rise_db": 0.0,
      "training_others_dbc": null,

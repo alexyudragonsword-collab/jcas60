@@ -355,7 +355,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
                                                 reflection   as an RCS  over the target  LO phase noise: floor up   the target's image behind it  its cell SNR
                               plasterboard, TE   -12.17 dB  +8.37 dBsm        +15.17 dB                  0.001 dB                      -30.18 dB      -0.59 dB
                                   concrete, TE    -8.12 dB +12.42 dBsm        +19.22 dB                  0.003 dB                      -22.08 dB       7.51 dB
-                                     glass, TE    -7.31 dB +13.22 dBsm        +20.02 dB                  0.004 dB                      -20.47 dB       9.12 dB
+                                     glass, TE    -7.31 dB +13.22 dBsm        +20.02 dB                  0.003 dB                      -20.47 dB       9.12 dB
                                       wood, TE   -15.32 dB  +5.21 dBsm        +12.01 dB                  0.001 dB                      -36.49 dB      -6.90 dB
                                       measured   -10.00 dB +10.53 dBsm        +17.34 dB                  0.002 dB                      -21.85 dB       7.75 dB
                                         mirror     0.00 dB +20.53 dBsm        +27.34 dB                  0.019 dB                       -5.85 dB      23.75 dB
@@ -446,7 +446,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   one road only: row A throughout (step 5 is its report on a list of targets); what turning costs and the circle; the other fans; the curtain; row C is not done
 
 == 11. row A on the same scenes: what its report says of a list of targets, and what it does not (fmcw_radar's tools/budget_report.py --targets; jcas60.row_a_scene) ==
-  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (2ccd851)
+  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (cd5dac2)
   of every target a report says: its own cell's SNR were it alone and at rest; where its peak reads and what its walk through range cells takes from it; the strongest other target's skirt at its place -- that target's own response as it moves, the largest value within 0.5 of a bin either way, or its phase noise -- and 'masked' where that is over the target itself
   since its 0.2.42 (fmcw_radar#58) it also says what the map's CA-CFAR makes of every target with the whole list on the map -- each read at its own strongest cell of the grid as it is, the others summed in that cell and in its training cells, at any carrier phase and at the phases the list's ranges give: set beside this library's sums further down, and from there a step at a time to sections 8-10's figures for row A
   this library's side is its map of row A (the report's cells: 0.390 m/s x 3.75 cm; windows and padding as it says): a point's value at another's place as the windows are, and the same response put at the report's places and read the report's way
@@ -514,16 +514,16 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   -- section 2's fast targets, each where the table's target is at the first chirp: the table's target first (scene_fast.yaml, 4 targets; the report names the file and its SHA-256 45cffd008944...) --
                          point       echo  cell SNR: here    report  rows from the first  report   cells  report  walk loss   report      strongest other at its place, by the report  masked  that one, read its way  its value there  by the map as it is              strongest by the map as it is
                         target    0.00 dB        43.05 dB  43.05 dB                +0.00   +0.00   +0.00   +0.00    0.02 dB  0.02 dB   -55.90 dB                    of 50 m/s, window      no               -54.77 dB        -61.29 dB            -47.97 dB    -47.97 dB of                     50 m/s
-                        30 m/s    0.00 dB        43.05 dB  43.05 dB                +7.73   +7.73   +2.39   +3.55    3.73 dB  3.73 dB   -83.86 dB               of target, phase noise      no              -101.37 dB       -104.77 dB            -94.50 dB    -94.50 dB of                     target
-                        45 m/s    0.00 dB        43.05 dB  43.05 dB               -17.84  -17.84   +3.67   +5.45    6.39 dB  6.39 dB   -80.12 dB               of target, phase noise      no              -133.80 dB       -140.57 dB           -127.96 dB   -107.99 dB of                     30 m/s
+                        30 m/s    0.00 dB        43.05 dB  43.05 dB                +7.73   +7.73   +2.39   +3.55    3.73 dB  3.73 dB   -85.59 dB                    of 50 m/s, window      no               -85.99 dB        -97.86 dB           -106.99 dB    -94.50 dB of                     target
+                        45 m/s    0.00 dB        43.05 dB  43.05 dB               -17.84  -17.84   +3.67   +5.45    6.39 dB  6.39 dB   -86.85 dB               of target, phase noise      no              -133.80 dB       -140.57 dB           -127.96 dB   -107.99 dB of                     30 m/s
                         50 m/s    0.00 dB        43.05 dB  43.05 dB                -5.03   -5.03   +4.10   +6.08    7.17 dB  7.17 dB   -73.83 dB                    of 30 m/s, window      no               -73.82 dB        -74.94 dB            -79.90 dB    -79.90 dB of                     30 m/s
     all 4: cell SNR within 0.000 dB of the report's, and with the walk in within 0.000 dB; rows within 0.000 (it folds 3 of the points)
     places: the report reads the points +0.083 .. +2.067 cells from where this library's map has their peaks; with v f_end / S taken off, 0.001 cells are left; from the first point, cells within 0.001 once it is
     the walk: a point walks up to 8.54 cells in the frame and loses up to 7.17 dB by the report; this library's map gives the same within 0.000 dB
-    skirts: the report's strongest is a moving response's for 2 points and phase noise for 2; this library's response at the report's places, read the report's way, is within 1.129 dB of it; its value there is 1.11 .. 5.39 dB lower (the largest within half a bin is never under)
+    skirts: the report's strongest is a moving response's for 3 points and phase noise for 1; this library's response at the report's places, read the report's way, is within 1.129 dB of it; its value there is 1.11 .. 12.28 dB lower (the largest within half a bin is never under)
       the largest difference: 50 m/s at the place of target, -55.90 dB by the report and -54.77 dB here (the report's sum moves a target inside a chirp as well, this library's map from chirp to chirp only: that interferer moves 5.00 mm inside one)
-    the places: by the map as this library has it (no coupling; a changing rate in) the same interferers read -13.31 .. +4.96 dB from their value at the report's places
-    where it is phase noise: -83.9 .. -80.1 dB against the interferer's own cell -- this library's map of row A has no phase noise: the report's alone
+    the places: by the map as this library has it (no coupling; a changing rate in) the same interferers read -13.31 .. +9.13 dB from their value at the report's places
+    where it is phase noise: -86.9 .. -86.9 dB against the interferer's own cell -- this library's map of row A has no phase noise: the report's alone
     masked by the report: 0 of 4
     under another point's value at the report's places: 0
     under another point by the map as this library has it: 0
@@ -608,7 +608,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       -0.25 rows:  +9.40 dB at -0.50   +6.60 dB at -0.25   +5.14 dB at +0.00   +4.24 dB at +0.25
       +0.00 rows:  +8.06 dB at -0.50   +5.93 dB at -0.25   +4.68 dB at +0.00   +3.88 dB at +0.25
       +0.25 rows:  +8.58 dB at -0.50   +6.23 dB at -0.25   +4.92 dB at +0.00   +4.11 dB at +0.25
-  -- fmcw_radar's own count of its closed form, run at the same pin (2ccd851): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
+  -- fmcw_radar's own count of its closed form, run at the same pin (cd5dac2): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
       list   the first target  its cell alone reads     detected  its closed form  sigmas  this library's sums  sigmas
       body              alone              12.05 dB   903 / 1000           0.9000   +0.32               0.9000   +0.32
       body   among the others              12.05 dB   710 / 1000           0.7264   -1.16               0.7278   -1.26
@@ -623,11 +623,11 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
      fan20   among the others              12.05 dB    84 / 1000           0.1061   -2.27               0.1076   -2.41
      fan20   among the others              42.81 dB   360 / 1000           0.3554   +0.30               0.3596   +0.03
     (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, on this library's map, through the same form of the detection probability -- the CFAR's decision itself; a sigma is the spread of such a count about the figure beside it)
-  the lists of wall (3 targets) and fan (65) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+  the lists of wall (3 targets) and fan (65) start with the same target: of the 653 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
-  the lists of wall (3 targets) and fast (4) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+  the lists of wall (3 targets) and fast (4) start with the same target: of the 653 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
-  the lists of fan (65 targets) and fast (4) start with the same target: of the 646 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
+  the lists of fan (65 targets) and fast (4) start with the same target: of the 653 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000
   the report's 'masked' reads the largest value within half a bin: a warning that a stronger point is within a bin or two, not what is left at the target's place, and not a detection
   the report and this library's sums share one form of the detection probability, the CFAR's decision itself (fmcw_radar's CfarForm; the fields are each side's own map's) -- the first list's lone target, where the list has it, needs 12.05 dB by the report and 12.05 dB here (-0.00)

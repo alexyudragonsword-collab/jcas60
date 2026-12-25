@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --targets scene_wall.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
   "repo": "fmcw_radar",
-  "sha": "2ccd85189ae1254c8c59c8f6c5fd5025b4765921",
+  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1",
   "targets": "scene_wall.yaml",
   "targets_sha256": "ca6529fd8bfd614f713055727a4234615c9c55332e9212c143c302973415544e"
  },
@@ -199,79 +199,79 @@
    "form_tone_k1": 0.01687611261153278,
    "form_tone_k2": 0.0029605738390758906,
    "form_tone_k3": 0.0008147629788911957,
-   "ghost_detections_per_frame": 0.41802338932190986,
+   "ghost_detections_per_frame": 0.4218027340801254,
    "ghosts": [
     {
-     "floor_dbc": -42.83334306102036,
+     "floor_dbc": -42.83463669166605,
      "in_view": false,
      "level_dbc": -34.072575267682005,
      "level_map_dbc": -34.072575267682005,
      "noise_shift_db": 0.0,
      "offset_m": -10.305365743749999,
-     "pd": 0.34883783540620483,
-     "pn_floor_dbc": -79.36181751643267,
+     "pd": 0.3490395661745623,
+     "pn_floor_dbc": -87.26237414230197,
      "range_m": -5.305365743749999,
-     "snr_db": 8.760767793338353
+     "snr_db": 8.762061423984044
     },
     {
-     "floor_dbc": -42.81548208334974,
+     "floor_dbc": -42.832216555471646,
      "in_view": true,
      "level_dbc": -35.18795936921869,
      "level_map_dbc": -35.18795936921869,
      "noise_shift_db": 0.0,
      "offset_m": 2.8105542937499997,
-     "pd": 0.20148518620351183,
-     "pn_floor_dbc": -66.4549250932808,
+     "pd": 0.20323264230538865,
+     "pn_floor_dbc": -75.10051066026578,
      "range_m": 7.81055429375,
-     "snr_db": 7.627522714131054
+     "snr_db": 7.644257186252958
     },
     {
-     "floor_dbc": -42.81548208334974,
+     "floor_dbc": -42.832216555471646,
      "in_view": true,
      "level_dbc": -35.474895114357196,
      "level_map_dbc": -35.474895114357196,
      "noise_shift_db": 0.0,
      "offset_m": -2.8105542937499997,
-     "pd": 0.17341347285802247,
-     "pn_floor_dbc": -66.4549250932808,
+     "pd": 0.17495455501244653,
+     "pn_floor_dbc": -75.10051066026578,
      "range_m": 2.1894457062500003,
-     "snr_db": 7.340586968992547
+     "snr_db": 7.3573214411144505
     },
     {
-     "floor_dbc": -42.81179351231312,
+     "floor_dbc": -42.83169787642549,
      "in_view": true,
      "level_dbc": -37.9641397016512,
      "level_map_dbc": -37.9641397016512,
      "noise_shift_db": 0.0,
      "offset_m": 4.68425715625,
-     "pd": 0.04312473026037558,
-     "pn_floor_dbc": -65.6760607431866,
+     "pd": 0.04361553676229025,
+     "pn_floor_dbc": -74.30378479142834,
      "range_m": 9.68425715625,
-     "snr_db": 4.8476538106619245
+     "snr_db": 4.867558174774288
     },
     {
-     "floor_dbc": -42.812741682597704,
+     "floor_dbc": -42.83181130130916,
      "in_view": false,
      "level_dbc": -37.965441264486294,
      "level_map_dbc": -37.965441264486294,
      "noise_shift_db": 0.0,
      "offset_m": -15.9358428455625,
-     "pd": 0.043116067032676404,
-     "pn_floor_dbc": -65.8633868446124,
+     "pd": 0.04358608100392566,
+     "pn_floor_dbc": -74.46596396661617,
      "range_m": -10.9358428455625,
-     "snr_db": 4.847300418111409
+     "snr_db": 4.866370036822865
     },
     {
-     "floor_dbc": -42.82091809448432,
+     "floor_dbc": -42.83294673254608,
      "in_view": false,
      "level_dbc": -38.36148222417893,
      "level_map_dbc": -38.36148222417893,
      "noise_shift_db": 0.0,
      "offset_m": -12.179068606249999,
-     "pd": 0.03460074661168361,
-     "pn_floor_dbc": -67.93732993238362,
+     "pd": 0.034837016887834193,
+     "pn_floor_dbc": -76.5478887128887,
      "range_m": -7.179068606249999,
-     "snr_db": 4.459435870305391
+     "snr_db": 4.4714645083671485
     }
    ],
    "ghosts_vouched": true,
@@ -288,7 +288,7 @@
    "pfa_first_order": 9.495249918215283e-05,
    "pfa_training_only": 0.00027088060362426107,
    "range_pad": 4,
-   "snr_look_db": 42.834309078902415,
+   "snr_look_db": 42.83479337341125,
    "snr_pd90_db": 12.032926266245724,
    "threshold_factor": 9.313056604394639,
    "threshold_factor_effective": 10.675212566257876,
@@ -794,53 +794,54 @@
    "width_rayleigh_m": 0.06105272762834488
   },
   "phase_noise": {
+   "cell_pattern_db": -8.742186826453517,
    "floor": [
     {
      "map_shift_db": 0.0,
      "offset_m": 0.1,
-     "per_bin_dbc": -71.68733946230435,
-     "per_cell_dbc": -87.98822661158641,
-     "per_cell_map_dbc": -87.98822661158641
+     "per_bin_dbc": -71.69087308859997,
+     "per_cell_dbc": -94.266320786626,
+     "per_cell_map_dbc": -94.266320786626
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.25,
-     "per_bin_dbc": -69.44134500165583,
-     "per_cell_dbc": -85.7422321509379,
-     "per_cell_map_dbc": -85.7422321509379
+     "per_bin_dbc": -69.4455827557904,
+     "per_cell_dbc": -92.67427562673666,
+     "per_cell_map_dbc": -92.67427562673666
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 0.5,
-     "per_bin_dbc": -65.40322546596519,
-     "per_cell_dbc": -81.70411261524725,
-     "per_cell_map_dbc": -81.70411261524725
+     "per_bin_dbc": -65.40765724483994,
+     "per_cell_dbc": -89.39434071120358,
+     "per_cell_map_dbc": -89.39434071120358
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 1.0,
-     "per_bin_dbc": -59.40553973765968,
-     "per_cell_dbc": -75.70642688694174,
-     "per_cell_map_dbc": -75.70642688694174
+     "per_bin_dbc": -59.40898770478672,
+     "per_cell_dbc": -84.02039339924235,
+     "per_cell_map_dbc": -84.02039339924235
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 2.0,
-     "per_bin_dbc": -52.2618080769209,
-     "per_cell_dbc": -68.56269522620296,
-     "per_cell_map_dbc": -68.56269522620296
+     "per_bin_dbc": -52.263541217851355,
+     "per_cell_dbc": -77.28357304895478,
+     "per_cell_map_dbc": -77.28357304895478
     },
     {
      "map_shift_db": 0.0,
      "offset_m": 5.0,
-     "per_bin_dbc": -49.413393458167725,
-     "per_cell_dbc": -65.71428060744978,
-     "per_cell_map_dbc": -65.71428060744978
+     "per_bin_dbc": -49.41506348113349,
+     "per_cell_dbc": -74.46864535660417,
+     "per_cell_map_dbc": -74.46864535660417
     }
    ],
-   "lo_rms_rad": 0.27290347547313154,
-   "local_cell_dbc": -81.81239836737362,
-   "mean_cell_dbc": -66.56825223100601,
+   "lo_rms_rad": 0.27283472072583476,
+   "local_cell_dbc": -89.38605545294146,
+   "mean_cell_dbc": -75.17764143974614,
    "notes": [
     "The noise is a file's, the chirp is this library's two-point ADPLL's: the generator's TDC and DCO quantisation is added to the file's profile (the cycle-accurate chirp curve carries it, the file does not)."
    ],
@@ -854,7 +855,15 @@
     "idle_s": 0.0,
     "known": false
    },
-   "residual_rms_rad": 0.06949004882067643
+   "pattern": {
+    "chirps": 63,
+    "measured": true,
+    "noise": false,
+    "raw": 0.8747312747925988,
+    "share": 0.8747312747925988,
+    "stderr": 0.00921910458479655
+   },
+   "residual_rms_rad": 0.06947513508828779
   },
   "radar": {
    "adc_bits": 12,
@@ -870,7 +879,7 @@
    "lo_fref_mhz": 100.0,
    "lo_loop_bw_mhz": 1.0,
    "lo_mult": 4,
-   "lo_source": "pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit d67043e11976 x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())",
+   "lo_source": "pllsim_wu19_x10_60p48g_floor150.yaml: pllsim preset bench_wu19_spll_frac_52m_6p253g, linear model (analyze), pllsim 0+unknown, commit 2699caa1f82a x4; plus the chirp generator's TDC and DCO quantisation (the vendored ADPLL's analyze())",
    "max_range_m": 14.9896229,
    "max_velocity_mps": 12.491352416666667,
    "n_chirps": 64,
@@ -912,25 +921,25 @@
     "angle_deg": 0.0,
     "beat_hz": 1334256.3807926083,
     "cfar": {
-     "cell_others_dbc": -6.756492723707957,
+     "cell_others_dbc": -6.756492355613429,
      "pd90_near_ceiling": true,
      "pd_alone": 1.0,
-     "pd_scene": 0.9090650374117544,
+     "pd_scene": 0.9090650066020857,
      "pd_scene_geometric": 1.0,
      "pd_scene_geometric_limit": 1.0,
      "pd_scene_limit": 0.91015625,
      "pd_scene_limit_se": 0.004837024901303831,
-     "pd_scene_se": 0.004649694200376386,
+     "pd_scene_se": 0.004649718469665696,
      "phase_draws": 1024,
-     "scene_loss_db": 15.938514386342005,
-     "scene_loss_geometric_db": 0.42363855181782384,
-     "snr_db": 42.834005311331794,
+     "scene_loss_db": 15.938529013756222,
+     "scene_loss_geometric_db": 0.4236386531020422,
+     "snr_db": 42.83472004903427,
      "snr_pd90_alone_db": 12.047287437843288,
-     "snr_pd90_scene_db": 27.985801824185295,
-     "snr_pd90_scene_geometric_db": 12.470925989661112,
-     "snr_pd90_scene_se_db": 1.0441878839413385,
-     "threshold_rise_db": 8.694668173342974,
-     "training_others_dbc": -13.91534166382213,
+     "snr_pd90_scene_db": 27.98581645159951,
+     "snr_pd90_scene_geometric_db": 12.47092609094533,
+     "snr_pd90_scene_se_db": 1.044192305019835,
+     "threshold_rise_db": 8.694673438516439,
+     "training_others_dbc": -13.915341268224857,
      "training_own_dbc": -22.01458551076093
     },
     "doppler_folds": 0,
@@ -963,7 +972,7 @@
     "angle_deg": 0.0,
     "beat_hz": 1347468.1874752166,
     "cfar": {
-     "cell_others_dbc": -13.365343131402408,
+     "cell_others_dbc": -13.365343341984335,
      "pd90_near_ceiling": false,
      "pd_alone": 1.0,
      "pd_scene": 1.0,
@@ -973,15 +982,15 @@
      "pd_scene_limit_se": 0.0,
      "pd_scene_se": 0.0,
      "phase_draws": 256,
-     "scene_loss_db": 1.174513089418923,
-     "scene_loss_geometric_db": 0.05660872045769594,
-     "snr_db": 46.01824100335982,
+     "scene_loss_db": 1.1745130211277797,
+     "scene_loss_geometric_db": 0.05660870600414114,
+     "snr_db": 46.01937256006477,
      "snr_pd90_alone_db": 12.037888078674733,
-     "snr_pd90_scene_db": 13.212401168093656,
-     "snr_pd90_scene_geometric_db": 12.094496799132429,
-     "snr_pd90_scene_se_db": 0.02113868699502106,
-     "threshold_rise_db": 4.579162475027257,
-     "training_others_dbc": -19.330269557779623,
+     "snr_pd90_scene_db": 13.212401099802513,
+     "snr_pd90_scene_geometric_db": 12.094496784678874,
+     "snr_pd90_scene_se_db": 0.021138685847138856,
+     "threshold_rise_db": 4.579165255904314,
+     "training_others_dbc": -19.330269773203266,
      "training_own_dbc": -22.06645594809677
     },
     "doppler_folds": 0,
@@ -1014,25 +1023,25 @@
     "angle_deg": 0.0,
     "beat_hz": 1360679.994157825,
     "cfar": {
-     "cell_others_dbc": -0.9894674747182515,
+     "cell_others_dbc": -0.9894678456754724,
      "pd90_near_ceiling": false,
      "pd_alone": 1.0,
-     "pd_scene": 0.48131428235516616,
-     "pd_scene_geometric": 0.9999999951913222,
+     "pd_scene": 0.4813143466038855,
+     "pd_scene_geometric": 0.999999995200246,
      "pd_scene_geometric_limit": 1.0,
      "pd_scene_limit": 0.4814453125,
      "pd_scene_limit_se": 0.004446667009512809,
-     "pd_scene_se": 0.004187972115177907,
+     "pd_scene_se": 0.004187982054373212,
      "phase_draws": 4096,
      "scene_loss_db": null,
-     "scene_loss_geometric_db": 13.374179899182938,
-     "snr_db": 37.08211162069123,
-     "snr_pd90_alone_db": 12.040864436263568,
+     "scene_loss_geometric_db": 13.374173733469227,
+     "snr_db": 37.08257109092287,
+     "snr_pd90_alone_db": 12.040864436263565,
      "snr_pd90_scene_db": null,
-     "snr_pd90_scene_geometric_db": 25.415044335446506,
+     "snr_pd90_scene_geometric_db": 25.415038169732792,
      "snr_pd90_scene_se_db": null,
-     "threshold_rise_db": 14.795832869791514,
-     "training_others_dbc": -7.2404967333547905,
+     "threshold_rise_db": 14.795845718323777,
+     "training_others_dbc": -7.240497190192645,
      "training_own_dbc": -22.02186010551469
     },
     "doppler_folds": 0,

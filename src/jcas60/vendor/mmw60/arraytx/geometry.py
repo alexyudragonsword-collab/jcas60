@@ -1,4 +1,4 @@
-# Vendored from mmw60_trx@9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b: src/mmw60/vendor/arraytx/geometry.py
+# Vendored from mmw60_trx@4a52a1b947bdb34980d6cb3ab736b9d6c3586548: src/mmw60/vendor/arraytx/geometry.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 # Vendored from array_tx@286609e99c495712e026a913d4a2a066be11352c: src/arraytx/geometry.py
 # Adapted-copy policy: see src/mmw60/vendor/__init__.py

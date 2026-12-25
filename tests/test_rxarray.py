@@ -111,10 +111,11 @@ def test_law4_the_leakage_in_every_chain(rx):
     assert k["need_compression_db"] == cost.need_compression_db.value == pytest.approx(37.90, abs=0.006) and k["need_compression_db"] < k["need_db"]
     assert k["need_pn_db"] == cost.need_pn_db.value == pytest.approx(37.20, abs=0.006)
     assert abs(k["no_leak_sim_db"] - k["no_leak_closed_db"]) < 0.3
-    # one chain with the leakage sits at 12.6 dB of SNR, where the simulated peak reads high (+0.80 dB here; +0.52 at
-    # the 40 dB gain setting, +0.84 before the range window, +1.03 on the former LO at 10 dB of SNR: cairn/LOG.md
-    # 2026-12-04); with the target 20 dB up the roads agree and the floor does not move
-    assert k["one_chain_sim_db"] - k["one_chain_closed_db"] == pytest.approx(0.80, abs=0.01)
+    # one chain with the leakage sits at 12.6 dB of SNR, where the simulated peak reads high (+0.79 dB here, +0.80 until
+    # the x10 LO's profile was re-exported, mmw60_trx 4a52a1b; +0.52 at the 40 dB gain setting, +0.84 before the range
+    # window, +1.03 on the former LO at 10 dB of SNR: cairn/LOG.md 2026-12-04); with the target 20 dB up the roads agree
+    # and the floor does not move
+    assert k["one_chain_sim_db"] - k["one_chain_closed_db"] == pytest.approx(0.79, abs=0.01)
     assert abs(k["one_chain_loud_sim_db"] - k["one_chain_loud_closed_db"]) < 0.2 and abs(k["one_chain_floor_moves_db"]) < 0.05
     look, skirt, null = k["cases"]
     # law 4's line.  The three cases average 4 frames (per-frame scatter about 0.6 dB): +0.55 / -0.24 / +0.06 dB here
@@ -170,10 +171,11 @@ def test_law4_three_combiners_on_the_same_frames(rx):
             gap = m["snr_sim_db"] - m["snr_closed_db"]
             gaps[(r["share"], how)] = gap
     # law 4's line, with the one cell that crosses it named: the projected combiner at 0.9 sits at 12 dB of SNR and
-    # its 4 frames read +1.36 dB.  Looked into, not tuned (cairn/LOG.md 2026-12-07): the same cell on 16 frames is
-    # -0.06 dB, and its four sets of 4 frames read 13.56 / 12.16 / 11.51 / 10.85 dB -- the examples print the first
-    # set.  leak_frames stays 4; the ROADMAP holds it.
-    assert len(gaps) == 14 and gaps.pop((0.9, "projected")) == pytest.approx(1.36, abs=0.01)
+    # its 4 frames read +1.35 dB (+1.36 until the x10 LO's profile was re-exported, mmw60_trx 4a52a1b).  Looked into,
+    # not tuned (cairn/LOG.md 2026-12-07, on the profile before): the same cell on 16 frames was -0.06 dB, and its four
+    # sets of 4 frames read 13.56 / 12.16 / 11.51 / 10.85 dB -- the examples print the first set (13.55 now).
+    # leak_frames stays 4; the ROADMAP holds it.
+    assert len(gaps) == 14 and gaps.pop((0.9, "projected")) == pytest.approx(1.35, abs=0.01)
     assert all(abs(g) < 1.0 for g in gaps.values())
     assert min(gaps.values()) == pytest.approx(-0.24, abs=0.01) and max(gaps, key=gaps.get) == (1.0, "adaptive")
     assert all(-0.25 < g < 0.62 for g in gaps.values())
