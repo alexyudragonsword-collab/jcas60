@@ -46,7 +46,9 @@ def test_row_a_equals_fmcw_radars_report_item_by_item(t):
     # 42.81 dB) and the two engines differ by +0.12 dB where they differed by +0.10 (the default config: +0.05 -> +0.07)
     # 0.2.46: its LO spectrum is the loop's continuous-time output and the chirp generator's quantisation is added over the whole
     # grid of the x10 LO file: the statistical side reads 42.82 dB again (per-look SNR +0.0094 dB) and the difference is +0.11
-    assert a["paths_delta_db"].value == 0.11 and A.provenance()["config"] in a["paths_delta_db"].ref
+    # 0.2.47: a cell's phase-noise floor counts only what changes from chirp to chirp; its example 00 expects 42.83 dB: +0.09
+    # (0.2.48, the x10 LO's profile re-exported, does not move the line)
+    assert a["paths_delta_db"].value == 0.09 and A.provenance()["config"] in a["paths_delta_db"].ref
     assert A.engines_difference_db("default").value == 0.07
 
 

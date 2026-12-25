@@ -187,7 +187,10 @@ def test_x3_this_librarys_response_at_the_reports_places_read_its_way_is_the_rep
     """The report's skirt: the interferer's own response as it moves, the largest value within half a bin either way
     of the victim's place.  This library's map, the response put at the report's places and read the same way, gives
     the report's figure within 0.011 dB for the 76 offsets of sections 8-10.  One of the fast list's is 1.13 dB off, 55
-    dB down: a target at 50 m/s moves 5 mm inside a chirp, which the report's sum has and this library's map has not."""
+    dB down: a target at 50 m/s moves 5 mm inside a chirp, which the report's sum has and this library's map has not.
+    Where the report's strongest is phase noise it is the report's alone: two of the fast list's points until
+    fmcw_radar 0.2.47 (-83.86 / -80.12 dB), one since -- a cell's phase-noise floor counts only what changes from chirp
+    to chirp, the 45 m/s point's reads -86.85 dB and the 30 m/s point's is under the 50 m/s target's response (-85.59)."""
     n = noise = 0
     for name, c in ctx["by"].items():
         assert c["by_window"] + c["by_noise"] == c["n"]
@@ -202,8 +205,11 @@ def test_x3_this_librarys_response_at_the_reports_places_read_its_way_is_the_rep
             if name != "fast":
                 assert r["envelope_db"] == pytest.approx(r["skirt_report_db"], abs=0.011)
                 n += 1
-    assert n == 76 and noise == 2
-    assert [ctx["by"][k]["by_noise"] for k in ("body", "wall", "fan", "fast")] == [0, 0, 0, 2]
+    assert n == 76 and noise == 1
+    assert [ctx["by"][k]["by_noise"] for k in ("body", "wall", "fan", "fast")] == [0, 0, 0, 1]
+    by = {r["name"]: r for r in ctx["by"]["fast"]["points"]}
+    assert by["45 m/s"]["kind_report"] != RS.WINDOW and by["45 m/s"]["skirt_report_db"] == pytest.approx(-86.85, abs=0.01)
+    assert by["30 m/s"]["kind_report"] == RS.WINDOW and by["30 m/s"]["skirt_report_db"] == pytest.approx(-85.59, abs=0.01)
     assert [round(ctx["by"][k]["envelope_diff_db"], 2) for k in ("body", "wall", "fan")] == [0.01, 0.00, 0.01]
     q = ctx["by"]["fast"]["envelope_diff_at"]
     assert ctx["by"]["fast"]["envelope_diff_db"] == pytest.approx(1.13, abs=0.01)
@@ -460,7 +466,14 @@ def test_fmcw_radars_own_count_is_recorded_and_agrees_where_the_phase_sets_suffi
         first = RS.record(c["name"])["report"]["targets"][0]["cfar"]
         assert [q["alone"] for q in c["runs"]] == [True, False, False] and all(q["trials"] == U.TRIALS and q["phases"] == "random" for q in c["runs"])
         assert c["runs"][0]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9) and c["runs"][1]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9)
-        assert c["runs"][2]["snr_db"] == pytest.approx(first["snr_pd90_scene_db"] if first["snr_pd90_scene_db"] is not None else first["snr_db"], abs=1e-9)
+        # the count's own closed form is fmcw_radar's scene_cfar called alone, which since 0.2.47 builds the LO's whole
+        # profile where the report's takes the part that changes from chirp to chirp (identical until then).  The needs
+        # are 4.4e-9 / 9.8e-9 / 6.6e-7 dB apart on the fan10 / body / wall tables; the table's own SNR, which is where
+        # the fan20 count is run (no SNR gets to 0.9 there), is 0.018 dB lower called alone: 42.8125 against 42.8305
+        if first["snr_pd90_scene_db"] is not None:
+            assert c["runs"][2]["snr_db"] == pytest.approx(first["snr_pd90_scene_db"], abs=1e-6)
+        else:
+            assert c["name"] == "fan20" and first["snr_db"] - c["runs"][2]["snr_db"] == pytest.approx(0.0180, abs=0.0005)
         assert c["runs"][2]["at"] == ("table" if first["snr_pd90_scene_db"] is None else "scene")
         assert c["worst_sigmas_here"] < 3.0, (c["name"], c["worst_sigmas_here"])
     got = {c["name"]: [q["detections"] for q in c["runs"]] for c in k["counted"]}

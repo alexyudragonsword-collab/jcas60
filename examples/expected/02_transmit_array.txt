@@ -72,9 +72,9 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   row B (L-CEF) at 5 m, SNR on the grid, closed form with the limiter, the LO's phase noise and the ADC at once; what binds the isolation everywhere: ADC quantisation
   the N leakages are one waveform N times: they add as phasors, anywhere from nothing to all in phase, and the phases move with the beam; this library has no model of them
   both roads at N = 32, communication limit, EIRP 40.00 dBm, with the limiter, the LO's phase noise and the ADC on (no leakage: closed 40.55 dB, simulated 40.59 dB):
-    sum of powers  leakage  -18.55 dBm: closed 29.21 dB, simulated 29.28 dB, difference +0.07 dB (closed: echo -14.89 dB, phase noise +3.48 dB and ADC +5.96 dB against the thermal floor)
-    all in phase   leakage   -3.50 dBm: closed 14.48 dB, simulated 15.44 dB, difference +0.95 dB (closed: echo -30.16 dB, phase noise +18.52 dB and ADC +21.00 dB against the thermal floor)
-  the target 20 dB stronger, the same leakage: sum of powers closed 49.21 dB, simulated 49.03 dB (-0.18 dB; the floor moves +0.30 dB); all in phase closed 34.48 dB, simulated 34.77 dB (+0.29 dB; the floor moves -0.02 dB)
+    sum of powers  leakage  -18.55 dBm: closed 29.21 dB, simulated 29.28 dB, difference +0.06 dB (closed: echo -14.89 dB, phase noise +3.48 dB and ADC +5.96 dB against the thermal floor)
+    all in phase   leakage   -3.50 dBm: closed 14.48 dB, simulated 15.43 dB, difference +0.95 dB (closed: echo -30.16 dB, phase noise +18.52 dB and ADC +21.00 dB against the thermal floor)
+  the target 20 dB stronger, the same leakage: sum of powers closed 49.21 dB, simulated 49.04 dB (-0.18 dB; the floor moves +0.30 dB); all in phase closed 34.48 dB, simulated 34.77 dB (+0.29 dB; the floor moves -0.02 dB)
   so where the SNR is near 12 dB the simulated peak reads high, the floor does not: the in-phase difference is the reading, not the closed form (cairn/LOG.md, 2026-12-04)
   one transmitting and one receiving package antenna side by side have less isolation than this section takes: bgt60atr24aip 25 dB, bgt60cutr13aip 25 dB, bgt60ltr11aip 35 dB (datasheets, typ): every 'short by' above grows by 15 / 15 / 5 dB
 

@@ -30,7 +30,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
 
 == 3. the leakage in every chain (one transmit element, N = 8; each chain at 40 dB of isolation, antenna arrays with EBG: leakage -28 dBm; limiter, LO phase noise and ADC on; 4 frames) ==
   each chain has its own limiter and ADC: alone it needs one antenna's isolation, 39.68 dB (ADC quantisation); by compression alone 37.90 dB, and that part no combiner relaxes
-  one chain: without leakage 14.97 dB; with it, closed 12.56 dB, simulated 13.36 dB (echo -4.10 dB, phase noise -6.93 dB and ADC -4.45 dB against the thermal floor)
+  one chain: without leakage 14.97 dB; with it, closed 12.56 dB, simulated 13.35 dB (echo -4.10 dB, phase noise -6.93 dB and ADC -4.45 dB against the thermal floor)
   the same chain with the target 20 dB stronger: closed 32.56 dB, simulated 32.58 dB (+0.01 dB; the floor moves +0.03 dB): at 10 dB of SNR the simulated peak reads high, the floor does not
   combined, without leakage: closed 24.00 dB, simulated 24.08 dB
     the leakage comes through the combiner   as if from   left of it   SNR closed   simulated   difference
@@ -46,10 +46,10 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
    leakage left by the      as if           conventional              projected               adaptive    gain at the look, projected   adaptive   leakage left: projected   adaptive
  conventional combiner       from     closed / simulated     closed / simulated     closed / simulated             closed / simulated
                  1.000  20.00 deg     18.79 /  19.34 dB     blind /  blind dB     18.79 /  19.40 dB             blind / -48.73 dB   -0.07 dB                  -48.7 dB    -0.1 dB
-                 0.900  22.76 deg     19.03 /  19.16 dB     12.20 /  13.56 dB     19.28 /  19.53 dB            -10.00 / -10.00 dB   -0.55 dB                  -47.8 dB    -2.1 dB
-                 0.500  26.97 deg     20.17 /  20.26 dB     19.19 /  19.30 dB     20.82 /  20.93 dB             -3.01 /  -3.01 dB   -0.64 dB                  -46.9 dB    -7.9 dB
-                 0.125  31.37 deg     21.60 /  21.36 dB     21.62 /  21.38 dB     21.89 /  21.70 dB             -0.58 /  -0.58 dB   -0.20 dB                  -46.9 dB   -15.5 dB
-                 0.000  36.30 deg     22.20 /  22.26 dB     22.20 /  22.26 dB     22.20 /  22.29 dB              0.00 /  -0.00 dB   -0.03 dB                  -48.9 dB   -27.4 dB
+                 0.900  22.76 deg     19.03 /  19.16 dB     12.20 /  13.55 dB     19.28 /  19.53 dB            -10.00 / -10.00 dB   -0.55 dB                  -47.8 dB    -2.1 dB
+                 0.500  26.97 deg     20.17 /  20.27 dB     19.19 /  19.30 dB     20.82 /  20.93 dB             -3.01 /  -3.01 dB   -0.64 dB                  -46.9 dB    -7.9 dB
+                 0.125  31.37 deg     21.60 /  21.36 dB     21.62 /  21.37 dB     21.89 /  21.70 dB             -0.58 /  -0.58 dB   -0.20 dB                  -46.9 dB   -15.5 dB
+                 0.000  36.30 deg     22.20 /  22.26 dB     22.20 /  22.25 dB     22.20 /  22.29 dB              0.00 /  -0.00 dB   -0.03 dB                  -48.9 dB   -27.4 dB
   without leakage 24.00 dB; the most a null can give back 22.20 dB (each chain's limiter and ADC have already taken their parts -- the limiter takes the echo 0.47 dB further down than the thermal floor, the ADC's noise lifts that floor 1.33 dB -- and neither is undone)
   the projection is blind where the leakage sits at the look, and loses to the conventional combiner near it; the adaptive weights are never under either
   whatever the leakage's vector, the shares its N orthogonal beams receive sum to one: a plane wave's phases: sum 1.000000, largest 0.978; random gains and phases: sum 1.000000, largest 0.271
@@ -71,7 +71,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
        estimator    rms error: closed   simulated       mean
     conventional           0.4590 deg  0.4633 deg +0.1445 deg
        projected           1.0581 deg  1.0854 deg -0.1268 deg
-        adaptive           0.4540 deg  0.4718 deg +0.1171 deg
+        adaptive           0.4540 deg  0.4719 deg +0.1171 deg
   closed: first order, each estimator's metric applied to the derivative of the look and to the noise; the adaptive one (the inverse floor covariance) is the Cramer-Rao bound
   a hard null on the main lobe's edge takes the slope the direction is read on: the projected estimate is the worst, worse than ignoring the leakage
 

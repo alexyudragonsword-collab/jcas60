@@ -209,12 +209,17 @@ def test_every_row_is_on_one_lo_and_the_former_ones_stand_beside(st):
     a, own = lo["row_a"]["table"], lo["row_a"]["adpll"]
     assert lo["row_a"]["inputs_equal"] and "x10" in a["lo_source"] and "ADPLL" in own["lo_source"]
     assert a["snr_cell_db"] == pytest.approx(own["snr_cell_db"], abs=0.01)         # row A is thermal-noise limited at 5 m: its LO does not show
-    # the file is quieter than its ADPLL, but not by much: in band the chirp generator's quantisation is the floor
+    # the file is quieter than its ADPLL, but not by much in rms: in band the chirp generator's quantisation is the floor
     assert own["lo_rms_rad"] == pytest.approx(0.319, abs=0.001) and a["lo_rms_rad"] == pytest.approx(0.273, abs=0.001)
-    assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-66.6, abs=0.05), pytest.approx(-81.8, abs=0.05))
+    # a cell of the map is another matter since fmcw_radar 0.2.47: it counts only the part of the LO's noise that changes
+    # from chirp to chirp (the quantisation that repeats on every ramp is a pattern in the target's row), and of row A's
+    # LO that part is small -- -75.2 / -89.4 dBc where its own ADPLL has -66.4 / -81.8 (until then -66.6 / -81.8
+    # against -65.0 / -80.5: 1.6 dB apart on the map's mean, 8.8 dB now)
+    assert (a["pn_mean_cell_dbc"], a["pn_local_cell_dbc"]) == (pytest.approx(-75.18, abs=0.05), pytest.approx(-89.39, abs=0.05))
+    assert (own["pn_mean_cell_dbc"], own["pn_local_cell_dbc"]) == (pytest.approx(-66.41, abs=0.05), pytest.approx(-81.83, abs=0.05))
     x10, model = lo["rows"]
     assert x10["lo"].startswith("the table's") and model["lo"].startswith("beside")
-    assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.5, abs=0.05), pytest.approx(-93.0, abs=0.05))
+    assert (x10["at_1mhz_dbchz"], model["at_1mhz_dbchz"]) == (pytest.approx(-98.71, abs=0.05), pytest.approx(-93.0, abs=0.05))       # -98.52 until mmw60_trx 4a52a1b (the profile re-exported)
     assert model["need_pn_db"] == pytest.approx(41.2, abs=0.06) and x10["need_pn_db"] == pytest.approx(37.2, abs=0.06)       # 0.2 dB under the 40 dB setting's, with the NF
     # at the 36 dB gain setting the ADC binds row B on the table's LO, 39.68 dB, and 40 dB is enough by 0.32 dB; on the
     # model the phase noise binds, 41.20 dB, 1.20 dB short.  (At the 40 dB setting compression bound on both LOs, 41.90
@@ -253,7 +258,7 @@ def test_the_tables_lo_is_the_vendored_profile_and_the_model_is_the_row_beside()
     from jcas60 import config, frontend
     fe = config.setup().fe
     assert fe.pn_profile is not None and fe is frontend.shared()                   # law 2: the table's one instance
-    assert float(fe.pn_dbchz(1e6)) == pytest.approx(-98.5, abs=0.1) and float(fe.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
+    assert float(fe.pn_dbchz(1e6)) == pytest.approx(-98.71, abs=0.05) and float(fe.pn_dbchz(1e8)) == pytest.approx(-133.5, abs=0.1)
     assert float(fe.pn_dbchz(1.0)) == float(fe.pn_dbchz(100.0)) and np.all(np.diff(fe.pn_profile[0]) > 0)      # held flat below the file's first offset
     m = frontend.with_model_lo(fe)
     assert m.pn_profile is None and m.pn_basis is fe.pn_psd0_dbchz and float(m.pn_dbchz(1e6)) == pytest.approx(-93.0, abs=0.05)
