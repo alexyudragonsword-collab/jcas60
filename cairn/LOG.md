@@ -4,6 +4,16 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-25 · 两个上游都回了：fmcw_radar#72 验收并关；mmw60_trx#108 重导了、没合并——重新 pin 等它合并后一起做（只动文档）
+- **PR #54 已合并**（main `6b0a5cf`，CI 7 项全绿；合并时给了自己写的提交信息，GitHub 没有再自动加 `Co-authored-by` 那一行——#29–#53 的合并提交里那一行还在，没有动历史）。
+- **fmcw_radar#72**（它的 main `4306738`，只改记录）：CHANGELOG [0.2.46] 原句留着、追加了更正与 `parked.dither_bins` 一句——读过，在。它表里的数与本库两个 pin 上各录的 A 行报告逐项相同（`lo_rms_rad` 0.273038 → 0.272903、`residual_rms_rad` 0.069621 → 0.069490、`local_cell_dbc` −81.7519 → −81.8124、`mean_cell_dbc` −66.5600 → −66.5683、`dither_bins` 0.0889214 → 0.0889791）。`dither_bins` 的原因（积分换成参考时刻上的记录）没有在 polar_tx 里验证，照它说的记。已回复、关。
+- **它提前说的 0.2.47**：图上每格的相噪底不再把逐 chirp 重复的量化当噪声；A 行 `mean_cell_dbc` −66.57 → −75.16、`local_cell_dbc` −81.81 → −89.36，每 look SNR +0.0005 dB，示例 00 末行 +0.11 → +0.09 dB，Pd 0.9 的需要只动末位（它的数，本库没有复核）。本库会动的三处记在 ROADMAP；快目标表上受相噪限制的两个点（现在 −83.86 / −80.12 dB）它没有量，本库重新 pin 时量、回报。
+- **mmw60_trx#108**：重导的 ×10 剖面相噪低 0.02–0.21 dB，IPN −33.04 → −33.22 dBc，4 MHz 杂散高 0.8 dB（本库不读杂散）；在它的分支 `0939362`，没合并。附带问的 MCS14：确认是推的，它记进自己的待办。
+- **被推翻的判断**：本库 2026-12-24 写“动这份剖面的是 pll_simulator#94（`analyze()` 改报连续时间输出）”——是照 fmcw_radar 0.2.46 的 CHANGELOG 推的，没有读过 pll_simulator。mmw60_trx 逐个提交查了：那一笔不动这份预设；动的是 #90（DTC 增益误差的规则，占绝大部分）、#95、#99。ROADMAP 加了更正。
+- **查到的顺序问题**：A 行读的是 fmcw_radar 自己 vendor 的那份 mmw60_trx 文件。mmw60_trx 合并后只换本库这一边，“各行同一个本振文件”（铁律 2，`tests/test_laws.py`、`tests/test_table.py` 里对 `lo_source` 的断言）不成立；要 fmcw_radar 的副本先跟上。
+- **用户定的**（2026-12-25）：#72 验收并关、开这个只动文档的 PR；重新 pin 等 mmw60_trx 合并后两个上游一起做。
+- **下一步**：等 mmw60_trx 在 #108 补 main 的提交号 → 告诉用户、在 fmcw_radar 开一条请它跟上那份副本的请求 → 两个一起重新 pin（numbers-move，预期先写）。
+
 ## 2026-12-24 · 结果：§8–12 的和式换成了判决式（`CfarForm`），两行都换——A 行多要的各往上 0.1–0.2 dB，没有一句定性的话翻（feat/decision-form-sums）
 - **做了**：`budget.cfar_pd_cells` → `budget.cfar_pd_fields`；`body.Cells` 把每一格“被测格 + 417 个训练格”的复场交给 vendored 的 `CfarForm`，五个模块两行都走它。场在距离向逐格转相位（A 行 π·999/4000，ay 行 π）——不转时 A 行格上的点 `outside` 0.15，转了 1.9e-6，与统计的 tone 差 ≤ 6.1e-5。人的“分组读法”一行与 `threshold_nodes` 去掉。细账 `cairn/scene.md` 末尾一节。
 - **Q1 ✓**：A 行孤立目标 12.24 → 12.03 dB（报告 12.0329），§12 12.26 → 12.06；B 行 11.82 不动。
