@@ -9,8 +9,8 @@ import pytest
 import vendor_check as V
 
 REPO = Path(__file__).resolve().parent.parent
-PINS = {"spec_sources": "f25d122f574332bd410bf0d0b186353ac6929227", "mmw60_trx": "9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b",
-        "fmcw_radar": "2ccd85189ae1254c8c59c8f6c5fd5025b4765921"}
+PINS = {"spec_sources": "f25d122f574332bd410bf0d0b186353ac6929227", "mmw60_trx": "4a52a1b947bdb34980d6cb3ab736b9d6c3586548",
+        "fmcw_radar": "cd5dac2994823176ad52f0651da0558043e2d7d1"}
 
 
 def test_every_vendored_file_names_its_upstream_at_a_full_sha():

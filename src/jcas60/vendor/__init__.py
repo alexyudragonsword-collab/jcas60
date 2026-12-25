@@ -42,11 +42,13 @@ Pins
   recomputes the derived entries).
   Every number about the outside world enters here (law 1).
 
-* ``mmw60/`` -- mmw60_trx @ ``9453f75a0d1b8124d6ebce0c29e7d66c28b87d3b`` (its tag v0.4.0; the
-  ``ay/preamble.py`` of mmw60_trx#89 and the carrier-offset residual of mmw60_trx#97 are in it.  Against the pin
-  before, 80cdf70: two of the seven files changed -- its table has two more entries, the PER checks of its decoder
-  caps, which nothing here reads, and its comparison table as printed has three more columns on the be rows and a mark
-  under the two ay rows; the row read here is the same line):
+* ``mmw60/`` -- mmw60_trx @ ``4a52a1b947bdb34980d6cb3ab736b9d6c3586548`` (its main after mmw60_trx#108, not a tag:
+  the x10 LO's profile re-exported at pll_simulator ``2699caa`` -- the same 510 frequencies, L(f) lower by up to
+  0.21 dB between 1 kHz and 100 MHz, within 0.004 dB above; -98.52 -> -98.71 dBc/Hz at the 1 MHz the table quotes.
+  Against the pin before, 9453f75 (its tag v0.4.0): three of the seven files changed -- that profile; its table in
+  the cite and note of five entries nothing here reads; its comparison table as printed in 24 lines, the row read
+  here being the same line.  The ``ay/preamble.py`` of mmw60_trx#89 and the carrier-offset residual of mmw60_trx#97
+  are in it.  The profile is pinned together with fmcw_radar's copy of it, below: one file for every row, law 2):
 
   - ``ay/golay.py`` (the Golay recursion; numpy only),
   - ``ay/preamble.py`` (the standard single-carrier training field: Gu512 /
@@ -77,7 +79,12 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``2ccd85189ae1254c8c59c8f6c5fd5025b4765921`` (0.2.46:
+* ``fmcw_radar/`` -- fmcw_radar @ ``cd5dac2994823176ad52f0651da0558043e2d7d1`` (0.2.48,
+  fmcw_radar#74: its vendored copy of mmw60_trx's x10 LO profile is the re-exported one, the file at mmw60_trx
+  ``4a52a1b`` word for word -- the pin above; and 0.2.47: the phase-noise floor of a cell of the map counts only the
+  part of the LO's noise that changes from chirp to chirp, the quantisation that repeats on every ramp being a
+  pattern in the target's row and not a floor -- row A's report reads 6 to 9 dB lower there.  None of the seven
+  modules copied here changes in either; the reports and its example 00 do.  0.2.46:
   its LO spectrum is the loop's continuous-time output at every offset, and on
   a foreign noise file -- row A's case, mmw60_trx's x10 LO -- the chirp
   generator's two quantisation terms are added over the file's whole grid, not
