@@ -4,6 +4,15 @@
 
 ## 未发布
 
+### 指纹记录的环境带上 BLAS 线程数：线程数不同按“不同环境”比，不再报成“数动了”；入库的值一个没动
+- **为什么**：ROADMAP“没有做的”第 12 条（2026-12-22 发现）：一个和拆到几个线程上，末位就落在哪里——`table.cfar.pfa_cell_closed` 在 1 / 2 / 3 / 4 线程上是四个值（0.000119938767039 53047 / 53004 / 5294 / 53238）。`check` 在“同一个环境”里逐位比，而环境里没有线程数，所以单线程下录的记录会被读成动了几百个数。用户 2026-12-25 定的做法：只把线程数记进环境，不固定线程数，不动数。预期先单独提交（LOG 2026-12-25，Q1–Q7）。
+- **做了什么**：`tools/fingerprint.py::blas_threads()` 按 OpenBLAS 的规则算（`OPENBLAS_NUM_THREADS`、`GOTO_NUM_THREADS`、`OMP_NUM_THREADS`、`OPENBLAS_DEFAULT_NUM_THREADS` 里第一个是正数的，封顶在进程可用的核数；都没有就是可用的核数），`environment()` 末尾加 ` blas-threads N`。入库记录只改 `_environment` 一行（末尾加 ` blas-threads 4`）。不加依赖：规则在改代码之前拿 threadpoolctl（只装在临时目录）对过 13 种设置，含 `taskset` 限核。
+- **量到的**：改完后 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python tools/fingerprint.py check` 说“不同环境”，标量比到 1e-6，**0 个不同、退出 0**（没有这个标签时同一份记录是 947 个不同、退出 1）。把单线程那份逐位对入库的：21363 个值里 **947 个**标量不同（`scene.in_cell` 406、`studies.sync_cfar` 152、`scene.clutter` 145、`scene.row_a` 88、`scene.multipath` 69、其余 87），12 个数组哈希都相同，相对差最大 1.6e-9、中位 2.5e-14。不设线程数时入库记录与这棵树逐位相同（整套测试 255 个全过，2053 s）。
+- **没有对上预期的**：规则多一个变量（`OPENBLAS_DEFAULT_NUM_THREADS`，预期只列了三个）；单线程下不同的是 947 个、最大 1.6e-9，预期抄的是 2026-12-22 那棵树上的 157 个、1.2e-11。
+- **这一个 PR 上 CI 的 fingerprint 作业是松的**：它并排录 base 与 head，base 的工具不写线程数，两边环境字面不同，就按 1e-6 比、不比哈希。逐位不变由本地那条“入库记录 = 这棵树的指纹”证明。合并之后两边都带线程数，恢复逐位。
+- **留下的**（ROADMAP 第 12 条原处）：线程数是按规则算的，换了 BLAS 规则就不对（后果只是平白报“数动了”，不会放过真动了的数）；OpenBLAS 按 CPU 型号选内核，环境里只有 `x86_64`，没有量过。
+- **顺带**：`cairn/architecture-invariants.md` 铁律 5 那一行的个数还是 2026-12-22 的 21394，就地改成现在的 21363 并注明。
+
 ### mmw60_trx 重新 pin 到 `4a52a1b`、fmcw_radar 到 `cd5dac2`（0.2.48），两个一起：各行读重导后的同一份 ×10 本振剖面；A 行图上每格的相噪底低 7.6–8.6 dB
 - **为什么**：mmw60_trx 把 ×10 本振的时钟剖面在 pll_simulator 现在的谱上重导了（mmw60_trx#108，本库要的），fmcw_radar 把它 vendor 的那一份跟上了（fmcw_radar#74，本库要的；0.2.48）。A 行读 fmcw_radar 的报告、ay 各行读本库 vendor 的 mmw60_trx，只换一边两行就不是同一个文件（铁律 2），所以一步换两个。fmcw_radar 这一步同时带进它的 0.2.47：图上每格的相噪底只算本振噪声里随 chirp 变的部分。预期先单独提交。
 - **做了什么（只换 pin，本库的代码没有改）**：15 个 vendored 文件——11 个代码文件只换文件头；剖面、mmw60_trx 的 `survey.yaml`（5 条的 cite / note，本库一条不读）、它的示例 04 期望输出（24 行，本库读的那一行逐字没变）、fmcw_radar 的示例 00 期望输出（2 行）换正文。pin 四处；`vendor_check --strict` 22 verbatim；13 份上游记录重录（372 s）。

@@ -4,6 +4,17 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-26 · 结果：指纹记录的 `_environment` 带上了 BLAS 线程数（ROADMAP“没有做的”第 12 条，做完）——单线程下 `check` 从“数动了”变成“不同环境、0 个不同”；入库的值一个没动
+- **做的**：`tools/fingerprint.py::blas_threads()` 按 OpenBLAS 的规则算线程数，`environment()` 末尾加 ` blas-threads N`；入库记录只改了 `_environment` 一行（`… x86_64` → `… x86_64 blas-threads 4`）；测试一条（254 → 255，预期写的 257 上下）。不加依赖。
+- **Q1 对了一半**：规则与 threadpoolctl（只装在临时目录）读到的 numpy、scipy 两份 OpenBLAS（都是 pthreads、SkylakeX 内核）在 13 种设置上一致：不设 4、`OMP=1` 1、`OPENBLAS=2 OMP=1` 2、`GOTO=2 OMP=3` 2、`OPENBLAS=3 GOTO=2` 3、`OPENBLAS=8` 4（封顶在可用的核数）、`OMP=0` 4、`OPENBLAS=abc OMP=2` 2、`MKL=1` 4；`taskset` 限 2 核不设变量读 2（估的六成，对），再设 `OMP=4` 仍是 2。**没有预期到**：还有第四个变量 `OPENBLAS_DEFAULT_NUM_THREADS`（设 2 读 2，排在前三个之后）——预期里的规则只列了三个，量到之后加进去了。
+- **Q2**：`table.cfar.pfa_cell_closed` 在 1 / 2 / 3 / 4 线程上是 0.000119938767039**53047** / **53004** / **5294** / **53238**，四个值；显式设 4、`OPENBLAS=8`（封顶到 4）与不设逐位相同；`OMP=1` 与 `taskset` 一个核相同，`OMP=2` 与 `taskset` 两个核相同——定末位的是线程数，不是变量怎么设的。
+- **Q3 结论对，个数不对**：改完后 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python tools/fingerprint.py check` 说“different environments (… blas-threads 4 / … blas-threads 1)”，0 个不同，退出 0（1317 s）。逐位比（把单线程那份录下来、对入库的）不同的是 **947 个**标量，不是预期抄的 157 个——157 是 2026-12-22 那棵树上的数，之后 §8–12 换了判决式、两个上游重新 pin：`scene.in_cell` 406、`studies.sync_cfar` 152、`scene.clutter` 145、`scene.row_a` 88、`scene.multipath` 69、`scene.body` 29、两组图的标量各 18、`scene.fold` 11、`table` 11；12 个数组哈希一个没动。相对差最大 **1.6e-9**（预期写 ≤ 1.2e-11；最大的几个是接近零的“差几个 σ”，量本身 1e-3 到 4e-2），中位 2.5e-14，过 1e-10 的 5 个——离 1e-6 还有近三个量级。
+- **Q4 对**：不设线程数时整套测试里“入库记录 = 这棵树的指纹”那一条逐位过（两边都是 `blas-threads 4`）；21363 个值 0 个动，不带 numbers-move。CI 的 fingerprint 作业在这一个 PR 上是松的（base 的工具不写线程数，两边字面不同），写进了 PR 描述。
+- **Q7**：整套 255 个全过，2053 s；`check` 一遍 1317 s。
+- **break-check（各自变红后逐字节恢复）**：① 线程数不封顶在可用核数 → 规则那条测试红（第 38 行）；② 不读 `OMP_NUM_THREADS` → 红（第 35 行）；③ 入库记录的 `_environment` 去掉线程数 → 红（第 43 行）；④ 把单线程那份记录的标签改成 4 线程再比 → `947 values differ`、退出 1，就是没有这个标签时的样子。
+- **留下的**（ROADMAP“没有做的”第 12 条原处）：线程数是按规则算的，不是从库里读的——换了 BLAS（MKL、Accelerate）规则就不对，后果只是平白报“数动了”；OpenBLAS 按 CPU 型号选内核，`_environment` 只写 `x86_64`，没有量过。
+- **顺带改的一处文档**：`cairn/architecture-invariants.md` 铁律 5 那一行写的还是 2026-12-22 的 21394 个值，现在是 21363（场景 16763 → 16733，§11 那一块 5950 → 5947，§12 1614 → 1616）——那一行就地改了并注明日期。
+
 ## 2026-12-25 · 预期：指纹记录把 BLAS 线程数记进 `_environment`（ROADMAP“没有做的”第 12 条；用户定的做法：只记、不固定，不动数）——写在改任何东西、跑任何东西之前
 - **要做的**：`tools/fingerprint.py::environment()` 末尾加线程数；入库记录的 `_environment` 跟着加（值一个不动）。线程数不同 → 两份记录按“不同环境”比（标量 1e-6、数组哈希不比，照现有的话说出来）。不加依赖。
 - **Q1 线程数怎么读**：按规则算——`OPENBLAS_NUM_THREADS`、`GOTO_NUM_THREADS`、`OMP_NUM_THREADS` 里第一个设了的，否则进程可用的 CPU 数。预期与 threadpoolctl（只装在临时目录里对一次，不进依赖）读到的 numpy、scipy 两份 OpenBLAS 的线程数一致：不设 4、`OMP=1` 是 1、`OPENBLAS=2 OMP=1` 是 2。**没有把握的一处**：`taskset` 限到 2 个核而不设变量时，估它读 2（OpenBLAS 按亲和性数核），六成。
