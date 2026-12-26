@@ -63,7 +63,11 @@ CA-CFAR with the whole list on the map as well, and the ledgers from sections
 
 After the steps -- where in its cell the target lies: section 12 is
 :mod:`jcas60.in_cell`'s (section 9's wall with the grid slid over a cell,
-rows B and A read one way, row B on two roads).
+rows B and A read one way, row B on two roads).  And the three of them in one
+scene: section 13 is :mod:`jcas60.together`'s (section 8's person, every
+point with its images in section 9's wall, under section 10's fan -- whether
+the costs of those sections may be added; row B on two roads, row A on the
+closed form).
 """
 from __future__ import annotations
 
@@ -86,6 +90,7 @@ from . import regulatory as R
 from . import row_a_scene
 from . import sources as S
 from . import table as T
+from . import together
 from . import wavesim as W
 from .physconst import C0, db, undb
 from .sources import Num, derive
@@ -878,7 +883,7 @@ def build() -> dict:
     return {"setup": s, "unambiguous": unambiguous(s), "fast": fast_on_map(s, bench), "fold": fold_decision(s, bench, need), "stagger": two_intervals(s, bench),
             "aligned": aligned_on_map(s, bench), "maps": fold_map_detection(s, bench, need, pfa),
             "keystone": keystone_on_map(s, bench), "keystone_maps": keystone_detection(s, bench, need, pfa), "body": body.build(s, bench, pfa, need), "multipath": multipath.build(s, bench, pfa, need),
-            "clutter": clutter.build(s, bench, pfa, need), "row_a": row_a_scene.build(s), "in_cell": in_cell.build(s, pfa)}
+            "clutter": clutter.build(s, bench, pfa, need), "row_a": row_a_scene.build(s), "in_cell": in_cell.build(s, pfa), "together": together.build(s, pfa)}
 
 
 def _snr(x) -> str:
@@ -1078,4 +1083,6 @@ def render(t: dict | None = None) -> str:
     digits = int(row_a_scene.cfg("decimals"))
     L.extend(row_a_scene.render(t["row_a"], {round(r["velocity_mps"], digits): {"walk_chips": r["walk_chips"], "walk_db": r["parts"]["walk_db"]} for r in f["fields"][0]["rows"]}))
     L.extend(in_cell.render(t["in_cell"]))
+    w("")
+    L.extend(together.render(t["together"]))
     return "\n".join(L) + "\n"

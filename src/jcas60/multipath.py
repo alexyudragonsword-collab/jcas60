@@ -176,16 +176,23 @@ def exponents(plane: str | None = None) -> tuple:
     return tuple(arrays.pattern_exponent(arrays._hpbw(cases[str(name)])[1]) for name in pair)
 
 
-def paths(g: B.Geometry, speed_mps: float, lay: Layout, surface: Surface, m_tx: float, m_rx: float) -> list:
-    """The three paths as :class:`body.Placed` points, the direct one at :data:`DIRECT` with weight 1.  The target
-    moves along the plane, receding at ``speed_mps`` on the direct path; the antenna looks at the target, and the
-    image is seen through the pattern that far off boresight (one leg of the one-leg paths, both of the other)."""
+def images(p: body.Placed, lay: Layout, surface: Surface, m_tx: float, m_rx: float, names: tuple = (NAMES[ONCE], NAMES[TWICE])) -> tuple:
+    """A point's two images in the plane -- over it on one leg, over it on both -- as :class:`body.Placed` points.  The
+    point moves along the plane (its direct path lengthens at ``p.path_rate_mps``); the antenna looks at the point, and
+    the image is seen through the pattern that far off boresight (one leg of the one-leg paths, both of the other)."""
     reach = lay.slant_m / lay.image_m
     a_tx, a_rx = (math.cos(math.radians(lay.off_boresight_deg)) ** (m / 2.0) for m in (m_tx, m_rx))
-    extra, rate = (lay.image_m - lay.slant_m) / C0, g.path_rate(speed_mps)
-    return [body.Placed(NAMES[ONCE], g.delay_s + extra, rate * (1.0 + reach) / 2.0, (surface.once(lay.incidence_deg) * reach * (a_tx + a_rx)) ** 2),
-            body.Placed(NAMES[DIRECT], g.delay_s, rate, 1.0),
-            body.Placed(NAMES[TWICE], g.delay_s + 2.0 * extra, rate * reach, (surface.twice(lay.incidence_deg) * reach ** 2 * a_tx * a_rx) ** 2)]
+    extra, rate = (lay.image_m - lay.slant_m) / C0, p.path_rate_mps
+    return (body.Placed(names[0], p.delay_s + extra, rate * (1.0 + reach) / 2.0, p.weight * (surface.once(lay.incidence_deg) * reach * (a_tx + a_rx)) ** 2),
+            body.Placed(names[1], p.delay_s + 2.0 * extra, rate * reach, p.weight * (surface.twice(lay.incidence_deg) * reach ** 2 * a_tx * a_rx) ** 2))
+
+
+def paths(g: B.Geometry, speed_mps: float, lay: Layout, surface: Surface, m_tx: float, m_rx: float) -> list:
+    """The three paths as :class:`body.Placed` points, the direct one at :data:`DIRECT` with weight 1.  The target
+    moves along the plane, receding at ``speed_mps`` on the direct path (:func:`images`)."""
+    direct = body.Placed(NAMES[DIRECT], g.delay_s, g.path_rate(speed_mps), 1.0)
+    once, twice = images(direct, lay, surface, m_tx, m_rx)
+    return [once, direct, twice]
 
 
 def turns() -> np.ndarray:
