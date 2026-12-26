@@ -19,7 +19,10 @@ and the head commit recorded side by side in one job.  The kept record names
 the environment that wrote it (``_environment``); ``check`` is exact in that
 environment -- which is how a refactor is proved locally -- and in another
 one it compares the scalars to a relative 1e-6 and leaves the array hashes
-out, saying so.  A change meant to move numbers lists them in its commit
+out, saying so.  The environment includes the number of threads the BLAS
+runs on (``blas_threads``): a sum split over another number of threads ends
+on other last digits, and without the count such a record read as "numbers
+moved".  A change meant to move numbers lists them in its commit
 message with the ``(numbers-move: why)`` marker CI looks for, and re-records
 the kept file.
 """
@@ -67,11 +70,38 @@ def _flat(prefix: str, v, out: dict) -> None:
         out[prefix] = f"<{type(v).__name__}>"
 
 
+#: where OpenBLAS (pthreads, the build in numpy's and scipy's wheels) takes its thread count from, first set first
+THREAD_VARIABLES = ("OPENBLAS_NUM_THREADS", "GOTO_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_DEFAULT_NUM_THREADS")
+
+
+def blas_threads(env=None, available: int | None = None) -> int:
+    """How many threads the BLAS under numpy and scipy runs on -- by OpenBLAS's rule, not read from the library.
+
+    The first of ``THREAD_VARIABLES`` that holds a positive whole number, never more than the CPUs this process may
+    use; with none set, those CPUs.  (Held against threadpoolctl's reading of both libraries on 2026-12-25, 13
+    settings: a value that is no number or not positive is passed over, a count above the CPUs is cut to them, a
+    process confined to 2 of 4 CPUs runs on 2.)  It is a rule so that the fingerprint needs nothing installed beside
+    numpy and scipy.  Where it is wrong -- another BLAS -- two records made on different thread counts carry the same
+    environment and are compared exactly: last digits are reported as moved numbers, none that moved is let through.
+    """
+    import os
+    import re
+    env = os.environ if env is None else env
+    if available is None:
+        available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    for name in THREAD_VARIABLES:
+        m = re.match(r"\s*\+?(\d+)", env.get(name, ""))               # read as C's atoi does
+        if m and int(m.group(1)) > 0:
+            return min(int(m.group(1)), available)
+    return available
+
+
 def environment() -> str:
     import platform
 
     import scipy
-    return f"python {platform.python_version()} numpy {np.__version__} scipy {scipy.__version__} {platform.machine()}"
+    return (f"python {platform.python_version()} numpy {np.__version__} scipy {scipy.__version__} {platform.machine()} "
+            f"blas-threads {blas_threads()}")
 
 
 def record() -> dict:
