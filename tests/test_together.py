@@ -9,6 +9,7 @@ import pytest
 from jcas60 import body, config, multipath, scene
 from jcas60 import budget as B
 from jcas60 import clutter as K
+from jcas60 import in_cell as I
 from jcas60 import sources as S
 from jcas60 import table as T
 from jcas60 import together as G
@@ -213,10 +214,96 @@ def test_the_count_is_made_of_the_same_parts_and_other_draws(ctx):
 
 
 # ----------------------------------------------------------------------------- the section in its place
+# ----------------------------------------------------------------------------- the person anywhere in its cell
+def _any(ctx, row: str) -> dict:
+    return {e["label"]: e for e in ctx["b"][row]["anywhere"]["rows"]}
+
+
+def test_anywhere_the_one_point_is_section_12s_on_both_rows(ctx):
+    """The places are section 12's, and what one point needs over them -- alone, and beside the wall -- is what section
+    12's own sums say (those at the table's speed and on their own phases: the wall's figure within 0.2 dB)."""
+    s, pd = ctx["s"], ctx["s"].pd.value
+    for key, (name, grid, stats, guard, train, as_map) in zip("ba", I.maps(s, ctx["pfa"].value)):
+        a = ctx["b"][key]["anywhere"]
+        assert a["along"] == I.slides() and a["places"] == len(I.slides()) ** 2
+        for wall_m in (0.5, 0.75):
+            ref = I.sweep(grid, stats, guard, train, as_map(I.wall_paths(s, wall_m)), {I.TOGETHER: I.turns()[I.TOGETHER]}, I.slides(), pd)[I.TOGETHER]
+            assert a["straddle_db"] == pytest.approx(ref["straddle_db"], abs=0.02)
+            assert _any(ctx, key)[f"wall {wall_m:g} m"][G.POINT]["more_db"] == pytest.approx(ref["any"]["more_db"], abs=0.2)
+    assert ctx["b"]["b"]["anywhere"]["straddle_db"] == pytest.approx(1.60, abs=0.03) and ctx["b"]["a"]["anywhere"]["straddle_db"] == pytest.approx(0.72, abs=0.03)
+
+
+def test_anywhere_a_slide_of_a_whole_cell_changes_nothing(ctx):
+    """The grid slid by one Doppler row and one CFAR cell is the grid: the cells read are the next ones, the figures the same."""
+    s, base, pd = ctx["s"], ctx["row"], ctx["s"].pd.value
+    slid = G.Row(s, ctx["g"], base.grid, base.stats, int(s.sim["cfar_guard"]), int(s.sim["cfar_train"]), (1.0, float(base.grid.pad)), base.win.unit)
+    for who in (G.POINT, G.PERSON):
+        assert tuple(np.subtract(slid.cell(who), base.cell(who))) == (1, 1)
+        a, b = (r.read(r.field(r.cell(who), who, min(G.walls())), pd) for r in (base, slid))
+        assert b["ceiling"] == pytest.approx(a["ceiling"], abs=1e-9) and b["cell_db"] == pytest.approx(a["cell_db"], abs=1e-9)
+
+
+def test_anywhere_every_place_has_draws_of_its_own(ctx):
+    """The places taken as one are 16 x 500 draws that share nothing: parts of the 2000 on-cell draws tie the places
+    together (and put the sums 0.007 of Pd from the count)."""
+    n = int(G.cfg("draws_a_place"))
+    a, b = G.drawn_anew(n, 8, 0), G.drawn_anew(n, 8, 1)
+    assert a["points"].shape == (n, 8) and a["phi"].shape == (n, 1)
+    assert not np.allclose(a["points"], b["points"]) and not np.allclose(a["phi"], b["phi"])
+    assert not np.allclose(a["points"], body.phases(8)[:n])
+    assert np.sort(np.angle(a["phi"][:, 0]) % (2 * np.pi)) == pytest.approx((np.arange(n) + 0.5) / n * 2 * np.pi)       # phi: once round, evenly
+    assert ctx["b"]["b"]["anywhere"]["draws_a_place"] == n
+
+
+def test_anywhere_the_person_alone_costs_a_little_more_than_on_a_cell(ctx):
+    """Against the one point taken the same way: +5.73 dB on row B (on a cell +5.52), +6.51 on row A (+5.74).  The point
+    loses 1.60 / 0.72 dB off its cell; the person loses more (expected: less)."""
+    for row, on, off in (("b", "B", 5.73), ("a", "A", 6.51)):
+        e = _any(ctx, row)["alone"]
+        assert e[G.PERSON]["more_db"] == pytest.approx(off, abs=0.15) and e[G.PERSON]["need_sigma_db"] < 0.1
+        assert e[G.PERSON]["more_db"] > _more(ctx[on]["alone"]) and e[G.PERSON]["never"] == 0
+        assert e[G.POINT]["more_db"] == pytest.approx(0.0, abs=1e-9) and e["over_parts_db"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_anywhere_the_far_walls_add_and_the_near_one_does_not(ctx):
+    """Wall 1.5 m: the person and the wall's cost for a point add to +0.40 / 0.00 dB.  0.75 m: -0.08 +-0.09 on row B,
+    +1.51 on row A.  0.5 m: row B's Pd over the places stops at 0.909 +-0.003 -- over 0.9 by a hair, at more than 15 dB
+    over the point -- and at 6 of the 16 places never gets there; row A never at any place (0.752)."""
+    b, a = _any(ctx, "b"), _any(ctx, "a")
+    assert b["wall 1.5 m"]["over_parts_db"] == pytest.approx(0.40, abs=0.08) and a["wall 1.5 m"]["over_parts_db"] == pytest.approx(0.0, abs=0.02)
+    assert abs(b["wall 0.75 m"]["over_parts_db"]) < 0.4 and a["wall 0.75 m"]["over_parts_db"] == pytest.approx(1.51, abs=0.25)
+    near = b["wall 0.5 m"][G.PERSON]
+    assert near["ceiling"] == pytest.approx(0.909, abs=0.008) and near["ceiling_sigma"] < 0.005
+    assert near["more_db"] is None or near["more_db"] > 15.0
+    assert 3 <= near["never"] <= 10 and near["ceiling_span"][0] < 0.9 < near["ceiling_span"][1]
+    assert b["wall 0.5 m"]["parts_db"] == pytest.approx(11.5, abs=0.4)
+    far = a["wall 0.5 m"][G.PERSON]
+    assert far["more_db"] is None and far["never"] == 16 and far["ceiling"] == pytest.approx(0.752, abs=0.02) and far["ceiling_span"][1] < 0.9
+    assert a["wall 0.5 m"]["parts_db"] is not None and a["wall 0.5 m"]["over_parts_db"] is None
+
+
+def test_law4_anywhere_row_b_counted_at_every_place_agrees_with_the_sums(ctx):
+    """The second road of the person anywhere in its cell: the CA-CFAR on noise maps with the scene put in off the
+    cells, place by place, the counts added -- every Pd within three sigmas of the sums, and where Pd is not against
+    its ceiling the SNR read off the count within 0.5 dB and three sigmas."""
+    a = ctx["b"]["b"]["anywhere"]
+    c = {e["label"]: e for e in a["counted"]}
+    assert len(c) == 1 + len(a["rows"]) and all(e["trials"] == a["places"] * int(G.cfg("count_maps_a_place")) * 11 for e in c.values())
+    for e in c.values():
+        assert max(abs(x) for x in e["sigmas"]) < 3.0, e["label"]
+    for label in (G.POINT, f"{G.PERSON}, alone", f"{G.PERSON}, wall 1.5 m", f"{G.PERSON}, wall 0.75 m"):
+        e = c[label]
+        assert abs(e["need_counted_db"] - e["need_closed_db"]) < min(0.5, 3.0 * e["need_sigma_db"]), label
+    assert c[G.POINT]["need_closed_db"] == pytest.approx(a["one_point_db"], abs=1e-9)
+    assert ctx["b"]["a"]["anywhere"].get("counted") is None                              # row A: closed only
+
+
 def test_the_section_says_what_has_one_road_and_what_was_not_done(ctx):
     text = "\n".join(G.render(ctx["b"]))
     assert "row A (4 GHz), closed only" in text and "row B, the second road" in text
     assert "not done: the fan's own images in the wall; row A on a second road" in text
+    assert "-- the person anywhere in its cell: the grid slid over 16 places" in text and "the person off its cell under the fan" in text
+    assert "row B, the second road: the CA-CFAR on noise maps at every place" in text
     assert "neither road's need decides anything (the person, fan 0 dBsm; the person, wall 1.5 m + fan 0 dBsm)" in text
     assert "802.11bf" not in text
 

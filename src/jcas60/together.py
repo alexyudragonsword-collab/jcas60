@@ -30,6 +30,14 @@ the cell and its training cells as the mean (``budget.cfar_pd_fields``),
 averaged over the draws; and the CA-CFAR itself run on noise maps with the
 scene put in (:func:`counted`).  Row A has the closed form only.  Nothing
 here changes a number of sections 1-12.
+
+Anywhere in its cell (:func:`anywhere`).  All of the above has the torso on a
+cell, and for one point beside the wall that is about the dearest place there
+is (section 12).  So the person alone and the person beside every wall are
+read again with the grid slid over a cell -- section 12's places, the person
+in the cell that is strongest of the person alone at that place -- and the
+places are taken as one, against the one point taken the same way.  No fan in
+that part.  Row B's count is run at every place.
 """
 from __future__ import annotations
 
@@ -42,6 +50,7 @@ from scipy.optimize import brentq
 from . import body, clutter, multipath
 from . import budget as B
 from . import config
+from . import row_a_scene as RS
 from . import sources as S
 from .physconst import C0, db, undb
 from .sources import Num
@@ -106,17 +115,20 @@ def walls(with_fan: bool = False) -> list:
 
 
 # ----------------------------------------------------------------------------- a row's cells about the torso
-def window(grid: body.Grid, guard: int, train: int, torso: body.Placed, parts: list, reach_m: float) -> clutter.Window:
+def window(grid: body.Grid, guard: int, train: int, torso: body.Placed, parts: list, reach_m: float, slide: tuple = (0.0, 0.0), unit: float | None = None) -> clutter.Window:
     """Section 10's cells (every Doppler row, the torso on a cell) over the range cells that hold every point of
-    ``parts``, the fan's blades ``reach_m`` either side of the torso, and the training cells of a cell at either end."""
+    ``parts``, the fan's blades ``reach_m`` either side of the torso, and the training cells of a cell at either end.
+
+    ``slide`` (Doppler rows, padded range cells): the grid slid until the torso's place is that far from a cell;
+    ``unit`` then: the power the one point has standing on a cell (the unslid window's), which SNRs stay counted in."""
     m, h = grid.window.size, guard + train
     r0, c0 = body.where(grid, torso)
     at = [(body.where(grid, p)[1] - c0) * grid.pad for p in parts] + [sign * 2.0 * reach_m / C0 * grid.cells_per_s * grid.pad for sign in (-1.0, 1.0)]
     lo, hi = int(math.floor(min(at))) - h - 2, int(math.ceil(max(at))) + h + 2
-    rows, cells = r0 + np.arange(m) - m // 2, c0 + np.arange(lo, hi + 1) / grid.pad
+    rows, cells = r0 - slide[0] + np.arange(m) - m // 2, c0 + (np.arange(lo, hi + 1) - slide[1]) / grid.pad
     kernel = body._kernel(grid, rows)
     one = clutter._amps(kernel, body.slow_times(grid, [torso.delay_s], [body.moved(grid, torso)], cells))[0]
-    return clutter.Window(grid, guard, train, rows, cells, m // 2, -lo, kernel, one, float(abs(one[m // 2, -lo]) ** 2))
+    return clutter.Window(grid, guard, train, rows, cells, m // 2, -lo, kernel, one, float(abs(one[m // 2, -lo]) ** 2) if unit is None else unit)
 
 
 def amps(win: clutter.Window, placed: list) -> np.ndarray:
@@ -145,6 +157,14 @@ def drawn(n_points: int, n_fan: int, n_angles: int) -> dict:
     return {"n": n, "points": own, "phi": np.exp(2j * np.pi * rng.permutation((np.arange(n) + 0.5) / n))[:, None], "phis": turn(n, n_points), "fan": turn(n, n_fan), "angle": np.arange(n) % n_angles}
 
 
+def drawn_anew(n: int, n_points: int, tag: int) -> dict:
+    """``n`` draws of the points' own phases and of phi that are no part of :func:`drawn`'s (no fan in them): the
+    seed with ``tag`` joined to it."""
+    rng = np.random.default_rng([int(cfg("seed")), 2, tag])
+    turn = lambda *shape: np.exp(2j * np.pi * rng.uniform(size=shape))      # noqa: E731
+    return {"n": n, "points": turn(n, n_points), "phi": np.exp(2j * np.pi * rng.permutation((np.arange(n) + 0.5) / n))[:, None], "phis": turn(n, n_points)}
+
+
 def phi_of(d: dict, mode: str, delta: np.ndarray) -> np.ndarray:
     """(draws, points): every point's phi under one of :data:`PHASES`."""
     if mode == OWN:
@@ -156,7 +176,8 @@ def phi_of(d: dict, mode: str, delta: np.ndarray) -> np.ndarray:
 class Row:
     """One row's sums: the parts' values on a cell and its training cells, made when first asked for."""
 
-    def __init__(self, s, g: B.Geometry, grid: body.Grid, stats: dict, guard: int, train: int):
+    def __init__(self, s, g: B.Geometry, grid: body.Grid, stats: dict, guard: int, train: int, slide: tuple = (0.0, 0.0), unit: float | None = None, draws: dict | None = None):
+        """``slide``, ``unit``: :func:`window`'s (the grid slid off the torso); ``draws``: other draws than :func:`drawn`'s."""
         self.s, self.g, self.grid, self.stats = s, g, grid, stats
         self.placed = person(g)
         self.one = whole(self.placed)
@@ -164,12 +185,18 @@ class Row:
         self.fan = clutter.fan(s)
         self.room = clutter.room(g)
         images = [p for pair in mirrored(g, self.placed + [self.one], self.far) for p in pair]
-        self.win = window(grid, guard, train, self.one, self.placed + images, self.fan.radius_m)
+        self.win = window(grid, guard, train, self.one, self.placed + images, self.fan.radius_m, slide, unit)
         self.cells = body.Cells(grid, stats, guard, train)
-        self.blades = clutter.Blades(self.win, g, self.room, self.fan, multipath.exponents())
         self.steps = clutter.angles(self.fan)
-        self.draws = drawn(len(self.placed), self.fan.blades * self.fan.points, len(self.steps))
-        self._amps, self._fan = {}, {}
+        self.draws = drawn(len(self.placed), self.fan.blades * self.fan.points, len(self.steps)) if draws is None else draws
+        self._amps, self._fan, self._blades = {}, {}, None
+
+    @property
+    def blades(self) -> clutter.Blades:
+        """The fan's blades on this row's cells (made when a scene first has the fan)."""
+        if self._blades is None:
+            self._blades = clutter.Blades(self.win, self.g, self.room, self.fan, multipath.exponents())
+        return self._blades
 
     # -- the parts on the window
     def direct(self, who: str) -> np.ndarray:
@@ -221,14 +248,10 @@ class Row:
         draws' being so many and no more leaves that figure open (``need_sigma_db``; ``_lean``: draw by draw)."""
         coords = self.cells.coords(field)
         cell, ring = np.abs(field[:, 0]) ** 2, np.mean(np.abs(field[:, 1:]) ** 2, axis=1)
-        need, top = need_of(lambda snr: self.pd(coords, snr), pd), self.pds(coords, HIGH_DB)
-        out = {"need_db": need, "need_sigma_db": None, "slope_per_db": None, "cell_db": db(float(cell.mean())), "cell_low_db": db(float(np.quantile(cell, 0.1))),
-               "ring_db": db(float(ring.mean())), "ceiling": float(top.mean()), "ceiling_sigma": _spread(top), "_coords": coords, "_lean": None}
-        if need is not None:
-            slope = (self.pd(coords, need + SLOPE_DB) - self.pd(coords, need - SLOPE_DB)) / (2.0 * SLOPE_DB)
-            out["_lean"] = -(self.pds(coords, need) - pd) / slope
-            out["need_sigma_db"], out["slope_per_db"] = _spread(out["_lean"]), slope
-        return out
+        q = reading(self.stats, [coords], pd)
+        return {"need_db": q["need_db"], "need_sigma_db": q["need_sigma_db"], "slope_per_db": q["slope_per_db"], "cell_db": db(float(cell.mean())),
+                "cell_low_db": db(float(np.quantile(cell, 0.1))), "ring_db": db(float(ring.mean())), "ceiling": q["ceiling"], "ceiling_sigma": q["ceiling_sigma"],
+                "_coords": coords, "_lean": None if q["_lean"] is None else q["_lean"][0]}
 
     def pds(self, coords: np.ndarray, snr_db: float) -> np.ndarray:
         """(draws,): Pd of every draw at that table SNR."""
@@ -241,6 +264,31 @@ class Row:
 def _spread(per_draw: np.ndarray) -> float:
     """One sigma of a mean over the draws, taking them as drawn each on its own."""
     return float(np.std(per_draw) / math.sqrt(per_draw.size))
+
+
+def _spread_of(sets: list) -> float:
+    """One sigma of the mean of several sets' means (as many draws in each): what the draws leave open, not how the
+    sets differ."""
+    return _spread(sets[0]) if len(sets) == 1 else math.sqrt(sum(_spread(x) ** 2 for x in sets)) / len(sets)
+
+
+def pds_of(stats: dict, sets: list, snr_db: float) -> list:
+    """Pd of every draw of every set at that table SNR."""
+    return [np.asarray(B.cfar_pd_fields(c, stats, undb(snr_db)), dtype=float) for c in sets]
+
+
+def reading(stats: dict, sets: list, pd: float) -> dict:
+    """Several sets of draws taken as one (one set: itself): what Pd needs, how high Pd gets at any SNR, how steeply it
+    rises at the need, and what the draws leave open of each (``_lean``: draw by draw, set by set)."""
+    def mean(snr_db):
+        return float(np.mean([x.mean() for x in pds_of(stats, sets, snr_db)]))
+    need, top = need_of(mean, pd), pds_of(stats, sets, HIGH_DB)
+    out = {"need_db": need, "need_sigma_db": None, "slope_per_db": None, "ceiling": float(np.mean([x.mean() for x in top])), "ceiling_sigma": _spread_of(top), "_lean": None}
+    if need is not None:
+        slope = (mean(need + SLOPE_DB) - mean(need - SLOPE_DB)) / (2.0 * SLOPE_DB)
+        out["_lean"] = [-(x - pd) / slope for x in pds_of(stats, sets, need)]
+        out["need_sigma_db"], out["slope_per_db"] = _spread_of(out["_lean"]), slope
+    return out
 
 
 def need_of(pd_of, pd: float) -> float | None:
@@ -301,14 +349,15 @@ def closed(row: Row, pd: float) -> dict:
 
 
 # ----------------------------------------------------------------------------- the second road (row B)
-def counted(s, pfa: float, row: Row, runs: list, maps: int | None = None) -> list:
+def counted(s, pfa: float, row: Row, runs: list, maps: int | None = None, tag: tuple = ()) -> list:
     """The CA-CFAR itself (fmcw_radar's ``ca_cfar_2d``) on noise maps of the ay map's shape (``table.cfar_check``'s,
     the same number of them) with scenes put in side by side along range -- every point and every image as it is in
     every packet, the fan at an angle drawn anew, all carrier phases drawn anew for every scene (the points' phis offset
     as the geometry has them) -- and counted in the cell the sums read the person in.
 
     ``runs``: dicts of ``who``, ``wall_m``, ``fan_db`` and ``levels_db`` (the table's SNR).  All runs share the noise
-    and the phases: what differs between two of them is the scene."""
+    and the phases: what differs between two of them is the scene.  ``tag``: joined to the seeds (another count of
+    the same runs on other noise and other phases)."""
     key = "jcas60.cfar_monte_carlo"
     nr = int(S.num(f"{key}#range_cells").value)
     maps = int(S.num(f"{key}#maps").value) if maps is None else int(maps)       # another number of them: to look into a difference, not for the section
@@ -327,23 +376,25 @@ def counted(s, pfa: float, row: Row, runs: list, maps: int | None = None) -> lis
         for wall_m in sorted({r["wall_m"] for r in runs if r["who"] == who and r["wall_m"] is not None}):
             for order, images in zip((1, 2), mirrored(row.g, placed, wall_m)):
                 parts[(who, wall_m, order)] = slow(images)
-    fan_slow = [row.blades.fan_at(indices)[1] * back[None, None, :] for indices in row.steps]
+    with_fan = any(r["fan_db"] is not None for r in runs)
+    fan_slow = [row.blades.fan_at(indices)[1] * back[None, None, :] for indices in row.steps] if with_fan else []
     at = np.arange(0, nr - width + 1, width)
     cell = {who: row.cell(who) for who in (POINT, PERSON)}
     scale = math.sqrt(float(np.sum(wd ** 2)) * float(np.sum(wn ** 2)) / win.unit) / float(np.sum(wd))
-    rng = np.random.default_rng([int(S.num(f"{key}#seed").value), int(cfg("seed"))])
-    rng_p = np.random.default_rng([int(cfg("seed")), 1])
-    n_points, n_fan = len(row.placed), fan_slow[0].shape[0]
+    rng = np.random.default_rng([int(S.num(f"{key}#seed").value), int(cfg("seed")), *tag])
+    rng_p = np.random.default_rng([int(cfg("seed")), 1, *tag])
+    n_points = len(row.placed)
     hits = [np.zeros(len(r["levels_db"]), dtype=int) for r in runs]
     for _ in range(maps):
         x = np.fft.fft((rng.standard_normal((m, nr)) + 1j * rng.standard_normal((m, nr))) / math.sqrt(2.0) * wn[None, :], axis=1)
         own = np.exp(2j * np.pi * rng_p.uniform(size=(at.size, n_points)))
         phi = np.exp(2j * np.pi * rng_p.uniform(size=at.size))
-        psi = np.exp(2j * np.pi * rng_p.uniform(size=(at.size, n_fan)))
-        angle = rng_p.integers(len(row.steps), size=at.size)
         fan_frame = np.zeros((m, nr), dtype=complex)
-        for b, c in enumerate(at):
-            fan_frame[:, c:c + width] = np.tensordot(psi[b], fan_slow[angle[b]], axes=1).T
+        if with_fan:
+            psi = np.exp(2j * np.pi * rng_p.uniform(size=(at.size, fan_slow[0].shape[0])))
+            angle = rng_p.integers(len(row.steps), size=at.size)
+            for b, c in enumerate(at):
+                fan_frame[:, c:c + width] = np.tensordot(psi[b], fan_slow[angle[b]], axes=1).T
         frames = {}
         for q, run in enumerate(runs):
             who, wall_m = run["who"], run["wall_m"]
@@ -402,6 +453,101 @@ def second_road(s, pfa: float, row: Row, sums: dict, pd: float) -> list:
     return out
 
 
+# ----------------------------------------------------------------------------- the person anywhere in its cell
+def slides() -> list:
+    """How far from a cell the torso is put, along either axis: section 12's places (section 11's)."""
+    return [float(x) for x in RS.cfg("cfar_slides")]
+
+
+def anywhere(s, g: B.Geometry, grid: body.Grid, stats: dict, guard: int, train: int, base: Row, pd: float) -> dict:
+    """The grid slid over a cell (every pair of :func:`slides`: Doppler rows x padded range cells), no fan: at every
+    place the one point read in its strongest cell and the person in the cell that is strongest of the person alone
+    there, each alone and beside every wall; and the places taken as one -- the person anywhere in its cell -- against
+    the one point taken the same way.  Every place has draws of its own (``draws_a_place`` of them, drawn anew: the
+    places taken as one are then so many draws that hang on nothing in common; the scenes of one place share theirs).
+    SNRs stay those of a point at rest on a cell."""
+    along = slides()
+    places = [(a, b) for a in along for b in along]
+    each = int(cfg("draws_a_place"))
+    scenes_ = [None] + walls()
+    rows, coords = [], {(who, w): [] for who in (POINT, PERSON) for w in scenes_}
+    at_place = {k: [] for k in coords}
+    for k, place in enumerate(places):
+        row = Row(s, g, grid, stats, guard, train, place, base.win.unit, drawn_anew(each, len(base.placed), k))
+        rows.append(row)
+        for who in (POINT, PERSON):
+            cell = row.cell(who)
+            for w in scenes_:
+                q = row.read(row.field(cell, who, w), pd)
+                coords[(who, w)].append(q["_coords"])
+                at_place[(who, w)].append({"need_db": q["need_db"], "ceiling": q["ceiling"]})
+    got = {k: reading(stats, v, pd) for k, v in coords.items()}
+    one = got[(POINT, None)]["need_db"]
+    on = base.read(base.field(base.cell(POINT), POINT), pd)["need_db"]
+
+    def grid_of(values: list) -> list:
+        return [values[i * len(along):(i + 1) * len(along)] for i in range(len(along))]
+
+    def taken(who: str, w) -> dict:
+        q, here, lone = got[(who, w)], at_place[(who, w)], at_place[(POINT, None)]
+        more = [None if x["need_db"] is None else x["need_db"] - y["need_db"] for x, y in zip(here, lone)]
+        reached = [x for x in more if x is not None]
+        return {"need_db": q["need_db"], "need_sigma_db": q["need_sigma_db"], "more_db": None if q["need_db"] is None else q["need_db"] - one, "ceiling": q["ceiling"],
+                "ceiling_sigma": q["ceiling_sigma"], "slope_per_db": q["slope_per_db"], "by_place_more_db": grid_of(more), "by_place_ceiling": grid_of([x["ceiling"] for x in here]),
+                "span_db": [min(reached, default=None), max(reached, default=None)], "never": len(more) - len(reached),
+                "ceiling_span": [min(x["ceiling"] for x in here), max(x["ceiling"] for x in here)]}
+    out = {"along": along, "places": len(places), "draws_a_place": each, "on_a_cell_db": on, "one_point_db": one, "straddle_db": one - on,
+           "by_place_one_point_db": grid_of([x["need_db"] - on for x in at_place[(POINT, None)]]), "rows": [], "_rows": rows, "_coords": coords, "_got": got}
+    alone = taken(PERSON, None)
+    for w in scenes_:
+        entry = {"wall_m": w, "label": label(w, None), POINT: taken(POINT, w), PERSON: alone if w is None else taken(PERSON, w)}
+        parts = [(PERSON, None)] + ([] if w is None else [(POINT, w)])
+        entry["parts_db"] = entry["over_parts_db"] = entry["over_parts_sigma_db"] = None
+        if all(got[k]["need_db"] is not None for k in parts):
+            entry["parts_db"] = float(sum(got[k]["need_db"] - one for k in parts))
+            if got[(PERSON, w)]["need_db"] is not None:
+                lean = [x - sum(y) for x, *y in zip(got[(PERSON, w)]["_lean"], *(got[k]["_lean"] for k in parts))]
+                entry["over_parts_db"], entry["over_parts_sigma_db"] = entry[PERSON]["more_db"] - entry["parts_db"], _spread_of(lean)
+        out["rows"].append(entry)
+    return out
+
+
+def anywhere_counted(s, pfa: float, sums: dict, pd: float) -> list:
+    """Row B's second road for the person anywhere in its cell: :func:`counted` at every place (``count_maps_a_place``
+    noise maps each, other noise and other phases at every place), the places' counts added; every scene at the level
+    the sums of all places say Pd is reached at and a step either side, or -- never reached -- at levels over the one
+    point's need."""
+    step, high = float(cfg("bracket_db")), [sums["one_point_db"] + float(x) for x in cfg("over_one_point_db")]
+    runs = [{"who": POINT, "wall_m": None, "fan_db": None}] + [{"who": PERSON, "wall_m": e["wall_m"], "fan_db": None} for e in sums["rows"]]
+    for run in runs:
+        q = sums["_got"][(run["who"], run["wall_m"])]
+        run["need_db"], run["need_sigma_db"] = q["need_db"], q["need_sigma_db"]
+        run["levels_db"] = high if q["need_db"] is None else [q["need_db"] + k * step for k in (-1, 0, 1)]
+    hits, trials = [np.zeros(len(r["levels_db"])) for r in runs], 0
+    for k, row in enumerate(sums["_rows"]):
+        got = counted(s, pfa, row, runs, maps=int(cfg("count_maps_a_place")), tag=(k,))
+        trials += got[0]["trials"]
+        for q, r in enumerate(got):
+            hits[q] += np.array(r["pd"]) * r["trials"]
+    out = []
+    for run, h in zip(runs, hits):
+        sets = sums["_coords"][(run["who"], run["wall_m"])]
+        per = [pds_of(sums["_rows"][0].stats, sets, level) for level in run["levels_db"]]
+        closed_pd = [float(np.mean([x.mean() for x in p])) for p in per]
+        got = [float(x / trials) for x in h]
+        sigma = [math.hypot(_sigma(e, trials), _spread_of(p)) for e, p in zip(closed_pd, per)]
+        entry = {"label": POINT if run["who"] == POINT else f"{PERSON}, {label(run['wall_m'], None)}", "who": run["who"], "wall_m": run["wall_m"], "levels_db": run["levels_db"],
+                 "counted": got, "closed": closed_pd, "sigmas": [(c - e) / sg for c, e, sg in zip(got, closed_pd, sigma)], "trials": trials,
+                 "need_closed_db": run["need_db"], "need_counted_db": None, "need_sigma_db": None}
+        if run["need_db"] is not None:
+            k = 0 if got[1] >= pd else 1
+            slope = (got[k + 1] - got[k]) / step
+            if slope > 0.0:
+                entry["need_counted_db"], entry["need_sigma_db"] = run["levels_db"][1] + (pd - got[1]) / slope, math.hypot(_sigma(got[1], trials) / slope, run["need_sigma_db"])
+        out.append(entry)
+    return out
+
+
 # ----------------------------------------------------------------------------- all of it
 def _public(node):
     if isinstance(node, dict):
@@ -435,6 +581,9 @@ def _build(s, pfa: float) -> dict:
         sums["draws"], sums["angles"], sums["cells"] = row.draws["n"], len(row.steps), int(row.win.cells.size)
         if name == "b":
             sums["counted"] = second_road(s, pfa, row, sums, pd)
+        sums["anywhere"] = anywhere(s, g, grid, stats, guard, train, row, pd)
+        if name == "b":
+            sums["anywhere"]["counted"] = anywhere_counted(s, pfa, sums["anywhere"], pd)
         out[name] = _public(sums)
     return out
 
@@ -447,6 +596,13 @@ def _db(x, fmt: str = "+6.2f", none: str = "never") -> str:
 def _pm(x, sigma, fmt: str = "+.2f", none: str = "never") -> str:
     """A figure and what the draws leave open of it."""
     return none if x is None else f"{format(x, fmt)} +-{sigma:.2f}"
+
+
+def _span(q: dict) -> str:
+    """The places' figures from the least to the most, and at how many of them Pd is never reached."""
+    lo, hi = q["span_db"]
+    never = "" if q["never"] == 0 else f", never at {q['never']}"
+    return ("never at any" if lo is None else f"{lo:+.2f} ... {hi:+.2f} dB{never}")
 
 
 def _reach(q: dict) -> str:
@@ -506,6 +662,30 @@ def render(b: dict) -> list:
     if flat:
         w(f"  where Pd hardly rises with the SNR any more, a sigma is worth more than 1 dB of the need and neither road's need decides anything ({'; '.join(flat)}): there the roads are held together by Pd itself, "
           "the columns before")
-    w("  not done: the fan's own images in the wall; row A on a second road (its count, and its report on such a list of targets); a detection in any of the person's cells; the person off its cell "
-      "(section 12 does that for the wall alone); the other instant of the stride; row C")
+    w(f"  -- the person anywhere in its cell: the grid slid over {b['b']['anywhere']['places']} places (section 12's: the torso {', '.join(format(x, 'g') for x in b['b']['anywhere']['along'])} of a Doppler row "
+      f"and of a CFAR cell from a cell), no fan; at every place the one point read in its strongest cell, the person in the cell strongest of the person alone; {b['b']['anywhere']['draws_a_place']} draws of its own at every place --")
+    w("  'at the places': what Pd needs more than the one point alone at that same place; 'anywhere': the places taken as one, against the one point alone taken the same way; 'added': the person alone and the "
+      "one point beside that wall, both anywhere")
+    for name, r in rows:
+        a = r["anywhere"]
+        w(f"  row {name}: the one point alone, anywhere in its cell, needs {a['one_point_db']:.2f} dB ({a['straddle_db']:+.2f} dB on the {a['on_a_cell_db']:.2f} dB of a point on a cell)")
+        w(f"  {'scene':>14s} {'the one point: at the places':>36s} {'anywhere':>9s} {'the person: at the places':>44s} {'anywhere':>16s} {'the parts added':>16s} {'together less added':>20s} "
+          f"{'Pd at any SNR up to: at the places':>36s} {'anywhere':>16s}")
+        for e in a["rows"]:
+            p, q = e[POINT], e[PERSON]
+            w(f"  {e['label']:>14s} {_span(p):>36s} {_db(p['more_db'])} dB {_span(q):>44s} {_pm(q['more_db'], q['need_sigma_db']):>13s} dB {_db(e['parts_db'], '+13.2f')} dB "
+              f"{_pm(e['over_parts_db'], e['over_parts_sigma_db'], none='—'):>17s} dB {q['ceiling_span'][0]:25.3f} ... {q['ceiling_span'][1]:.3f} {q['ceiling']:8.3f} +-{q['ceiling_sigma']:.3f}")
+    c = b["b"]["anywhere"]["counted"]
+    w(f"  row B, the second road: the CA-CFAR on noise maps at every place ({c[0]['trials']} scenes over the places; other noise and other phases at every place), the places' counts added")
+    w(f"  {'scene':>40s} {'counted at (the tables SNR)':>30s} {'Pd counted':>24s} {'the sums':>24s} {'apart, in sigmas':>22s} {'the sums need':>14s} {'the count needs':>20s} {'diff':>9s}")
+    for e in c:
+        at = " / ".join(format(x, ".2f") for x in e["levels_db"])
+        got, exp = (" / ".join(format(x, ".3f") for x in e[k]) for k in ("counted", "closed"))
+        sig = " / ".join(format(x, "+.1f") for x in e["sigmas"])
+        need = "never" if e["need_closed_db"] is None else f"{e['need_closed_db']:.2f} dB"
+        cnt = "—" if e["need_counted_db"] is None else f"{e['need_counted_db']:.2f} +-{e['need_sigma_db']:.2f} dB"
+        diff = "—" if e["need_counted_db"] is None else f"{e['need_counted_db'] - e['need_closed_db']:+.2f} dB"
+        w(f"  {e['label']:>40s} {at:>27s} dB {got:>24s} {exp:>24s} {sig:>22s} {need:>14s} {cnt:>20s} {diff:>9s}")
+    w("  not done: the fan's own images in the wall; row A on a second road (its count, and its report on such a list of targets); a detection in any of the person's cells; the person off its cell under the fan; "
+      "finer steps over the cell (4 a side here; section 12 has one point at 8 a side as well); the other instant of the stride; row C")
     return [x.rstrip() for x in L]

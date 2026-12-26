@@ -63,11 +63,12 @@ After the steps:
     with the grid slid over a cell, rows B and A read one way (both on two
     roads).
 13. The person, the wall and the fan in one scene: whether the costs of
-    sections 8-10 may be added (row B on two roads, row A closed form only).
+    sections 8-10 may be added, and the person anywhere in its cell beside
+    the wall (row B on two roads, row A closed form only).
 
     python examples/04_scene.py
 
-About eight minutes.  ``tools/example_drift.py`` compares the output with
+About ten minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys
