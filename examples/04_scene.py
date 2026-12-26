@@ -57,9 +57,17 @@ Step 5, row A on the same scenes:
     of row A; and what the report does not say (a threshold with the scene
     in the training cells: those keep the closed form only).
 
+After the steps:
+
+12. Where in its cell the target lies: section 9's wall half a metre aside
+    with the grid slid over a cell, rows B and A read one way (both on two
+    roads).
+13. The person, the wall and the fan in one scene: whether the costs of
+    sections 8-10 may be added (row B on two roads, row A closed form only).
+
     python examples/04_scene.py
 
-Under six minutes.  ``tools/example_drift.py`` compares the output with
+About eight minutes.  ``tools/example_drift.py`` compares the output with
 ``examples/expected/04_scene.txt``.
 """
 import sys
