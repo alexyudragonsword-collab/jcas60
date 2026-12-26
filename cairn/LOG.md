@@ -4,6 +4,13 @@
 结论沉淀进 `cairn/<topic>.md`。
 
 
+## 2026-12-26 · aip60 的泄漏路径时延区间写进来了（`jcas60.leakage_delay_s` 的 note 与三处文档；值不动、仍是假设）
+- **做了什么**：note 末尾加了 aip60（main@a5e8685，`deliver/m1/jcas60_delay.md`）的原文：经天线互耦的那一段，57–64 GHz 带内能量加权平均、参考面在馈线末端的端口，相邻单元 0.04–0.06 ns，间距到 2 λ 0.04–0.10 ns，到 3.5 λ 约 0.12 ns；不含端口到收发机的走线、封装与芯片内的路径；假设几何上的仿真推导值。ROADMAP“等外部材料”第 2 条与“报回上游”里 fmcw_radar 那一条、`cairn/comparison-table.md` 的时延一节、`cairn/milestone-1.md` 各加一句。
+- **没有动的**：值 1.0e-10 s、标签 assumed、cite；代码、示例、测试、指纹记录。它没有经 spec_sources 进来（铁律 1），所以只进 note，不当出处。
+- **预期对照**：P1 对——`tools/fingerprint.py check` 改之前、之后都是 identical: 23310 values（本机 numpy 2.5.5、记录是 2.5.3：标量比到 1e-6、数组哈希没有比；逐位的那一次看 CI 的 fingerprint 作业）。P2 对——示例 00 重跑（105 s）与 `examples/expected/00_comparison_table.txt` 逐字相同；其余四个示例没有重跑（note 不进任何输出，按代码读的）。P3 对——`tests/test_laws.py` 20 条全过；把 note 里的“换了会动什么”改掉、或把标签改成 derived，`test_law1_own_entries_are_all_assumed_and_say_what_would_move` 各红一次。P4 没有可量的，结论页没有改写。
+- **全套测试没有在本机跑**（只跑了 test_laws 与 test_fingerprint，24 条过）；等 CI。
+- **下一步**：还缺的记在 ROADMAP“等外部材料”第 2 条（走线那一段、近处的反射体、经 spec_sources 成条目）。要不要据此换值、或在 spec_sources 立条目，等用户定。
+
 ## 2026-12-26 · 预期：把 aip60 给的泄漏路径时延区间写进来（只动条目的说明与文档；值不动）——写在改任何东西之前
 - **为什么**：用户 2026-12-26：“把时延写进 jcas60”。aip60 的第一个里程碑（它的 main@a5e8685，`deliver/m1/jcas60_delay.md`）对“经天线互耦的那一段泄漏路径”给了仿真推导的区间加构成说明，形式与文字是用户在那个库里定的。
 - **要做的**：`jcas60.leakage_delay_s` 的 note 加上那段文字与它的出处；ROADMAP“等外部材料”第 2 条、`cairn/comparison-table.md` 与 `cairn/milestone-1.md` 里说“没有出处”的地方各加一句。**值仍是 1.0e-10 s、仍标 assumed**：aip60 的数没有经 spec_sources 进来（铁律 1），它自己也说是假设几何上的推导值、不含端口到收发机的走线。
