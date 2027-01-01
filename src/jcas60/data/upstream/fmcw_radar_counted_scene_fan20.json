@@ -5,7 +5,7 @@
   "count_sha256": "6206b9f3f88ae04eeb20ebc44e309104798fb0d7511ae2be0b2fa0cfa7824844",
   "repo": "fmcw_radar",
   "seed": 0,
-  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1",
+  "sha": "bcfbe9627e7238d93373af0681a4b7afa26ec03c",
   "targets": "scene_fan20.yaml",
   "targets_sha256": "b6e31bec1abdeda9bd6edb8a64c600acd945330a6d4514188073cd09979eada2",
   "trials": 1000
@@ -24,7 +24,7 @@
   {
    "alone": false,
    "at": "alone",
-   "closed": 0.1061030354711415,
+   "closed": 0.1061030342110805,
    "detections": 84,
    "pd": 0.084,
    "phases": "random",
@@ -34,11 +34,11 @@
   {
    "alone": false,
    "at": "table",
-   "closed": 0.35539006281754104,
+   "closed": 0.3553897533034562,
    "detections": 360,
    "pd": 0.36,
    "phases": "random",
-   "snr_db": 42.81253526489972,
+   "snr_db": 42.83053131046146,
    "trials": 1000
   }
  ]

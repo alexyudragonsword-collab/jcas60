@@ -5,7 +5,7 @@
   "count_sha256": "6206b9f3f88ae04eeb20ebc44e309104798fb0d7511ae2be0b2fa0cfa7824844",
   "repo": "fmcw_radar",
   "seed": 0,
-  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1",
+  "sha": "bcfbe9627e7238d93373af0681a4b7afa26ec03c",
   "targets": "scene_fan10.yaml",
   "targets_sha256": "8c6d7da6fdddc996b901b841b3e8a2e957f6d521bce003e989456d1e0eedc25c",
   "trials": 1000
@@ -14,31 +14,31 @@
   {
    "alone": true,
    "at": "alone",
-   "closed": 0.9000000000013804,
+   "closed": 0.90000000000138,
    "detections": 901,
    "pd": 0.901,
    "phases": "random",
-   "snr_db": 12.047287437843291,
+   "snr_db": 12.047287437843288,
    "trials": 1000
   },
   {
    "alone": false,
    "at": "alone",
-   "closed": 0.8067392745381934,
+   "closed": 0.8067392740332271,
    "detections": 785,
    "pd": 0.785,
    "phases": "random",
-   "snr_db": 12.047287437843291,
+   "snr_db": 12.047287437843288,
    "trials": 1000
   },
   {
    "alone": false,
    "at": "scene",
-   "closed": 0.9000000000015085,
+   "closed": 0.9000000000015083,
    "detections": 881,
    "pd": 0.881,
    "phases": "random",
-   "snr_db": 12.86240736345556,
+   "snr_db": 12.862407367815543,
    "trials": 1000
   }
  ]

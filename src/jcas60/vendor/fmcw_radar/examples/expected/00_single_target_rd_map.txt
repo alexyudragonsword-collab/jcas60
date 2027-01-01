@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@cd5dac2994823176ad52f0651da0558043e2d7d1: examples/expected/00_single_target_rd_map.txt
+# Vendored from fmcw_radar@bcfbe9627e7238d93373af0681a4b7afa26ec03c: examples/expected/00_single_target_rd_map.txt
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 60 GHz sensing radar: 4 GHz sweep, 100 us chirps x 64, 10 MS/s, hann windows
   TX 12 (source: spec) dBm backed off 1.5 (source: assumed) dB + 3.5 (source: spec) dBi; RX 3.5 (source: spec) dBi, NF 12 (source: spec) dB

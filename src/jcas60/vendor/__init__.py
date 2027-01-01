@@ -79,7 +79,10 @@ Pins
   copy of spec_sources).  ``Frontend60`` is not copied either (milestone 0's
   boundary: the same numbers, not the same object).
 
-* ``fmcw_radar/`` -- fmcw_radar @ ``cd5dac2994823176ad52f0651da0558043e2d7d1`` (0.2.48,
+* ``fmcw_radar/`` -- fmcw_radar @ ``bcfbe9627e7238d93373af0681a4b7afa26ec03c`` (0.2.49,
+  fmcw_radar#76: ``engine.statistical.scene_cfar(cfg)`` called alone reads the same LO spectrum as the report -- the
+  part that changes from chirp to chirp -- so the SNRs this library's counts are run at are the report's own again;
+  none of the modules copied here changes, and the reports do not either.  0.2.48,
   fmcw_radar#74: its vendored copy of mmw60_trx's x10 LO profile is the re-exported one, the file at mmw60_trx
   ``4a52a1b`` word for word -- the pin above; and 0.2.47: the phase-noise floor of a cell of the map counts only the
   part of the LO's noise that changes from chirp to chirp, the quantisation that repeats on every ramp being a

@@ -1,4 +1,4 @@
-# Vendored from fmcw_radar@cd5dac2994823176ad52f0651da0558043e2d7d1: src/fmcw_radar/link/compression.py
+# Vendored from fmcw_radar@bcfbe9627e7238d93373af0681a4b7afa26ec03c: src/fmcw_radar/link/compression.py
 # Adapted-copy policy: see src/jcas60/vendor/__init__.py
 """Receiver compression: one memoryless envelope limiter per stage (ROADMAP P1 #4).
 
