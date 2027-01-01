@@ -446,7 +446,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
   one road only: row A throughout (step 5 is its report on a list of targets); what turning costs and the circle; the other fans; the curtain; row C is not done
 
 == 11. row A on the same scenes: what its report says of a list of targets, and what it does not (fmcw_radar's tools/budget_report.py --targets; jcas60.row_a_scene) ==
-  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (cd5dac2)
+  the scenes of sections 8-10 and the fast targets of section 2 written out as lists of targets (each with its mid-frame velocity, starting where that puts it at the first chirp, with the RCS that gives it, by the report's R^-4, this library's echo); the reports on them are recorded like row A's own, at the same pin (bcfbe96)
   of every target a report says: its own cell's SNR were it alone and at rest; where its peak reads and what its walk through range cells takes from it; the strongest other target's skirt at its place -- that target's own response as it moves, the largest value within 0.5 of a bin either way, or its phase noise -- and 'masked' where that is over the target itself
   since its 0.2.42 (fmcw_radar#58) it also says what the map's CA-CFAR makes of every target with the whole list on the map -- each read at its own strongest cell of the grid as it is, the others summed in that cell and in its training cells, at any carrier phase and at the phases the list's ranges give: set beside this library's sums further down, and from there a step at a time to sections 8-10's figures for row A
   this library's side is its map of row A (the report's cells: 0.390 m/s x 3.75 cm; windows and padding as it says): a point's value at another's place as the windows are, and the same response put at the report's places and read the report's way
@@ -608,7 +608,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
       -0.25 rows:  +9.40 dB at -0.50   +6.60 dB at -0.25   +5.14 dB at +0.00   +4.24 dB at +0.25
       +0.00 rows:  +8.06 dB at -0.50   +5.93 dB at -0.25   +4.68 dB at +0.00   +3.88 dB at +0.25
       +0.25 rows:  +8.58 dB at -0.50   +6.23 dB at -0.25   +4.92 dB at +0.00   +4.11 dB at +0.25
-  -- fmcw_radar's own count of its closed form, run at the same pin (cd5dac2): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
+  -- fmcw_radar's own count of its closed form, run at the same pin (bcfbe96): 1000 frames of the list plus white noise through its range-Doppler processing and its CA-CFAR on the whole map, every carrier phase drawn afresh (seed 0) --
       list   the first target  its cell alone reads     detected  its closed form  sigmas  this library's sums  sigmas
       body              alone              12.05 dB   903 / 1000           0.9000   +0.32               0.9000   +0.32
       body   among the others              12.05 dB   710 / 1000           0.7264   -1.16               0.7278   -1.26
@@ -621,7 +621,7 @@ sensing with the 802.11ay waveform (no claim of 802.11bf conformance: section 11
      fan10   among the others              12.86 dB   881 / 1000           0.9000   -2.00               0.9021   -2.25
      fan20              alone              12.05 dB   901 / 1000           0.9000   +0.11               0.9000   +0.11
      fan20   among the others              12.05 dB    84 / 1000           0.1061   -2.27               0.1076   -2.41
-     fan20   among the others              42.81 dB   360 / 1000           0.3554   +0.30               0.3596   +0.03
+     fan20   among the others              42.83 dB   360 / 1000           0.3554   +0.30               0.3596   +0.03
     (its closed form is the report's, at the row's own phase sets; this library's sums are the longer sequence's, on this library's map, through the same form of the detection probability -- the CFAR's decision itself; a sigma is the spread of such a count about the figure beside it)
   the lists of wall (3 targets) and fan (65) start with the same target: of the 653 values of a report outside the list's own rows, 0 differ -- its CFAR node and its detection node are the lone target's, whatever else is in the list
     in the first target's own row the rest of the list moves cfar, interference_dbc, interferer, margin_db; its Pd reads 1.0000 and 1.0000

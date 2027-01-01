@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36_x10lo.yaml --targets scene_fan10.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36_x10lo.yaml",
   "repo": "fmcw_radar",
-  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1",
+  "sha": "bcfbe9627e7238d93373af0681a4b7afa26ec03c",
   "targets": "scene_fan10.yaml",
   "targets_sha256": "8c6d7da6fdddc996b901b841b3e8a2e957f6d521bce003e989456d1e0eedc25c"
  },

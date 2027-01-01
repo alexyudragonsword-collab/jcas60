@@ -3,7 +3,7 @@
   "command": "python tools/budget_report.py configs/radar_60g_subarray_g36.yaml --json <out>",
   "config": "configs/radar_60g_subarray_g36.yaml",
   "repo": "fmcw_radar",
-  "sha": "cd5dac2994823176ad52f0651da0558043e2d7d1"
+  "sha": "bcfbe9627e7238d93373af0681a4b7afa26ec03c"
  },
  "report": {
   "angle": {},

@@ -465,15 +465,16 @@ def test_fmcw_radars_own_count_is_recorded_and_agrees_where_the_phase_sets_suffi
         assert c["trials"] == U.TRIALS and c["seed"] == U.SEED and len(c["runs"]) == 3
         first = RS.record(c["name"])["report"]["targets"][0]["cfar"]
         assert [q["alone"] for q in c["runs"]] == [True, False, False] and all(q["trials"] == U.TRIALS and q["phases"] == "random" for q in c["runs"])
-        assert c["runs"][0]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9) and c["runs"][1]["snr_db"] == pytest.approx(first["snr_pd90_alone_db"], abs=1e-9)
-        # the count's own closed form is fmcw_radar's scene_cfar called alone, which since 0.2.47 builds the LO's whole
-        # profile where the report's takes the part that changes from chirp to chirp (identical until then).  The needs
-        # are 4.4e-9 / 9.8e-9 / 6.6e-7 dB apart on the fan10 / body / wall tables; the table's own SNR, which is where
-        # the fan20 count is run (no SNR gets to 0.9 there), is 0.018 dB lower called alone: 42.8125 against 42.8305
-        if first["snr_pd90_scene_db"] is not None:
-            assert c["runs"][2]["snr_db"] == pytest.approx(first["snr_pd90_scene_db"], abs=1e-6)
-        else:
-            assert c["name"] == "fan20" and first["snr_db"] - c["runs"][2]["snr_db"] == pytest.approx(0.0180, abs=0.0005)
+        assert c["runs"][0]["snr_db"] == first["snr_pd90_alone_db"] == c["runs"][1]["snr_db"]
+        # the count's own closed form is fmcw_radar's scene_cfar called alone.  From 0.2.47 to 0.2.48 that built the LO's
+        # whole profile where the report's took the part that changes from chirp to chirp, and the SNRs the counts were
+        # run at stood 4.4e-9 / 9.8e-9 / 6.6e-7 dB off the report's needs on the fan10 / body / wall tables and 0.018 dB
+        # under the fan20 table's own SNR (42.8125 against 42.8305).  Since 0.2.49 (fmcw_radar#76) the two read one
+        # spectrum and the figures are the same to the last bit; the twelve counts below did not move
+        third = first["snr_db"] if first["snr_pd90_scene_db"] is None else first["snr_pd90_scene_db"]
+        assert c["runs"][2]["snr_db"] == third, (c["name"], c["runs"][2]["snr_db"] - third)
+        if first["snr_pd90_scene_db"] is None:
+            assert c["name"] == "fan20" and rec["counted"][2]["closed"] == first["pd_scene"] == pytest.approx(0.35539, abs=1e-5)
         assert c["runs"][2]["at"] == ("table" if first["snr_pd90_scene_db"] is None else "scene")
         assert c["worst_sigmas_here"] < 3.0, (c["name"], c["worst_sigmas_here"])
     got = {c["name"]: [q["detections"] for q in c["runs"]] for c in k["counted"]}
