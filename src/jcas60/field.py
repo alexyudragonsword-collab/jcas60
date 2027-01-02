@@ -98,8 +98,8 @@ def trn_r_subfields_per_unit() -> int:
     return got["L_M"]
 
 
-@lru_cache(maxsize=4)
-def trn(units: int, blocks: tuple, seq_length: str = "normal") -> Field:
+@lru_cache(maxsize=8)
+def trn(units: int, blocks: tuple, seq_length: str = "normal", n_cb: int = 1) -> Field:
     """The TRN field of an EDMG TRN-R packet, ``units`` units long, with the correlation windows on the ``blocks``
     (1-based) of every subfield.
 
@@ -109,8 +109,12 @@ def trn(units: int, blocks: tuple, seq_length: str = "normal") -> Field:
     -C_ab - C_ba + C_ab + C_ba = 0: no sidelobe within a block either way, blocks 1 and 6 standing guard.  With
     all six the neighbour terms leave -(C_ab + C_ba).  Built by mmw60_trx's ``compose`` and ``rotate`` (vendored)
     from the entry's block list.  ``seq_length`` is the entry's TRN_SEQ_LENGTH: ``long`` makes every block 256 chips
-    (the EDMG first stream's Ga256 / Gb256), the subfield and the clean zone twice as long."""
-    n = int(S.num(f"edmg.trn_field#trn_bl@trn_seq_length={seq_length}").value)
+    (the EDMG first stream's Ga256 / Gb256), the subfield and the clean zone twice as long.  ``n_cb``: the number of
+    channels bonded -- the entry's Golay length is TRN_BL x N_CB, at N_CB times the chip rate, so that the field
+    lasts as long on any number of channels."""
+    if str(S.raw("edmg.trn_field#golay_length")).replace(" ", "") != "TRN_BL*N_CB":
+        raise ValueError("edmg.trn_field: the Golay length is no longer TRN_BL x N_CB")
+    n = int(S.num(f"edmg.trn_field#trn_bl@trn_seq_length={seq_length}").value) * int(n_cb)
     ga, gb = tabulated(f"ga{n}"), tabulated(f"gb{n}")
     items = list(S.raw("edmg.trn_field#basic_subfield"))
     sub = P.compose({"Ga_N": ga, "Gb_N": gb}, items)

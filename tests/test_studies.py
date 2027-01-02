@@ -882,3 +882,100 @@ def test_a_reading_of_0_db_prints_the_same_on_every_platform():
     build: on Python 3.10 / numpy 2.2.6 it printed 0.0 where 3.13 / numpy 2.5.3 printed -0.0 (PR #27's first CI run)."""
     assert {f"{studies._no_signed_zero(x):.1f}" for x in (-1e-13, 0.0, -0.0, 1e-13)} == {"0.0"}
     assert f"{studies._no_signed_zero(-0.26):.1f}" == "-0.3"
+
+
+# ----------------------------------------------------------------------------- 16. the TRN row on bonded channels
+def test_law4_on_bonded_channels_the_cell_is_n_times_finer_and_the_two_roads_agree(st):
+    b = st["bonded"]
+    rows = b["rows"]
+    assert [r["channels"] for r in rows] == [[2], [1, 2], [2, 3], [1, 2, 3, 4]]
+    one = rows[0]
+    for r in rows:
+        n = r["n_cb"]
+        assert n == len(r["channels"]) and r["chip_rate_hz"] == n * b["single_chip_rate_hz"]
+        assert r["cell_m"] == pytest.approx(one["cell_m"] / n, rel=1e-12)
+        assert r["field_s"] == pytest.approx(one["field_s"], rel=1e-12)                 # the field lasts as long on any number of channels
+        assert r["golay_length"] == r["trn_bl"] * n == (256 if n == 1 else 512)
+        # law 4: SNR on the grid, and the -3 dB width at rest and moving, by the closed form and by the simulation
+        assert abs(r["paths_delta_db"]) < 0.1, (r["name"], r["paths_delta_db"])
+        assert r["width_sim_m"] == pytest.approx(r["width_m"], rel=2e-3)
+        assert r["width_moving_sim_m"] == pytest.approx(r["width_moving_m"], rel=2e-3)
+        assert r["width_moving_m"] >= r["width_m"]
+        # the cell's SNR at an equal EIRP does not go by the number of channels: more chips, as much more noise
+        assert r["readings"][0]["snr_cell_db"] == pytest.approx(one["readings"][0]["snr_cell_db"], abs=0.2)
+    assert [round(r["cell_m"] * 100, 2) for r in rows] == [8.52, 4.26, 4.26, 2.13]
+    assert [round(r["width_m"] * 100, 2) for r in rows] == [10.19, 5.09, 5.09, 2.55]
+    assert [round(r["width_moving_m"] * 100, 2) for r in rows] == [10.19, 5.10, 5.10, 2.57]
+    a = b["row_a"]
+    # two channels: as processed the lobe is narrower than row A's, though c / 2B is not; four channels are finer either way
+    assert rows[1]["width_m"] < a["width_m"] < one["width_m"] and rows[1]["cell_m"] > a["cell_m"] > rows[3]["cell_m"]
+    # four channels take TRN_BL = 128 (no pair of 1024 in the entries): the clean range is half the table's
+    assert rows[3]["clean_m"] == pytest.approx(one["clean_m"] / 2) and rows[1]["clean_m"] == pytest.approx(one["clean_m"])
+    # the wide channel's preamble is longer: the air share is up a little, the same for every placement
+    assert one["air_share"] < rows[1]["air_share"] == rows[2]["air_share"] == rows[3]["air_share"] < 1.1 * one["air_share"]
+
+
+def test_law3_each_bonded_placement_is_held_to_the_tier_its_own_band_falls_in(st):
+    b = st["bonded"]
+    rows = b["rows"]
+    comm, radar = [r["readings"][0] for r in rows], [r["readings"][1] for r in rows]
+    assert [c["name"] for c in comm] == ["communication limit"] * 4 and [d["name"] for d in radar] == ["radar limit"] * 4
+    assert [c["eirp_dbm"] for c in comm] == [22.0] * 4
+    # channels 1+2 end at 61.56 GHz: the tier the single channel has; 2+3 reach 63.72: row A's tier and cap; four
+    # channels pass 64 GHz and are left with the default tier, whose conducted limit governs through the antenna gain
+    assert [d["eirp_dbm"] for d in radar] == [20.0, 20.0, 14.0, 0.0]
+    assert radar[1]["tier"] == radar[0]["tier"] and radar[2]["tier"] == b["row_a"]["tier"] and radar[2]["eirp_dbm"] == b["row_a"]["eirp_dbm"]
+    assert radar[3]["tier"].startswith("default") and radar[3]["cap_kind"] == "peak EIRP, through the tier's conducted limit"
+    assert [d["cap_kind"] for d in radar[:3]] == ["peak EIRP"] * 3 and radar[3]["backoff_db"] == 22.0
+    for d in radar[:3]:
+        assert d["off_time_have_s"] >= d["off_time_required_s"]
+    assert radar[3]["off_time_required_s"] is None
+    assert [round(d["snr_cell_db"], 2) for d in radar] == [42.36, 42.53, 36.23, 22.23]
+    assert [round(d["range_snr_m"], 1) for d in radar] == [27.9, 28.2, 20.0, 9.1]
+    # at the same tier and cap the ay field on channels 2+3 is under row A's SNR
+    assert radar[2]["snr_cell_db"] < b["row_a"]["snr_db"] - 6.0
+    # the sensitivity row: a dB of noise figure is a dB of SNR
+    for r in rows:
+        assert [x for x, _ in r["readings"][0]["nf_extra"]] == b["nf_extra_db"]
+        assert all(v == pytest.approx(r["readings"][0]["snr_cell_db"] - x) for x, v in r["readings"][0]["nf_extra"])
+
+
+def test_law4_on_bonded_channels_the_leakages_phase_noise_sets_the_isolation(st):
+    b = st["bonded"]
+    rows = b["rows"]
+    one = rows[0]
+    assert one["binding"] == "ADC quantisation" and all(r["binding"] == "LO phase noise on the leakage" for r in rows[1:])
+    for r in rows:
+        octaves = math.log2(r["n_cb"])
+        # the converter model loses half a bit an octave: its noise in the band grows as the band does, the isolation stays;
+        # at a bit an octave every doubling costs 3 dB more
+        assert r["need_adc_db"] == pytest.approx(one["need_adc_db"], abs=1e-9)
+        assert r["need_adc_worse_db"] - one["need_adc_worse_db"] == pytest.approx(db(2.0) * octaves, abs=1e-9)
+        assert r["need_compression_db"] == pytest.approx(one["need_compression_db"], abs=0.05)      # the envelope's: not the band's
+        # both roads on what the ADC and the LO add to the floor at the isolation there is
+        assert abs(r["adc_rise_sim_db"] - r["adc_rise_closed_db"]) < 0.1, r["name"]
+        assert abs(r["pn_rise_sim_db"] - r["pn_rise_closed_db"]) < 0.3, r["name"]
+        assert (r["isolation_db"] >= r["need_db"]) == (r["n_cb"] == 1)
+    assert [round(r["need_pn_db"], 1) for r in rows] == [37.2, 42.8, 42.8, 44.1]
+    assert [round(r["need_db"] - r["isolation_db"], 1) for r in rows] == [-0.3, 2.8, 2.8, 4.1]
+    # inside the LO file's plateau the residue goes as the band cubed (the cancellation rises as f^2): 9 dB an octave,
+    # less once the band reaches past the plateau
+    lp = b["lo_plateau"]
+    assert lp["to_hz"] == pytest.approx(2.91e9, rel=0.01) and lp["level_dbchz"] == pytest.approx(-133.9, abs=0.05) and lp["past_dbchz"] == -150.0
+    assert rows[1]["pn_residual_dbc"] - one["pn_residual_dbc"] == pytest.approx(8.57, abs=0.05)
+    assert rows[3]["pn_residual_dbc"] - rows[1]["pn_residual_dbc"] == pytest.approx(4.33, abs=0.05)
+    assert one["lo_at_half_rate_dbchz"] == pytest.approx(lp["level_dbchz"], abs=0.01) and rows[3]["lo_at_half_rate_dbchz"] == lp["past_dbchz"]
+
+
+def test_the_trn_field_on_bonded_channels_keeps_its_clean_zone():
+    """N_CB channels: every block is a Golay sequence TRN_BL x N_CB long; inside one block either way the correlated
+    blocks leave nothing but the peak."""
+    import numpy as np
+
+    from jcas60 import field as F
+    f = F.trn(1, (2, 3, 4, 5), "long", 2)
+    assert f.zero_sidelobe_chips == 512 and f.chips.size == F.trn_r_subfields_per_unit() * 6 * 512 and f.n_correlated == f.chips.size * 4 // 6
+    assert np.array_equal(F.trn(1, (2, 3, 4, 5), "long").chips, F.trn(1, (2, 3, 4, 5), "long", 1).chips)
+    for delay in (0, 1, 200, 511, 512):
+        got = sum(np.vdot(ref, f.chips[start - delay: start - delay + len(ref)]) for start, ref in f.windows)
+        assert abs(got - (f.n_correlated if delay == 0 else 0.0)) < 1e-9, delay

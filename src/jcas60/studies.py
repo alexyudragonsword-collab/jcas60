@@ -1117,6 +1117,149 @@ def bistatic_exchange(s, bench) -> dict:
             "data_ahead": _data_ahead(sb, bench), "reply": {"mcs": S.raw("jcas60.bistatic_exchange#reply_mcs"), "sensitivity_dbm": need.value, "readings": back}}
 
 
+# ----------------------------------------------------------------------------- 16. the TRN row on bonded channels
+BOND = "jcas60.bonding"
+
+
+def _half_power_width(x: np.ndarray, p: np.ndarray) -> float:
+    """Full width at half the peak of the curve ``p(x)`` (power) sampled finely: linear between the samples."""
+    k = int(np.argmax(p))
+    half = p[k] / 2.0
+    lo = k
+    while p[lo] > half:
+        lo -= 1
+    hi = k
+    while p[hi] > half:
+        hi += 1
+    left = x[lo] + (half - p[lo]) * (x[lo + 1] - x[lo]) / (p[lo + 1] - p[lo])
+    right = x[hi - 1] + (half - p[hi - 1]) * (x[hi] - x[hi - 1]) / (p[hi] - p[hi - 1])
+    return float(right - left)
+
+
+def _profile_width_chips(profile: np.ndarray, lags_per_chip: int) -> float:
+    """-3 dB width, in chips, of a complex range profile sampled ``lags_per_chip`` times a chip: the profile is
+    band-limited (the pulse's spectrum ends inside the ADC's Nyquist band), so it is interpolated with the sinc
+    kernel over the lags there are, around its strongest one."""
+    step, span = S.num(BOND + "#width_step_chip").value, S.num(BOND + "#width_span_chips").value
+    n = np.arange(profile.size) / lags_per_chip                   # chips
+    k = int(np.argmax(np.abs(profile)))
+    x = n[k] + np.arange(-span / 2.0, span / 2.0 + step / 2.0, step)
+    fine = np.sinc((x[:, None] - n[None, :]) * lags_per_chip) @ profile
+    return _half_power_width(x, np.abs(fine) ** 2)
+
+
+def _walked_width_chips(s, g: B.Geometry) -> float:
+    """The same width by the closed form, for a target that moves: the window-weighted sum over the packets of the
+    pulse at each packet's delay, turned at the target's Doppler bin (``budget.on_grid``'s sum, read along the delay)."""
+    step, span = S.num(BOND + "#width_step_chip").value, S.num(BOND + "#width_span_chips").value
+    m = int(s.n_packets.value)
+    t = np.arange(m) * s.interval_s.value
+    rate = g.path_rate(s.velocity_mps.value)
+    d = rate * (t - t.mean()) / C0 * s.chip_rate_hz.value         # each packet's delay from the burst's middle, chips
+    w = _window(s.doppler_window, m)
+    _, _, k = B.on_grid(s, g, int(s.adc_osr.value))
+    turn = w * np.exp(-2j * np.pi * rate * t / s.wavelength_m) * np.exp(-2j * np.pi * k * np.arange(m) / m)
+    x = np.arange(-span / 2.0, span / 2.0 + step / 2.0, step)
+    grid = np.arange(x[0] - np.abs(d).max() - step, x[-1] + np.abs(d).max() + 2.0 * step, step)
+    tab = B.pulse(grid, s.rolloff.value, s.range_window)
+    col = np.array([np.sum(turn * np.interp(d - xi, grid, tab)) for xi in x])
+    return _half_power_width(x, np.abs(col) ** 2)
+
+
+def _bonded_row(s, bench, name: str, channels, pfa: Num) -> dict:
+    """One placement: the setup ``s`` (the table's, or a bonded view of it), sensed on its TRN field."""
+    field, sim = s.trn_field, bench.sim_trn
+    g = B.geometry(s, "monostatic")
+    near = int(round(g.delay_s * sim.fs))
+    req = B.cfar_snr_required(s, pfa)
+    width = B.width_at_half_power_chips(s.rolloff.value, s.range_window)
+    readings = []
+    for rd in R.readings(s, field):
+        link = B.link(s, "monostatic", rd.eirp_dbm, field=field)
+        readings.append({"name": rd.name, "tier": rd.tier, "cap_dbm": rd.cap_dbm.value, "cap_kind": rd.cap_kind, "eirp_dbm": rd.eirp_dbm.value,
+                         "backoff_db": rd.backoff_db.value, "off_time_required_s": None if rd.off_time_required_s is None else rd.off_time_required_s.value,
+                         "off_time_have_s": rd.off_time_have_s,
+                         "off_time_share": None if rd.off_time_required_s is None else rd.off_time_required_s.value / rd.off_time_window_s.value,
+                         "snr_cell_db": link.snr_cell_db.value, "snr_grid_db": link.snr_grid_db.value,
+                         "range_snr_m": B.detection_range_m(s, "monostatic", rd.eirp_dbm, req, field).value,
+                         "nf_extra": [(float(x), link.snr_cell_db.value - float(x)) for x in S.raw(BOND + "#nf_extra_db")]})
+    # the communication limit's: the waveform simulation beside the closed form, and what the receiver pays
+    eirp = R.communication(s).eirp_dbm
+    link = B.link(s, "monostatic", eirp, field=field)
+    iso = s.fe.isolation_db[-1][1]
+    leak = T.strong_path_dbm(s, "monostatic", eirp, iso)
+    _, tgt, st = bench.paths("monostatic", link, leak.value)
+    frames = int(S.num(BOND + "#frames").value)
+    bench.frames = frames
+    lin = bench.read([tgt, st], bench.options("monostatic"), near, sim=sim)
+    # what the ADC and the LO add to the floor: the first frame of each against the first of the linear receiver,
+    # the same noise in all three (a floor is the mean of some thousand cells: one frame reads it)
+    bench.frames = 1
+    floor1 = db(lin["first"]["floor_mw"])
+    adc = bench.read([tgt, st], bench.options("monostatic", adc_enob=s.adc_enob.value), near, sim=sim)
+    pn = bench.read([tgt, st], bench.options("monostatic", lo="shared"), near, sim=sim)
+    quiet = sim.frame([tgt], bench.options("monostatic", noise=False), 0)
+    at = sim.read(quiet, near, ())
+    i, j = at["doppler_index"], at["lag"] - sim.lag_lo
+    env = sim.unit_envelope(s.leak_delay_s.value)
+    cost = B.monostatic_cost(s, eirp, env)
+    worse = dataclasses.replace(s, adc_enob_per_octave=S.num(BOND + "#adc_bits_per_octave_pessimistic"))
+    cost_worse = B.monostatic_cost(worse, eirp, env)
+    lo, hi = s.band_hz
+    return {
+        "name": name, "channels": [int(c) for c in channels], "n_cb": s.n_cb, "band_ghz": (lo / 1e9, hi / 1e9), "carrier_ghz": s.carrier_hz.value / 1e9,
+        "carrier_tag": s.carrier_hz.label, "chip_rate_hz": s.chip_rate_hz.value, "oxygen_db_per_km": s.oxygen_db_per_km.value,
+        "trn_bl": int(s.trn_bl.value), "golay_length": field.zero_sidelobe_chips, "units": s.trn_units.value, "field_chips": int(field.chips.size),
+        "correlated_chips": field.n_correlated, "field_s": field.chips.size / s.chip_rate_hz.value, "packet_s": s.packet_seconds(field).value,
+        "ahead_s": s.packet_s.value, "air_share": R.air_share(s, field).value,
+        "cell_m": s.chip_m, "width_m": width * s.chip_m, "width_sim_m": _profile_width_chips(quiet.cir[0], sim.osr) * s.chip_m,
+        "width_moving_m": _walked_width_chips(s, g) * s.chip_m, "width_moving_sim_m": _profile_width_chips(quiet.rd[i], sim.osr) * s.chip_m,
+        "walk_m": abs(g.path_rate(s.velocity_mps.value)) / 2.0 * s.n_packets.value * s.interval_s.value, "peak_lag": int(j),
+        "clean_m": field.zero_sidelobe_chips * s.chip_m, "readings": readings,
+        "straddle_db": link.straddle_db.value, "snr_sim_db": lin["snr_db"], "paths_delta_db": lin["snr_db"] - link.snr_grid_db.value, "frames": frames,
+        "adc_fs_hz": s.adc_fs_hz.value, "enob": s.adc_enob.value, "enob_worse": worse.adc_enob.value,
+        "need_compression_db": cost.need_compression_db.value, "need_adc_db": cost.need_adc_db.value, "need_adc_worse_db": cost_worse.need_adc_db.value,
+        "need_pn_db": cost.need_pn_db.value, "pn_residual_dbc": cost.pn_residual_dbc.value, "need_db": cost.need_db.value, "binding": cost.binding,
+        "isolation_db": iso.value, "isolation_what": s.fe.isolation_db[-1][0], "leak_dbm": leak.value, "conducted_dbm": cost.conducted_dbm.value,
+        "lo_at_half_rate_dbchz": float(s.fe.pn_dbchz(s.chip_rate_hz.value / 2.0)),
+        "adc_rise_closed_db": B.floor_rise_db(B.adc_noise_inband_dbm(leak.value, s.adc_enob.value, s), link.noise_chip_dbm.value),
+        "adc_rise_sim_db": adc["floor_dbm"] - floor1,
+        "pn_rise_closed_db": B.floor_rise_db(leak.value + cost.pn_residual_dbc.value, link.noise_chip_dbm.value),
+        "pn_rise_sim_db": pn["floor_dbm"] - floor1}
+
+
+def _lo_plateau(s) -> dict | None:
+    """Where the LO file's far-out level gives way to its last value: the last offset above that value, the level
+    there, and the value (None without a file: the TGad model has no such step)."""
+    if s.fe.pn_profile is None:
+        return None
+    fp, lp = (np.asarray(x, dtype=float) for x in s.fe.pn_profile)
+    k = int(np.nonzero(lp > lp[-1])[0][-1])
+    return {"to_hz": float(fp[k]), "level_dbchz": float(lp[k]), "past_dbchz": float(lp[-1])}
+
+
+def bonded_channels(s, bench) -> dict:
+    """The monostatic TRN row on bonded channels (``jcas60.bonding``; ROADMAP's channel bonding): the entry's TRN
+    field on N_CB adjacent channels has Golay sequences N_CB times as long at N_CB times the chip rate, so the field
+    lasts as long and the range cell is N_CB times finer.  Each placement is a view of the table's setup
+    (``Setup.bonded``) with the same front-end instance; the table's own TRN row leads for reference.  Both readings
+    of the rule are run on each placement's own band: which radar tier it falls in is the placement's."""
+    pfa = A.rep("detection.pfa", "assumed")
+    number = int(S.num("jcas60.channel#number").value)
+    rows = [_bonded_row(s, T._Bench(s), f"channel {number}: the table's TRN row", [number], pfa)]     # a bench of its own: the frames differ
+    for pl in S.raw(BOND + "#placements"):
+        sb = s.bonded(pl["channels"], int(pl["units"]), str(pl["seq_length"]))
+        rows.append(_bonded_row(sb, T._Bench(sb), "channels " + "+".join(str(c) for c in pl["channels"]), pl["channels"], pfa))
+    a = T.row_a()
+    return {"rows": rows, "row_a": {"cell_m": a["range_res_m"].value, "width_m": a["range_width_m"].value, "snr_db": a["snr_db"].value,
+                                    "eirp_dbm": a["eirp_dbm"].value, "cap_dbm": a["cap_dbm"].value, "tier": a["tier"], "range_snr_m": a["range_pd_m"].value},
+            "pfa": pfa.value, "pd": s.pd.value, "nf_extra_db": [float(x) for x in S.raw(BOND + "#nf_extra_db")],
+            "bits_per_octave": (s.adc_enob_per_octave.value, S.num(BOND + "#adc_bits_per_octave_pessimistic").value),
+            "edmg_cef_chips": S.num("edmg.sc_siso_preamble#" + str(S.raw(BOND + "#edmg_cef_as")), "chips").value,
+            "single_chip_rate_hz": s.chip_rate_hz.value, "leak_delay_s": s.leak_delay_s.value, "desense_db": s.desense_allowed_db.value,
+            "lo_plateau": _lo_plateau(s), "velocity_mps": s.velocity_mps.value}
+
+
 # ----------------------------------------------------------------------------- all of them
 @lru_cache(maxsize=1)
 def build() -> dict:
@@ -1126,7 +1269,7 @@ def build() -> dict:
             "fast": fast_targets(s, bench), "adc": undithered_adc(s, bench), "leak": leakage_paths(s, bench),
             "lo": same_lo(s, bench), "sync": bistatic_sync(s, bench), "window": range_window(s, bench), "second": second_target(s, bench),
             "designed": designed_waveform(s, bench), "knee": measured_knee(s, bench), "trn_lengths": trn_lengths(s, bench), "exchange": bistatic_exchange(s, bench),
-            "sync_cfar": offset_cfar(s, bench)}
+            "sync_cfar": offset_cfar(s, bench), "bonded": bonded_channels(s, bench)}
 
 
 def _khz(c) -> str:
@@ -1528,4 +1671,58 @@ def render(t: dict | None = None) -> str:
       "an estimate on every packet, read under each field above.  Which of the two a bistatic receiver is, is its design: the exchange gives every frame a preamble of its own.")
     w("  Not in either: the two LOs' phase noise on the same path (section 7's, and it adds to this), what the table's LO does to the estimate, a slow drift common to a burst's packets; "
       "estimating the offset inside the packet from the direct path itself is not built")
+    w("")
+    bd = t["bonded"]
+    ra = bd["row_a"]
+    cm = lambda x: f"{x * 100:.2f}"                                # noqa: E731
+    w("== 16. the TRN row on bonded channels (jcas60.bonding: monostatic, the table's target and burst; a study -- none of it is a row of the table) ==")
+    w(f"  the entry's TRN field on N_CB channels has Golay sequences TRN_BL x N_CB long at N_CB x {bd['single_chip_rate_hz'] / 1e9:g} GHz (edmg.trn_field): the field lasts as long, "
+      "a chip is N_CB times shorter.  What no entry has yet (spec_sources#87) is taken as jcas60.bonding says: the wide channel's centre (the mean of its channels'), "
+      f"the EDMG-CEF's length (the L-CEF's, {bd['edmg_cef_chips']:g} single-channel chips), the oxygen between the entry's points; the front end's numbers are the table's, "
+      "which were measured on narrower bands")
+    w(f"{'':>34s} {'band [GHz]':>14s} {'centre':>22s} {'chip rate':>10s} {'Golay length':>20s} {'units':>6s} {'field':>9s} {'packet':>9s} {'air share':>10s} {'clean to':>9s}")
+    for r in bd["rows"]:
+        w(f"{r['name']:>34s} {r['band_ghz'][0]:6.2f}-{r['band_ghz'][1]:5.2f} {r['carrier_ghz']:9.2f} {r['carrier_tag']:>12s} {r['chip_rate_hz'] / 1e9:6.2f} GHz "
+          f"{str(r['trn_bl']) + ' x ' + str(r['n_cb']) + ' = ' + str(r['golay_length']):>20s} {r['units']:6g} {r['field_s'] * 1e6:6.2f} us {r['packet_s'] * 1e6:6.2f} us {r['air_share'] * 100:8.2f} % {r['clean_m']:7.1f} m")
+    w(f"  range, as processed ({rw['the_tables']} window; cm): the cell c / (2 Rc), the -3 dB width of a target at rest -- closed form / read off one simulated packet -- and of the table's target, "
+      f"which moves {cm(bd['rows'][0]['walk_m'])} cm in the burst -- closed form / read off the simulated map (no noise; the profile interpolated between the lags)")
+    moving = f"at {bd['velocity_mps']:g} m/s: closed"
+    w(f"{'':>34s} {'cell':>8s} {'at rest: closed':>18s} {'simulated':>10s} {moving:>20s} {'simulated':>10s}")
+    for r in bd["rows"]:
+        w(f"{r['name']:>34s} {cm(r['cell_m']):>8s} {cm(r['width_m']):>18s} {cm(r['width_sim_m']):>10s} {cm(r['width_moving_m']):>20s} {cm(r['width_moving_sim_m']):>10s}")
+    w(f"{'row A (fmcw_radar, its report)':>34s} {cm(ra['cell_m']):>8s} {cm(ra['width_m']):>18s}")
+    w(f"  under each reading of the rule, on the placement's own band (SNR of the cell, closed form; range for Pd {bd['pd']:g} by SNR alone -- past the clean range it is the clean range that ends it):")
+    w(f"{'':>34s} {'communication limit: EIRP':>26s} {'SNR':>9s} {'range':>8s}   {'radar reading: EIRP':>20s} {'SNR':>9s} {'range':>8s} {'off-time needed / there is':>28s}   tier")
+    for r in bd["rows"]:
+        c, d = r["readings"]
+        off = "none asked" if d["off_time_required_s"] is None else f"{d['off_time_required_s'] * 1e3:.1f} / {d['off_time_have_s'] * 1e3:.2f} ms"
+        w(f"{r['name']:>34s} {c['eirp_dbm']:22g} dBm {c['snr_cell_db']:6.2f} dB {c['range_snr_m']:6.1f} m   {d['eirp_dbm']:16g} dBm {d['snr_cell_db']:6.2f} dB {d['range_snr_m']:6.1f} m {off:>28s}   "
+          f"{d['tier']}" + ("" if d["cap_kind"] == "peak EIRP" else f" ({d['cap_kind']}: {d['cap_dbm']:g} dBm)"))
+    w(f"{'row A (fmcw_radar, its report)':>34s} {'':>26s} {'':>9s} {'':>8s}   {ra['eirp_dbm']:16g} dBm {ra['snr_db']:6.2f} dB {ra['range_snr_m']:6.1f} m {'':>28s}   {ra['tier']}")
+    w(f"  two roads, communication limit: the closed form on the sampling grid / the waveform simulation ({bd['rows'][0]['frames']} frames) / the difference; what the grid and the walk cost the closed form")
+    for r in bd["rows"]:
+        c = r["readings"][0]
+        w(f"{r['name']:>34s} {c['snr_grid_db']:8.2f} dB {r['snr_sim_db']:8.2f} dB {r['paths_delta_db']:+7.2f} dB {r['straddle_db']:8.2f} dB")
+    r0 = bd["rows"][0]
+    w(f"  what the receiver pays (communication limit, conducted {r0['conducted_dbm']:g} dBm): isolation for the leakage to cost at most {bd['desense_db']:g} dB of sensitivity, closed form.  "
+      f"The ADC keeps its samples a chip; its ENOB by mmw60_trx's model ({bd['bits_per_octave'][0]:g} bit less an octave) and by {bd['bits_per_octave'][1]:g} bit an octave beside")
+    w(f"{'':>34s} {'ADC rate':>11s} {'ENOB':>6s} {'beside':>7s} {'compression':>12s} {'ADC':>9s} {'beside':>9s} {'LO phase noise':>15s} {'(residual)':>12s} {'LO at Rc / 2':>14s}   set by")
+    for r in bd["rows"]:
+        w(f"{r['name']:>34s} {r['adc_fs_hz'] / 1e9:6.2f} GS/s {r['enob']:6.2f} {r['enob_worse']:7.2f} {r['need_compression_db']:9.1f} dB {r['need_adc_db']:6.1f} dB {r['need_adc_worse_db']:6.1f} dB "
+          f"{r['need_pn_db']:12.1f} dB {r['pn_residual_dbc']:8.1f} dBc {r['lo_at_half_rate_dbchz']:7.1f} dBc/Hz   {r['binding']}: {r['need_db']:.1f} dB")
+    w(f"  with the {r0['isolation_db']:g} dB there is ({r0['isolation_what']}; leakage {r0['leak_dbm']:g} dBm): how far each lifts the floor, closed form / simulated (the first frame against the linear receiver's, the same noise)")
+    w(f"{'':>34s} {'ADC: closed':>14s} {'simulated':>10s} {'LO phase noise: closed':>24s} {'simulated':>10s}   {'isolation':>10s}")
+    for r in bd["rows"]:
+        gap = r["isolation_db"] - r["need_db"]
+        w(f"{r['name']:>34s} {r['adc_rise_closed_db']:11.2f} dB {r['adc_rise_sim_db']:7.2f} dB {r['pn_rise_closed_db']:21.2f} dB {r['pn_rise_sim_db']:7.2f} dB   "
+          + (f"enough, by {gap:.1f} dB" if gap >= 0 else f"short by {-gap:.1f} dB"))
+    lp = bd["lo_plateau"]
+    w(f"  the leakage's residue grows with the band: the shared LO cancels on a path {bd['leak_delay_s'] * 1e9:g} ns long as 4 sin^2(pi f tau), which rises as f^2"
+      + ("" if lp is None else f", and the table's LO file is still at {lp['level_dbchz']:.1f} dBc/Hz {lp['to_hz'] / 1e9:.2f} GHz out ({lp['past_dbchz']:g} dBc/Hz past that: the column above).  "
+         "That plateau is mmw60_trx's model of the multiplier (its input's far-out noise, multiplied), taken here as common to transmitter and receiver")
+      + "; compression is the envelope's and does not move with the band (closed form only in this section)")
+    w("  sensitivity: the noise figure on the wide channel worse than the table's by " + " / ".join(f"{x:g}" for x in bd["nf_extra_db"]) + " dB -- SNR of the cell at the communication limit: "
+      + "; ".join(f"{r['name'].split(':')[0]} " + " / ".join(f"{v:.2f}" for _, v in r["readings"][0]["nf_extra"]) + " dB" for r in bd["rows"][1:]))
+    w("  not built: the bistatic rows on bonded channels, three channels (no sequences of that length in the entries), the Golay pair of 1024 that four channels with TRN_BL = 256 want, "
+      "the communication rate on a wide channel (the air share above is a share of time only), the scene of example 04 on the finer grid")
     return "\n".join(L) + "\n"
