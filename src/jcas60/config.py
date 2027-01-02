@@ -76,6 +76,7 @@ class Setup:
     # simulation
     sim: dict
     on_exchange: bool = False      # True on the view the bistatic rows are computed on (``bistatic``)
+    n_cb: int = 1                  # channels bonded into the one this setup is on (``bonded``); the table's rows: 1
 
     @property
     def wavelength_m(self) -> float:
@@ -112,6 +113,42 @@ class Setup:
         interval = derive(sound.value / self.chip_rate_hz.value + self.sifs_s.value, "sounding packet + SIFS", sound, self.chip_rate_hz, self.sifs_s, unit="s")
         return dataclasses.replace(self, on_exchange=True, packet_chips=ahead, trn_packet_chips=sound, interval_s=interval)
 
+    def bonded(self, channels, units: int, seq_length: str) -> Setup:
+        """This setup with the TRN field on ``channels`` -- adjacent 2.16 GHz channels bonded into one
+        (``jcas60.bonding``): the same front-end instance, target and burst; the chip rate and the channel N_CB times as
+        wide, the TRN field's Golay sequences TRN_BL x N_CB long (``edmg.trn_field``), the ADC at the same samples per
+        chip.  What stands ahead of the TRN field is the wide channel's preamble, counted in this view's chips (its
+        duration is the entry's chips at the single channel's rate).  The view's ``field`` is still the L-CEF and is
+        not to be sensed on here: the legacy part of the packet stays on single channels.  What no entry has yet
+        (spec_sources#87) is taken as the assumed entry says, and the numbers made from it carry that tag."""
+        key = "jcas60.bonding"
+        chans = [int(c) for c in channels]
+        n_cb = len(chans)
+        if self.n_cb != 1 or self.on_exchange:
+            raise ValueError("bonded() wants the table's monostatic setup")
+        if n_cb < 2 or chans != list(range(chans[0], chans[0] + n_cb)):
+            raise ValueError(f"channels {chans} are not two or more adjacent ones")
+        for name, text in (("carrier", "the mean of the bonded channels' centres"), ("oxygen", "linear between the entry's two nearest points"),
+                           ("front_end", "the table's, unchanged")):
+            if str(S.raw(f"{key}#{name}")) != text:
+                raise ValueError(f"{key}#{name}: only {text!r} is built")
+        ncb = Num(float(n_cb), "assumed", f"{key}#placements: channels {chans[0]}-{chans[-1]}", "channels")
+        cs = [_centre(c) for c in chans]
+        carrier = derive(sum(c.value for c in cs) / n_cb, f"the mean of the centres of channels {chans[0]}-{chans[-1]}", *cs, ncb, unit="Hz")
+        rate = derive(n_cb * self.chip_rate_hz.value, "N_CB x chip rate", self.chip_rate_hz, ncb, unit="Hz")
+        width = derive(cs[-1].value - cs[0].value + self.channel_width_hz.value, "last centre - first centre + one channel's width", cs[0], cs[-1], self.channel_width_hz, unit="Hz")
+        names = list(S.raw(f"{key}#preamble_fields")) + [str(S.raw(f"{key}#edmg_cef_as"))]
+        parts = [S.num(f"edmg.sc_siso_preamble#{f}", "chips") for f in names]
+        if str(S.raw("edmg.sc_siso_preamble#edmg_cef_chips")) != "0":
+            raise ValueError("edmg.sc_siso_preamble has an EDMG-CEF length now: jcas60.bonding#edmg_cef_as stands in for it no longer")
+        packet = derive(n_cb * sum(c.value for c in parts), "N_CB x (" + " + ".join(names[:-1]) + f" + EDMG-CEF taken as {names[-1]})", *parts, ncb, unit="chips")
+        trn = F.trn(int(units), tuple(int(b) for b in S.raw("jcas60.trn_sensing#correlated_blocks")), str(seq_length), n_cb)
+        n_units = Num(float(units), "assumed", f"{key}#placements: units", "TRN units")
+        trn_bl = S.num(f"edmg.trn_field#trn_bl@trn_seq_length={seq_length}")
+        trn_packet = derive(packet.value + trn.chips.size, "packet + TRN units x subfields per unit x 6 TRN_BL x N_CB", packet, n_units, trn_bl, ncb, unit="chips")
+        return dataclasses.replace(self, n_cb=n_cb, carrier_hz=carrier, chip_rate_hz=rate, channel_width_hz=width, oxygen_db_per_km=_oxygen(carrier, ncb),
+                                   packet_chips=packet, trn_field=trn, trn_units=n_units, trn_seq_length=str(seq_length), trn_bl=trn_bl, trn_packet_chips=trn_packet)
+
     def of(self, kind: str) -> Setup:
         """The setup a row of this kind is computed on: itself for the monostatic rows, ``bistatic`` for the others."""
         return self.bistatic if kind == "bistatic" else self
@@ -136,6 +173,28 @@ class Setup:
                       self.adc_fs_hz, unit="bit")
 
 
+def _centre(channel: int) -> Num:
+    """The centre frequency of one 2.16 GHz channel, by the entry."""
+    centres = S.raw("ieee80211ay.channel_centres_ghz")
+    n = Num(float(centres[channel - 1]) * 1e9, S.entry("ieee80211ay.channel_centres_ghz").source, f"ieee80211ay.channel_centres_ghz[{channel}]", "Hz")
+    S.TRACE[n.ref] = n
+    return n
+
+
+def _oxygen(carrier: Num, choice: Num) -> Num:
+    """The oxygen attenuation at a frequency the entry has no point for: linear between its two nearest points
+    (``jcas60.bonding#oxygen``; ``choice`` carries that tag into the number)."""
+    key = "itu_p676.gamma_o_dry_sea_level"
+    fs = [float(f) for f in S.raw(key + "#f_ghz")]
+    x = carrier.value / 1e9
+    if x in fs:
+        return S.num(f"{key}#db_per_km@f_ghz={x:g}", "dB/km")
+    hi = next(i for i, f in enumerate(fs) if f > x)
+    a, b = (S.num(f"{key}#db_per_km@f_ghz={fs[i]:g}", "dB/km") for i in (hi - 1, hi))
+    return derive(a.value + (b.value - a.value) * (x - fs[hi - 1]) / (fs[hi] - fs[hi - 1]),
+                  f"linear between the entry's points at {fs[hi - 1]:g} and {fs[hi]:g} GHz", a, b, choice, unit="dB/km")
+
+
 def _exchange() -> Exchange:
     """The bistatic exchange, every number by the reference ``jcas60.bistatic_exchange`` names."""
     key = "jcas60.bistatic_exchange"
@@ -154,11 +213,7 @@ def _exchange() -> Exchange:
 
 @lru_cache(maxsize=1)
 def setup() -> Setup:
-    channel = int(S.num("jcas60.channel#number").value)
-    centres = S.raw("ieee80211ay.channel_centres_ghz")
-    carrier = Num(float(centres[channel - 1]) * 1e9, S.entry("ieee80211ay.channel_centres_ghz").source,
-                  f"ieee80211ay.channel_centres_ghz[{channel}]", "Hz")
-    S.TRACE[carrier.ref] = carrier
+    carrier = _centre(int(S.num("jcas60.channel#number").value))
     fields = S.raw("jcas60.sensing_packet#fields")
     chips = [S.num(f"edmg.sc_siso_preamble#{f}", "chips") for f in fields]
     packet = derive(sum(c.value for c in chips), " + ".join(fields), *chips, S.num("jcas60.sensing_packet#data_blocks"), unit="chips")

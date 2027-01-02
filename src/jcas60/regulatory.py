@@ -76,10 +76,17 @@ def radar(s: Setup, field=None) -> Reading:
     g = res.tier
     if g is None or not g.compliant:
         raise ValueError(f"the ay sensing burst has no usable tier of {res.rule}: {res.verdict}")
-    cap = S.num(f"fcc15255.{g.tier}#peak_eirp_dbm", "dBm")
+    cap, kind = S.num(f"fcc15255.{g.tier}#peak_eirp_dbm", "dBm"), "peak EIRP"
+    if g.conducted_limit_dbm is not None:                       # the tier limits the conducted power too: the lower of the two governs
+        cond = S.num(f"fcc15255.{g.tier}#peak_conducted_dbm", "dBm")
+        if cond.value + s.fe.tx_gain_dbi.value < cap.value:
+            cap = derive(cond.value + s.fe.tx_gain_dbi.value, "the tier's peak conducted limit + G_t", cond, s.fe.tx_gain_dbi, unit="dBm")
+            kind = "peak EIRP, through the tier's conducted limit"
+    if abs(s.fe.eirp_dbm(cap).value - res.eirp_dbm) > 1e-9:
+        raise ValueError(f"the row's EIRP under {g.tier} ({s.fe.eirp_dbm(cap).value} dBm) is not what fmcw_radar's check was passed at ({res.eirp_dbm} dBm)")
     need = None if g.off_time_required_s is None else S.num(f"fcc15255.{g.tier}#off_time_sum_min_s", "s")
     win = None if g.off_time_required_s is None else S.num(f"fcc15255.{g.tier}#off_time_window_s", "s")
-    return Reading("radar limit", res.rule, cap, "peak EIRP", s.fe.eirp_dbm(cap), s.fe.backoff_db(cap),
+    return Reading("radar limit", res.rule, cap, kind, s.fe.eirp_dbm(cap), s.fe.backoff_db(cap),
                    g.off_time, need, win, g.off_time_have_s, g.label, res)
 
 
@@ -136,16 +143,21 @@ def exchange_seconds(s: Setup) -> Num:
     return derive(t, "n sounding packets at SIFS + the spacing before the reply + the reply + SIFS", sound, s.n_packets, s.sifs_s, x.reply_after_s, s.packet_s, unit="s")
 
 
-def air_time(s: Setup, reading: Reading, field=None) -> AirTime:
-    rate = comm_rate_mbps()
+def air_share(s: Setup, field=None) -> Num:
+    """The share of the time the sensing holds the medium: one exchange a frame on the bistatic view, else every
+    packet of the burst and the SIFS ``jcas60.packet_overhead`` counts after it."""
     if s.on_exchange:
         whole = exchange_seconds(s)
-        frac = derive(whole.value * s.frames_per_s.value, "one exchange x frames per second", whole, s.frames_per_s)
-    else:
-        packet = s.packet_seconds(field or s.field)
-        per_packet = packet.value + S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
-        frac = derive(per_packet * s.n_packets.value * s.frames_per_s.value, "(packet + SIFS) x packets x frames per second",
-                      packet, s.sifs_s, s.n_packets, s.frames_per_s)
+        return derive(whole.value * s.frames_per_s.value, "one exchange x frames per second", whole, s.frames_per_s)
+    packet = s.packet_seconds(field or s.field)
+    per_packet = packet.value + S.num("jcas60.packet_overhead#sifs_per_packet").value * s.sifs_s.value
+    return derive(per_packet * s.n_packets.value * s.frames_per_s.value, "(packet + SIFS) x packets x frames per second",
+                  packet, s.sifs_s, s.n_packets, s.frames_per_s)
+
+
+def air_time(s: Setup, reading: Reading, field=None) -> AirTime:
+    rate = comm_rate_mbps()
+    frac = air_share(s, field)
     upper = None
     if reading.off_time_required_s is not None:
         upper = derive(reading.off_time_required_s.value / reading.off_time_window_s.value, "off-time required / window",

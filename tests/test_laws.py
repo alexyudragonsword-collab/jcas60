@@ -118,6 +118,35 @@ def test_law2_one_front_end_instance_serves_every_row(t):
         assert r["backoff_db"].value == fe.backoff_db(r["cap_dbm"]).value
 
 
+def test_law2_a_bonded_placement_is_a_view_of_the_tables_set_up_with_the_same_front_end():
+    """Example 01 section 16 runs the TRN row on bonded channels: each placement is the table's setup with the channel's
+    numbers replaced and nothing of the front end, the target or the burst."""
+    import dataclasses
+
+    from jcas60 import field as F
+    s = config.setup()
+    always = {"n_cb", "carrier_hz", "chip_rate_hz", "channel_width_hz", "oxygen_db_per_km", "packet_chips", "trn_field", "trn_units", "trn_packet_chips"}
+    for pl in S.raw("jcas60.bonding#placements"):
+        b = s.bonded(pl["channels"], pl["units"], pl["seq_length"])
+        assert b.fe is s.fe is frontend.shared() and b.field is s.field and b.n_cb == len(pl["channels"])
+        differ = {f.name for f in dataclasses.fields(s)
+                  if getattr(s, f.name) is not getattr(b, f.name) and (isinstance(getattr(s, f.name), F.Field) or getattr(s, f.name) != getattr(b, f.name))}
+        assert differ == always | ({"trn_seq_length", "trn_bl"} if pl["seq_length"] != s.trn_seq_length else set()), pl
+        assert b.chip_rate_hz.value == b.n_cb * s.chip_rate_hz.value and b.channel_width_hz.value == b.n_cb * s.channel_width_hz.value
+        assert b.trn_field.chips.size / b.chip_rate_hz.value == pytest.approx(s.trn_field.chips.size / s.chip_rate_hz.value, rel=1e-12)
+        # what no entry has yet is this library's choice, and the numbers made from it say so
+        assert (b.carrier_hz.tag, b.carrier_hz.basis) == ("derived", "assumed") and b.packet_chips.basis == "assumed"
+        assert b.adc_fs_hz.value == s.adc_osr.value * b.chip_rate_hz.value
+    with pytest.raises(ValueError, match="adjacent"):
+        s.bonded([1, 3], 3, "long")
+    with pytest.raises(ValueError, match="adjacent"):
+        s.bonded([2], 3, "long")
+    with pytest.raises(ValueError, match="monostatic"):
+        s.bistatic.bonded([1, 2], 3, "long")
+    with pytest.raises(ValueError, match="monostatic"):
+        s.bonded([1, 2], 3, "long").bonded([1, 2], 3, "long")
+
+
 def test_law2_building_the_table_hands_out_no_second_generation_of_the_set_up(t):
     """Until 2026-12-11 ``table.build()`` cleared the caches of the set-up, the front end and the field so that its trace
     would hold their references.  Whoever held the first generation -- the arrays' cached set-up -- kept it: equal numbers
@@ -236,6 +265,23 @@ def test_law3_no_row_runs_at_another_rows_limit(t):
     rows = t["rows"]
     assert rows[2]["eirp_dbm"].value == radar.cap_dbm.value < rows[1]["eirp_dbm"].value == frontend.shared().eirp_max_dbm.value < comm.cap_dbm.value
     assert rows[0]["eirp_dbm"].value == rows[0]["cap_dbm"].value == 14.0
+
+
+def test_law3_a_tier_with_a_conducted_limit_holds_the_row_to_the_lower_of_its_two_limits():
+    """The default radar tier limits the conducted power as well as the EIRP; through the shared antenna gain the
+    conducted limit is the lower.  No row of the table falls in that tier; four bonded channels (example 01) do."""
+    s = config.setup()
+    for rd in (regulatory.radar(s), regulatory.radar(s, s.trn_field), regulatory.radar(s.bistatic, s.bistatic.trn_field)):
+        assert rd.cap_kind == "peak EIRP" and rd.cap_dbm.tag == "spec" and rd.detail.tier.conducted_limit_dbm is None
+    four = next(pl for pl in S.raw("jcas60.bonding#placements") if len(pl["channels"]) == 4)
+    b = s.bonded(four["channels"], four["units"], four["seq_length"])
+    rd = regulatory.radar(b, b.trn_field)
+    cond, eirp = S.num("fcc15255.radar_default#peak_conducted_dbm").value, S.num("fcc15255.radar_default#peak_eirp_dbm").value
+    assert rd.detail.governing == "radar_default" and rd.detail.tier.conducted_limit_dbm == cond
+    assert rd.cap_dbm.value == cond + s.fe.tx_gain_dbi.value < eirp and rd.cap_dbm.tag == "derived"
+    assert rd.cap_kind == "peak EIRP, through the tier's conducted limit"
+    assert rd.eirp_dbm.value == rd.cap_dbm.value == rd.detail.eirp_cap_dbm == rd.detail.eirp_dbm and rd.detail.tier.compliant
+    assert rd.detail.conducted_dbm == pytest.approx(cond)
 
 
 def test_law3_the_vendored_check_reproduces_fmcw_radars_own_report():

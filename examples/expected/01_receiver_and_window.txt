@@ -367,3 +367,45 @@ the table's subfield (TRN_BL 256), blocks 2-5              30720    256 chips = 
     so every cell's floor is up 0.31 dB at the worst lag, 0.02 dB at the target's, 0.02 dB over the lags read.  False alarms a cell, closed form only (1.20e-04 without the direct path): cell 0 1.21e-04, cells +-1 1.19e-04, further off 1.20e-04 over the lags and 1.90e-04 at the worst lag -- where the maps' 8200 cells would hold 1.6 alarms, too few to count
   the sweep's offsets are assumed; the two rows beside it are the estimate's, held over the burst (one estimate, used for all its packets): the worse case for the slow cells.  The entry itself is the other case, an estimate on every packet, read under each field above.  Which of the two a bistatic receiver is, is its design: the exchange gives every frame a preamble of its own.
   Not in either: the two LOs' phase noise on the same path (section 7's, and it adds to this), what the table's LO does to the estimate, a slow drift common to a burst's packets; estimating the offset inside the packet from the direct path itself is not built
+
+== 16. the TRN row on bonded channels (jcas60.bonding: monostatic, the table's target and burst; a study -- none of it is a row of the table) ==
+  the entry's TRN field on N_CB channels has Golay sequences TRN_BL x N_CB long at N_CB x 1.76 GHz (edmg.trn_field): the field lasts as long, a chip is N_CB times shorter.  What no entry has yet (spec_sources#87) is taken as jcas60.bonding says: the wide channel's centre (the mean of its channels'), the EDMG-CEF's length (the L-CEF's, 1152 single-channel chips), the oxygen between the entry's points; the front end's numbers are the table's, which were measured on narrower bands
+                                       band [GHz]                 centre  chip rate         Golay length  units     field    packet  air share  clean to
+    channel 2: the table's TRN row  59.40-61.56     60.48       [spec]   1.76 GHz        256 x 1 = 256      3  26.18 us  29.24 us     6.19 %    21.8 m
+                      channels 1+2  57.24-61.56     59.40 [derived/assumed]   3.52 GHz        256 x 2 = 512      3  26.18 us  31.31 us     6.59 %    21.8 m
+                      channels 2+3  59.40-63.72     61.56 [derived/assumed]   3.52 GHz        256 x 2 = 512      3  26.18 us  31.31 us     6.59 %    21.8 m
+                  channels 1+2+3+4  57.24-65.88     61.56 [derived/assumed]   7.04 GHz        128 x 4 = 512      6  26.18 us  31.31 us     6.59 %    10.9 m
+  range, as processed (hann window; cm): the cell c / (2 Rc), the -3 dB width of a target at rest -- closed form / read off one simulated packet -- and of the table's target, which moves 1.28 cm in the burst -- closed form / read off the simulated map (no noise; the profile interpolated between the lags)
+                                       cell    at rest: closed  simulated     at 2 m/s: closed  simulated
+    channel 2: the table's TRN row     8.52              10.19      10.19                10.19      10.19
+                      channels 1+2     4.26               5.09       5.09                 5.10       5.10
+                      channels 2+3     4.26               5.09       5.09                 5.10       5.10
+                  channels 1+2+3+4     2.13               2.55       2.55                 2.57       2.57
+    row A (fmcw_radar, its report)     3.75               5.34
+  under each reading of the rule, on the placement's own band (SNR of the cell, closed form; range for Pd 0.9 by SNR alone -- past the clean range it is the clean range that ends it):
+                                    communication limit: EIRP       SNR    range    radar reading: EIRP       SNR    range   off-time needed / there is   tier
+    channel 2: the table's TRN row                     22 dBm  44.36 dB   31.1 m                 20 dBm  42.36 dB   27.9 m              16.5 / 26.67 ms   57.0-61.56 GHz, with off-time
+                      channels 1+2                     22 dBm  44.53 dB   31.5 m                 20 dBm  42.53 dB   28.2 m              16.5 / 26.67 ms   57.0-61.56 GHz, with off-time
+                      channels 2+3                     22 dBm  44.23 dB   31.1 m                 14 dBm  36.23 dB   20.0 m              25.5 / 26.67 ms   57.0-64.0 GHz, with off-time
+                  channels 1+2+3+4                     22 dBm  44.23 dB   31.1 m                  0 dBm  22.23 dB    9.1 m                   none asked   default: any field disturbance sensor / radar in the band (peak EIRP, through the tier's conducted limit: 0 dBm)
+    row A (fmcw_radar, its report)                                                               14 dBm  43.05 dB   28.6 m                                57.0-64.0 GHz, with off-time
+  two roads, communication limit: the closed form on the sampling grid / the waveform simulation (2 frames) / the difference; what the grid and the walk cost the closed form
+    channel 2: the table's TRN row    43.82 dB    43.86 dB   +0.04 dB     0.54 dB
+                      channels 1+2    44.44 dB    44.51 dB   +0.07 dB     0.09 dB
+                      channels 2+3    43.81 dB    43.83 dB   +0.03 dB     0.43 dB
+                  channels 1+2+3+4    43.64 dB    43.65 dB   +0.01 dB     0.59 dB
+  what the receiver pays (communication limit, conducted 12 dBm): isolation for the leakage to cost at most 1 dB of sensitivity, closed form.  The ADC keeps its samples a chip; its ENOB by mmw60_trx's model (0.5 bit less an octave) and by 1 bit an octave beside
+                                      ADC rate   ENOB  beside  compression       ADC    beside  LO phase noise   (residual)   LO at Rc / 2   set by
+    channel 2: the table's TRN row   3.52 GS/s   9.09    8.18      37.9 dB   39.7 dB   45.1 dB         37.2 dB    -50.0 dBc  -133.9 dBc/Hz   ADC quantisation: 39.7 dB
+                      channels 1+2   7.04 GS/s   8.59    7.18      37.9 dB   39.7 dB   48.2 dB         42.8 dB    -41.4 dBc  -133.9 dBc/Hz   LO phase noise on the leakage: 42.8 dB
+                      channels 2+3   7.04 GS/s   8.59    7.18      37.9 dB   39.7 dB   48.2 dB         42.8 dB    -41.4 dBc  -133.9 dBc/Hz   LO phase noise on the leakage: 42.8 dB
+                  channels 1+2+3+4  14.08 GS/s   8.09    6.18      37.9 dB   39.7 dB   51.2 dB         44.1 dB    -37.1 dBc  -150.0 dBc/Hz   LO phase noise on the leakage: 44.1 dB
+  with the 40 dB there is (antenna arrays with EBG; leakage -28 dBm): how far each lifts the floor, closed form / simulated (the first frame against the linear receiver's, the same noise)
+                                      ADC: closed  simulated   LO phase noise: closed  simulated    isolation
+    channel 2: the table's TRN row        0.94 dB    0.95 dB                  0.55 dB    0.81 dB   enough, by 0.3 dB
+                      channels 1+2        0.94 dB    0.95 dB                  1.73 dB    1.82 dB   short by 2.8 dB
+                      channels 2+3        0.94 dB    0.89 dB                  1.73 dB    1.79 dB   short by 2.8 dB
+                  channels 1+2+3+4        0.94 dB    0.92 dB                  2.21 dB    2.02 dB   short by 4.1 dB
+  the leakage's residue grows with the band: the shared LO cancels on a path 0.1 ns long as 4 sin^2(pi f tau), which rises as f^2, and the table's LO file is still at -133.9 dBc/Hz 2.91 GHz out (-150 dBc/Hz past that: the column above).  That plateau is mmw60_trx's model of the multiplier (its input's far-out noise, multiplied), taken here as common to transmitter and receiver; compression is the envelope's and does not move with the band (closed form only in this section)
+  sensitivity: the noise figure on the wide channel worse than the table's by 1 / 3 dB -- SNR of the cell at the communication limit: channels 1+2 43.53 / 41.53 dB; channels 2+3 43.23 / 41.23 dB; channels 1+2+3+4 43.23 / 41.23 dB
+  not built: the bistatic rows on bonded channels, three channels (no sequences of that length in the entries), the Golay pair of 1024 that four channels with TRN_BL = 256 want, the communication rate on a wide channel (the air share above is a share of time only), the scene of example 04 on the finer grid
